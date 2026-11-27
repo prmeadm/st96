@@ -28,6 +28,8 @@
 ## Секреты (только в Vercel, в код и чат не попадают)
 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `INGEST_SECRET`, `LLM_API_KEY` (`LLM_BASE_URL`, `LLM_MODEL` необязательны, свои модели `LLM_KEY_*`), реклама: `META_*`, `TIKTOK_*`. Для сайта и админки: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TG_GROUP_ID`. После изменения переменной нужен новый деплой.
 
+Почта кабинета (`2026-11-27`): `MAILRU_SMTP_USER` = `MAIL_FROM` = `support@st96.by`, домен на mail.ru (MX `emx.mail.ru`), SMTP `smtp.mail.ru:465`. `MAIL_WORKER_SECRET` и эти адреса сохранены локально в `~/.dsh/st96-mail.env` (chmod 600, вне репозитория) — оттуда агент берёт значение, чтобы дёргать `POST /api/mail`; у владельца не переспрашивать. Пароль приложения `MAILRU_SMTP_PASSWORD` есть только в Vercel (Sensitive). Отправка проверена реальным письмом: `{"sent":1,"failed":0}`.
+
 ## Правила владельца
 - Политику конфиденциальности не трогать.
 - Ключи и пароли вручную не вводить: их добавляет владелец; вход в Supabase и админку владелец делает сам во встроенном браузере.
