@@ -17,13 +17,13 @@
 - `crm/server/booking/service.ts` — 31 узл.
 - `crm/admin/pages/BookingPage.tsx` — 12 узл.
 - `crm/book/BookPage.tsx` — 8 узл.
-- `crm/server/booking/notify.ts` — 7 узл.
 - `crm/server/booking/booking.test.ts` — 7 узл.
+- `crm/server/booking/notify.ts` — 7 узл.
 - `crm/booking/MonthGrid.tsx` — 6 узл.
-- `crm/book/index.html` — 5 узл.
 - `crm/server/booking/types.ts` — 5 узл.
-- `crm/shared/data/serviceOptions.ts` — 4 узл.
+- `crm/book/index.html` — 5 узл.
 - `crm/server/booking/ics.ts` — 4 узл.
+- `crm/shared/data/serviceOptions.ts` — 4 узл.
 - `api/booking.ts` — 2 узл.
 - `api/booking-admin.ts` — 2 узл.
 - `crm/shared/data/bookingGoals.ts` — 2 узл.
@@ -32,17 +32,17 @@
 ## Главные узлы (больше всего связей)
 
 - `createBooking()` (crm/server/booking/service.ts:L98)
-- `bookingUrl()` (crm/server/booking/schedule.ts:L179)
 - `ScheduleTab()` (crm/admin/pages/BookingPage.tsx:L146)
+- `bookingUrl()` (crm/server/booking/schedule.ts:L179)
 - `dayInfo()` (crm/server/booking/schedule.ts:L114)
-- `normalizeSchedule()` (crm/server/booking/schedule.ts:L72)
-- `BookingRow` (crm/server/booking/types.ts:L4)
 - `notifyClientDecision()` (crm/server/booking/notify.ts:L48)
-- `addDays()` (crm/server/booking/schedule.ts:L44)
+- `BookingRow` (crm/server/booking/types.ts:L4)
+- `normalizeSchedule()` (crm/server/booking/schedule.ts:L72)
 - `decideBooking()` (crm/server/booking/service.ts:L174)
+- `addDays()` (crm/server/booking/schedule.ts:L44)
 - `whenLabel()` (crm/server/booking/schedule.ts:L171)
+- `loadSchedule()` (crm/server/booking/service.ts:L10)
 - `BookingPage()` (crm/admin/pages/BookingPage.tsx:L30)
-- `minskNow()` (crm/server/booking/schedule.ts:L52)
 
 ## От чего зависит (вызовы в другие разделы)
 

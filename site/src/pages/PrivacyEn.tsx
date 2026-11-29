@@ -277,6 +277,11 @@ export default function PrivacyEn() {
             , including the Limited Use requirements. The application does not transfer Google data to other
             applications and does not use it to serve advertising.
           </p>
+          <p>
+            The application complies with the Google APIs Terms of Service and does not use Google APIs or
+            Google data to create, process or distribute non-consensual intimate imagery (AI NCII) or to
+            generate sexually explicit material.
+          </p>
         </Section>
       </div>
     </div>

@@ -854,10 +854,10 @@
     "semantic_hash": "775fac5792e9e426972ae5e431b1191d"
   },
   "site/src/components/layout/Footer.tsx": {
-    "mtime": 1795962910.27674,
-    "seen": 1795964000.5873652,
-    "ast_hash": "5ca165c0b7d0dfee549dd1ca9466d9ac",
-    "semantic_hash": "5ca165c0b7d0dfee549dd1ca9466d9ac"
+    "mtime": 1795966407.4599183,
+    "seen": 1795966871.7119462,
+    "ast_hash": "a6d7a2d18b4c938d7fa5aba5b1beae05",
+    "semantic_hash": "a6d7a2d18b4c938d7fa5aba5b1beae05"
   },
   "site/src/components/layout/Header.tsx": {
     "mtime": 1795790372.723597,
@@ -1028,10 +1028,10 @@
     "semantic_hash": "ca4f48d689ad775d9ecd1d825ec399e7"
   },
   "site/src/data/ui.ts": {
-    "mtime": 1795965667.1650312,
-    "seen": 1795965883.0704381,
-    "ast_hash": "0e45ad67374ceff2e0670d0a820e3ecc",
-    "semantic_hash": "0e45ad67374ceff2e0670d0a820e3ecc"
+    "mtime": 1795966381.3074996,
+    "seen": 1795966871.71486,
+    "ast_hash": "9e53273f8e7347d7a5ea094c775ab19e",
+    "semantic_hash": "9e53273f8e7347d7a5ea094c775ab19e"
   },
   "site/src/hooks/useSeo.ts": {
     "mtime": 1795101975.2312496,
@@ -1088,16 +1088,16 @@
     "semantic_hash": "08560b3293305b4283026dd030ec563c"
   },
   "site/src/pages/Privacy.tsx": {
-    "mtime": 1795965476.9199693,
-    "seen": 1795965883.0716822,
-    "ast_hash": "a2aed23320b804d9517ce78538b4b27c",
-    "semantic_hash": "a2aed23320b804d9517ce78538b4b27c"
+    "mtime": 1795966433.742339,
+    "seen": 1795966871.716106,
+    "ast_hash": "eace65984f1bdf5a135615f1e43c7630",
+    "semantic_hash": "eace65984f1bdf5a135615f1e43c7630"
   },
   "site/src/pages/PrivacyEn.tsx": {
-    "mtime": 1795965624.8703504,
-    "seen": 1795965883.0716903,
-    "ast_hash": "94b84720caf8aa108cde3e850e4558d9",
-    "semantic_hash": "94b84720caf8aa108cde3e850e4558d9"
+    "mtime": 1795966459.9197578,
+    "seen": 1795966871.716113,
+    "ast_hash": "282750ad88caa5d74b9b127ef40ce3ed",
+    "semantic_hash": "282750ad88caa5d74b9b127ef40ce3ed"
   },
   "site/src/pages/PrivacyRoute.tsx": {
     "mtime": 1795101975.230698,

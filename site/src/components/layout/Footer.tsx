@@ -140,6 +140,8 @@ export default function Footer() {
           </Reveal>
         </div>
 
+        <p className="mt-10 max-w-3xl text-sm leading-relaxed text-paper-dim">{t.aboutApp}</p>
+
         <div className="flex flex-col items-start justify-between gap-4 pt-8 text-sm text-paper-dim sm:flex-row sm:items-center">
           <div className="flex flex-col items-start gap-4">
             <p>© {new Date().getFullYear()} ST96. {t.rights}</p>

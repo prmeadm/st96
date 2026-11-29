@@ -32,6 +32,8 @@ export const ui = {
     themeLight: 'Светлая',
     themeSwitch: 'Переключить тему',
     operatorLine: 'st96.by · ООО «КИНГСГАРДЕН», УНП 193999293',
+    aboutApp:
+      'ST96 (st96.by) — креативная студия полного цикла: продюсирование, коммерческий промоушн, продакшн и AI-разработка. Сайт, услуги и документы доступны без регистрации; вход через Google нужен только для личного кабинета и используется исключительно для аутентификации. Данные Google и API Google не применяются для обучения моделей, для рекламы и для создания либо распространения интимных изображений без согласия (AI NCII).',
     seoTitle: 'ST96 — креативная студия полного цикла',
     seoDescription:
       'ST96 — креативная студия полного цикла: продюсирование, коммерческий промоушн, продакшн и разработка программных решений на базе AI.',
@@ -132,6 +134,8 @@ export const ui = {
     themeLight: 'Light',
     themeSwitch: 'Switch theme',
     operatorLine: 'st96.by · KINGSGARDEN LLC, UNP 193999293',
+    aboutApp:
+      'ST96 (st96.by) is a full-cycle creative studio: producing, commercial promotion, production and AI development. The website, services and documents are available without registration; Google sign-in is used only for the personal cabinet and solely for authentication. Google data and Google APIs are not used for model training, advertising, or to create or distribute non-consensual intimate imagery (AI NCII).',
     seoTitle: 'ST96 — full-cycle creative studio',
     seoDescription:
       'ST96 is a full-cycle creative studio: project producing, commercial promotion, production and AI-based software development.',

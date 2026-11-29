@@ -25,14 +25,14 @@
 - `BroadcastPage()` (crm/admin/pages/BroadcastPage.tsx:L19)
 - `startBroadcast()` (crm/server/broadcasts.ts:L102)
 - `BroadcastRow` (crm/server/broadcasts.ts:L9)
-- `Segment` (crm/server/broadcasts.ts:L7)
 - `inAudience()` (crm/server/broadcasts.ts:L34)
+- `Segment` (crm/server/broadcasts.ts:L7)
 - `validateBroadcast()` (crm/server/broadcasts.ts:L44)
 - `BroadcastsPage()` (crm/admin/pages/BroadcastsPage.tsx:L11)
 - `AudienceClient` (crm/server/broadcasts.ts:L25)
-- `fromRow()` (crm/admin/pages/BroadcastPage.tsx:L16)
 - `BROADCAST_STATUS` (crm/server/broadcasts.ts:L27)
-- `MEDIA_CAPTION_LIMIT` (crm/server/broadcasts.ts:L29)
+- `fromRow()` (crm/admin/pages/BroadcastPage.tsx:L16)
+- `sleep()` (crm/server/broadcasts.ts:L53)
 
 ## От чего зависит (вызовы в другие разделы)
 
