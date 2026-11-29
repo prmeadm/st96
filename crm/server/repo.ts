@@ -261,13 +261,19 @@ export function supabaseRepo(url: string, key: string): Repo {
     }
 
     // Сохраняем email кабинетной карточки на целевой, если та его ещё не имеет (для будущего поиска по email).
+    // Сначала освобождаем email у исходной: иначе unique index lower(email) отклонит установку на целевую (23505).
     const { data: fromRow } = await db.from('clients').select('email').eq('id', fromId).maybeSingle()
     const { data: toRow } = await db.from('clients').select('email').eq('id', toId).maybeSingle()
     const fromEmail = (fromRow as { email: string | null } | null)?.email ?? null
     const toEmail = (toRow as { email: string | null } | null)?.email ?? null
     if (fromEmail && !toEmail) {
-      const { error } = await db.from('clients').update({ email: fromEmail }).eq('id', toId)
-      if (error) return null
+      const clear = await db.from('clients').update({ email: null }).eq('id', fromId)
+      if (clear.error) return null
+      const set = await db.from('clients').update({ email: fromEmail }).eq('id', toId)
+      if (set.error) {
+        await db.from('clients').update({ email: fromEmail }).eq('id', fromId)
+        return null
+      }
     }
 
     await db.from('client_merges').insert({ from_client_id: fromId, to_client_id: toId, reason: 'telegram_merge', payload: { tg_user_id: tgId } })
