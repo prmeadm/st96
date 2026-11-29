@@ -2,7 +2,7 @@
 
 Каркас /admin: вход, навигация, общие UI-компоненты, стили, уведомление о новой версии.
 
-Граф раздела: `graphify-out/sections/admin/graph.json` (113 узлов, 219 внутренних связей).
+Граф раздела: `graphify-out/sections/admin/graph.json` (117 узлов, 233 внутренних связей).
 
 ## С чего начать сессию
 
@@ -14,38 +14,39 @@
 ## Файлы
 
 - `crm/admin/pages/support/SupportPage.tsx` — 28 узл.
-- `crm/admin/types.ts` — 12 узл.
 - `crm/admin/pages/CatalogPage.tsx` — 12 узл.
+- `crm/admin/types.ts` — 12 узл.
 - `crm/admin/pages/support/shared.ts` — 11 узл.
 - `crm/admin/auth.tsx` — 7 узл.
 - `crm/admin/ui/Seg.tsx` — 6 узл.
 - `crm/admin/ui/QuickNav.tsx` — 6 узл.
-- `crm/admin/AdminApp.tsx` — 5 узл.
 - `crm/admin/pages/FilterBar.tsx` — 5 узл.
+- `crm/admin/AdminApp.tsx` — 5 узл.
 - `crm/admin/ui/Icon.tsx` — 4 узл.
-- `crm/admin/highlight.tsx` — 3 узл.
-- `crm/admin/ui/SaveButton.tsx` — 3 узл.
+- `crm/admin/pages/EmailsPage.tsx` — 4 узл.
 - `crm/admin/supabase.ts` — 3 узл.
-- `crm/admin/ui/BackLink.tsx` — 2 узл.
+- `crm/admin/ui/SaveButton.tsx` — 3 узл.
+- `crm/admin/highlight.tsx` — 3 узл.
 - `crm/admin/ui/RowActions.tsx` — 2 узл.
+- `crm/admin/ui/BackLink.tsx` — 2 узл.
 - `crm/admin/api.ts` — 2 узл.
-- `crm/admin/index.html` — 1 узл.
 - `crm/admin/main.tsx` — 1 узл.
+- `crm/admin/index.html` — 1 узл.
 
 ## Главные узлы (больше всего связей)
 
 - `Icon()` (crm/admin/ui/Icon.tsx:L47)
 - `supabase` (crm/admin/supabase.ts:L6)
+- `Shell()` (crm/admin/AdminApp.tsx:L50)
 - `fmtDate()` (crm/admin/types.ts:L75)
-- `Shell()` (crm/admin/AdminApp.tsx:L49)
 - `callApi()` (crm/admin/api.ts:L4)
 - `SupportPage()` (crm/admin/pages/support/SupportPage.tsx:L811)
 - `RowActions()` (crm/admin/ui/RowActions.tsx:L5)
 - `clientTitle()` (crm/admin/types.ts:L78)
 - `BackLink()` (crm/admin/ui/BackLink.tsx:L6)
-- `ProjectsTab()` (crm/admin/pages/support/SupportPage.tsx:L63)
 - `CatalogPage()` (crm/admin/pages/CatalogPage.tsx:L71)
 - `FilterBar()` (crm/admin/pages/FilterBar.tsx:L12)
+- `ProjectsTab()` (crm/admin/pages/support/SupportPage.tsx:L63)
 
 ## От чего зависит (вызовы в другие разделы)
 

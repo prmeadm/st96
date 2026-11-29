@@ -8,6 +8,7 @@ import NotesPage from './pages/NotesPage'
 import FunnelsPage from './pages/FunnelsPage'
 import FunnelPage from './pages/FunnelPage'
 import TemplatesPage from './pages/TemplatesPage'
+import EmailsPage from './pages/EmailsPage'
 import BroadcastsPage from './pages/BroadcastsPage'
 import BroadcastPage from './pages/BroadcastPage'
 import AgentPage from './pages/AgentPage'
@@ -82,6 +83,7 @@ function Shell() {
         {item('/broadcasts', 'send', 'Рассылки')}
         {item('/booking', 'calendar', 'Запись')}
         {item('/templates', 'templates', 'Шаблоны')}
+        {item('/emails', 'send', 'Письма')}
         {item('/catalog', 'catalog', 'Каталог')}
         {item('/support', 'support', 'Поддержка')}
         {item('/agent', 'agent', 'Агент')}
@@ -111,6 +113,7 @@ function Shell() {
             <Route path="/broadcasts/:id" element={<BroadcastPage />} />
             <Route path="/booking" element={<BookingPage />} />
             <Route path="/templates" element={<TemplatesPage />} />
+            <Route path="/emails" element={<EmailsPage />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/support" element={<SupportPage />} />
             <Route path="/agent" element={<AgentPage />} />

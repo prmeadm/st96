@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { NavLink } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { fmtDate } from '../types'
 import { TPL_GOALS, TPL_KINDS, TPL_SERVICES, TPL_TASKS, TPL_VARS, type TemplateKind, type TemplateRow } from '../../server/templates'
@@ -95,7 +96,7 @@ export default function TemplatesPage() {
 
   return (
     <div className="wrap tpl">
-      <h1 className="h1">Шаблоны <span className="chip">{rows?.length ?? '…'}</span><span className="sp" /><button className="btn primary" onClick={() => setEdit(blank())}><Icon name="plus" size={18} />Новый шаблон</button></h1>
+      <h1 className="h1">Шаблоны <span className="chip">{rows?.length ?? '…'}</span><span className="sp" /><NavLink className="btn" to="/emails"><Icon name="send" size={18} />Письма</NavLink><button className="btn primary" onClick={() => setEdit(blank())}><Icon name="plus" size={18} />Новый шаблон</button></h1>
       <div className="hint">Готовые сообщения для клиентов. В воронках выбираются в блоке «Сообщение», в теме диалога вызываются командой /shablon. Переменные: {TPL_VARS.join(', ')}.</div>
       {error && <div className="err" role="alert">{error}</div>}
       <div className="tplw">

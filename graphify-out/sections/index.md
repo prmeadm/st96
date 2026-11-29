@@ -11,9 +11,9 @@
 | Рассылки | Массовые рассылки по сегментам | 30 | 5 | [`broadcasts.md`](broadcasts.md) |
 | Шаблоны и медиа | Библиотека шаблонов | 33 | 5 | [`templates.md`](templates.md) |
 | Агент, ИИ и аналитика | Задания агента | 160 | 23 | [`agent.md`](agent.md) |
-| Данные и инфраструктура | Доступ к базе | 306 | 36 | [`core.md`](core.md) |
-| Оболочка админки | Каркас /admin: вход | 113 | 18 | [`admin.md`](admin.md) |
-| Сайт st96.by | Публичный сайт | 326 | 93 | [`site.md`](site.md) |
+| Данные и инфраструктура | Доступ к базе | 310 | 37 | [`core.md`](core.md) |
+| Оболочка админки | Каркас /admin: вход | 117 | 19 | [`admin.md`](admin.md) |
+| Сайт st96.by | Публичный сайт | 325 | 93 | [`site.md`](site.md) |
 
 ## Как начать сессию по разделу
 
@@ -38,6 +38,7 @@
 - `HANDOFF.md`
 - `docs/VISUAL-GUIDE.md`
 - `tsconfig.app.json`
+- `crm/server/emailTemplates.ts`
 - `tsconfig.node.json`
 - `docs/DATABASE.md`
 - `crm/server/support/voice.ts`
@@ -47,6 +48,5 @@
 - `docs/AUDIT-2026-10-31.md`
 - `scripts/prerender.ts`
 - `crm/server/support/workspaceFolders.ts`
-- `crm/docs/design-is-2026-10-20/05-redesign-plan.md`
 - `crm/VISUAL-GUIDE.md`
-- `crm/api/lead.ts`
+- `crm/docs/design-is-2026-10-20/05-redesign-plan.md`

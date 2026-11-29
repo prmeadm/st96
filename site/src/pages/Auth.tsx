@@ -10,7 +10,6 @@ import {
   Loader2,
   MailCheck,
   ShieldCheck,
-  Sparkles,
   UserRound,
 } from 'lucide-react'
 import { useSeo } from '../hooks/useSeo'
@@ -39,11 +38,8 @@ const T = {
     passwordConfirm: 'Повторите пароль',
     show: 'Показать пароль',
     hide: 'Скрыть пароль',
-    generate: 'Сгенерировать пароль',
-    regenerate: 'Сгенерировать другой',
     copy: 'Скопировать пароль',
     copied: 'Скопировано',
-    generatedHint: 'Пароль сгенерирован. Сохраните его — он понадобится для входа.',
     strength: { weak: 'Слабый пароль', medium: 'Средний пароль', strong: 'Надёжный пароль' },
     submitSignIn: 'Войти',
     submitSignUp: 'Зарегистрироваться',
@@ -108,11 +104,8 @@ const T = {
     passwordConfirm: 'Repeat password',
     show: 'Show password',
     hide: 'Hide password',
-    generate: 'Generate password',
-    regenerate: 'Generate another',
     copy: 'Copy password',
     copied: 'Copied',
-    generatedHint: 'Password generated. Save it — you will need it to sign in.',
     strength: { weak: 'Weak password', medium: 'Medium password', strong: 'Strong password' },
     submitSignIn: 'Sign in',
     submitSignUp: 'Create account',
@@ -168,25 +161,6 @@ function passwordScore(value: string): Strength {
   return Math.min(4, score) as Strength
 }
 
-/** Криптостойкий генератор без похожих символов (0/O, 1/l/I). */
-function generatePassword(length = 18): string {
-  const sets = [
-    'abcdefghijkmnopqrstuvwxyz',
-    'ABCDEFGHJKLMNPQRSTUVWXYZ',
-    '23456789',
-    '!@#$%^&*()-_=+?',
-  ]
-  const all = sets.join('')
-  const pick = (set: string) => set[Math.floor((crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32) * set.length)]!
-  const chars = sets.map(pick)
-  while (chars.length < length) chars.push(pick(all))
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = Math.floor((crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32) * (i + 1))
-    ;[chars[i], chars[j]] = [chars[j]!, chars[i]!]
-  }
-  return chars.join('')
-}
-
 function mapAuthError(message: string, lang: Lang): string {
   const t = T[lang]
   const m = message.toLowerCase()
@@ -211,11 +185,11 @@ function GoogleIcon() {
 
 function TelegramIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="block h-5 w-5 shrink-0" aria-hidden="true">
       <circle cx="12" cy="12" r="12" fill="#229ED9" />
       <path
         fill="#fff"
-        d="M5.3 11.9c3.36-1.46 5.6-2.43 6.72-2.89 3.2-1.33 3.86-1.56 4.3-1.57.1 0 .31.02.45.13.12.09.15.22.17.31.02.09.04.29.02.45-.2 2.09-1.06 7.16-1.5 9.5-.18.99-.55 1.32-.9 1.35-.77.07-1.36-.51-2.1-1-1.17-.76-1.83-1.24-2.96-1.98-1.31-.86-.46-1.34.29-2.11.2-.2 3.62-3.32 3.69-3.6.01-.04.02-.17-.06-.24-.08-.06-.2-.04-.28-.02-.12.03-2.01 1.28-5.68 3.75-.54.37-1.02.55-1.45.54-.48-.01-1.4-.27-2.08-.49-.84-.27-1.5-.41-1.44-.87.03-.24.36-.48.99-.73Z"
+        d="M16.906 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.023c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.478-1.634z"
       />
     </svg>
   )
@@ -247,7 +221,6 @@ export default function Auth({ lang }: { lang?: Lang }) {
   const [resendIn, setResendIn] = useState(0)
   const [resendNote, setResendNote] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const [generated, setGenerated] = useState(false)
   const [tg, setTg] = useState<{ token: string; link: string } | null>(null)
   const [tgBusy, setTgBusy] = useState(false)
   const [tgError, setTgError] = useState<string | null>(null)
@@ -458,16 +431,6 @@ export default function Auth({ lang }: { lang?: Lang }) {
     setResendNote(t.resendDone)
   }
 
-  const useGenerated = () => {
-    const value = generatePassword()
-    setPassword(value)
-    setPassword2(value)
-    setShowPassword(true)
-    setGenerated(true)
-    setCopied(false)
-    setFieldError((prev) => ({ ...prev, password: undefined, password2: undefined }))
-  }
-
   const copyPassword = async () => {
     if (!password) return
     try {
@@ -537,7 +500,6 @@ export default function Auth({ lang }: { lang?: Lang }) {
     setPassword2('')
     setShowPassword(false)
     setCopied(false)
-    setGenerated(false)
     setSentTo(null)
     setTg(null)
   }
@@ -746,15 +708,6 @@ export default function Auth({ lang }: { lang?: Lang }) {
                           </div>
                           <span className="text-xs text-paper-dim">{password ? strengthLabel : ''}</span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={useGenerated}
-                          className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-full border border-ink-line px-3 text-xs font-semibold text-paper transition-colors hover:border-acid/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
-                        >
-                          <Sparkles className="h-3.5 w-3.5 text-acid" aria-hidden="true" />
-                          {generated ? t.regenerate : t.generate}
-                        </button>
-                        {generated && <p className="mt-2 text-xs text-paper-dim">{t.generatedHint}</p>}
                       </>
                     )}
                   </div>

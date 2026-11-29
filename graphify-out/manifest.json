@@ -104,9 +104,9 @@
     "semantic_hash": ""
   },
   "docs/PLATFORM.md": {
-    "mtime": 1795981352.8337724,
-    "seen": 1795981489.2081976,
-    "ast_hash": "e0a48934e18ad897a50b173c19e8b048",
+    "mtime": 1795990452.375715,
+    "seen": 1795990678.0811129,
+    "ast_hash": "0529345addc91f5418f68c79829d73d1",
     "semantic_hash": ""
   },
   "api/send-template.ts": {
@@ -188,10 +188,10 @@
     "semantic_hash": "e55cfc38c5da7775bc16d771624faf8e"
   },
   "crm/admin/AdminApp.tsx": {
-    "mtime": 1795723551.1301088,
-    "seen": 1795964000.5678482,
-    "ast_hash": "9dc6d650c14fe76064562457f49a4ec7",
-    "semantic_hash": "9dc6d650c14fe76064562457f49a4ec7"
+    "mtime": 1795988120.175527,
+    "seen": 1795988574.399055,
+    "ast_hash": "da8d957f1bc993f3c44764a90df62129",
+    "semantic_hash": ""
   },
   "crm/admin/api.ts": {
     "mtime": 1795101975.1653504,
@@ -350,10 +350,10 @@
     "semantic_hash": "5081ad20f5259a9aff31cb608815de08"
   },
   "crm/admin/pages/TemplatesPage.tsx": {
-    "mtime": 1795101975.153863,
-    "seen": 1795102800.185584,
-    "ast_hash": "bb88c335233eeaca355a2d359b2e867c",
-    "semantic_hash": "bb88c335233eeaca355a2d359b2e867c"
+    "mtime": 1795988410.3691514,
+    "seen": 1795988574.3991427,
+    "ast_hash": "b475a687d87e9ada955042313caba7e0",
+    "semantic_hash": ""
   },
   "crm/admin/supabase.ts": {
     "mtime": 1795101975.158115,
@@ -728,9 +728,9 @@
     "semantic_hash": ""
   },
   "crm/server/repo.ts": {
-    "mtime": 1795981278.260586,
-    "seen": 1795981489.207064,
-    "ast_hash": "2ea74dc5a2059abf47f53e11830ed049",
+    "mtime": 1795982684.876996,
+    "seen": 1795988574.3994334,
+    "ast_hash": "71acea70fb571588965d544f7caf8878",
     "semantic_hash": ""
   },
   "crm/server/templates.ts": {
@@ -1904,10 +1904,10 @@
     "semantic_hash": "d6905a325cb0cc56b289570644f62165"
   },
   "crm/api/mail.ts": {
-    "mtime": 1795788634.3846471,
-    "seen": 1795964000.5745108,
-    "ast_hash": "64134828591f507215b1e0d525913b20",
-    "semantic_hash": "64134828591f507215b1e0d525913b20"
+    "mtime": 1795989678.635387,
+    "seen": 1795990120.0314279,
+    "ast_hash": "67eec42adcd668cdcc4f723cd94be9e2",
+    "semantic_hash": ""
   },
   "crm/api/packages.ts": {
     "mtime": 1795711913.368644,
@@ -2246,9 +2246,9 @@
     "semantic_hash": ""
   },
   "docs/CABINET-SPEC.md": {
-    "mtime": 1795981332.6134508,
-    "seen": 1795981489.2081854,
-    "ast_hash": "6576c0c12016f9da2db28b2310c70079",
+    "mtime": 1795990451.9727085,
+    "seen": 1795990678.081099,
+    "ast_hash": "69e369ac62f021eec892f3a9b151c4c4",
     "semantic_hash": ""
   },
   "docs/SUPPORT-SPEC.md": {
@@ -2264,9 +2264,9 @@
     "semantic_hash": ""
   },
   "docs/cabinet/implementation.md": {
-    "mtime": 1795981972.664644,
-    "seen": 1795982102.2609081,
-    "ast_hash": "bd229e85f34d23cda193e66615441d69",
+    "mtime": 1795990451.9107075,
+    "seen": 1795990678.081142,
+    "ast_hash": "616426fdf6ed792df0c1d5391b59b267",
     "semantic_hash": ""
   },
   "docs/cabinet/legal-texts.md": {
@@ -2282,9 +2282,9 @@
     "semantic_hash": ""
   },
   "docs/cabinet/screens-flows.md": {
-    "mtime": 1795981946.508227,
-    "seen": 1795982102.2609248,
-    "ast_hash": "4b8e7eec1e762c3446053a4ddfd16a88",
+    "mtime": 1795990451.803706,
+    "seen": 1795990678.0811553,
+    "ast_hash": "d0f385ae888780930bb6ccb35bc2aa5e",
     "semantic_hash": ""
   },
   "docs/ST96-support-tz.pdf": {
@@ -2330,9 +2330,9 @@
     "semantic_hash": ""
   },
   "site/src/pages/Auth.tsx": {
-    "mtime": 1795979379.2334228,
-    "seen": 1795979542.1965902,
-    "ast_hash": "05e96d90352d1f131d10c92108aaf5e8",
+    "mtime": 1795990723.8750374,
+    "seen": 1795990941.569146,
+    "ast_hash": "320dac5006d5655b83cbd4ce62a427d2",
     "semantic_hash": ""
   },
   "site/src/pages/Succes.tsx": {
@@ -2342,9 +2342,9 @@
     "semantic_hash": ""
   },
   "docs/cabinet/auth.md": {
-    "mtime": 1795981352.6387694,
-    "seen": 1795981489.2082286,
-    "ast_hash": "103c6e2423bd1a5069b72622aae8a480",
+    "mtime": 1795990451.8587067,
+    "seen": 1795990678.0811336,
+    "ast_hash": "0613440cc528be1ddf55b815e754a841",
     "semantic_hash": ""
   },
   "brand/oauth/app-logo-inline-120.png": {
@@ -2363,6 +2363,54 @@
     "mtime": 1795981936.1630623,
     "seen": 1795982102.260298,
     "ast_hash": "28d6952178f931d246d0ffd007047795",
+    "semantic_hash": ""
+  },
+  "api/email-templates.ts": {
+    "mtime": 1795988133.357737,
+    "seen": 1795988574.3990145,
+    "ast_hash": "1ee711a826f5ec7f2ee819e29330d619",
+    "semantic_hash": ""
+  },
+  "crm/admin/pages/EmailsPage.tsx": {
+    "mtime": 1795989678.6883876,
+    "seen": 1795990120.0312152,
+    "ast_hash": "76ca4c6b047b124359362249f4add50a",
+    "semantic_hash": ""
+  },
+  "crm/api/email-templates.ts": {
+    "mtime": 1795988133.3117363,
+    "seen": 1795988574.3992283,
+    "ast_hash": "8733bca8a392dfa0a51fc252977146c4",
+    "semantic_hash": ""
+  },
+  "crm/server/emailTemplates.test.ts": {
+    "mtime": 1795990309.1594348,
+    "seen": 1795990394.3476663,
+    "ast_hash": "472524e4f87a2d7ed6ba1d8a8e00e854",
+    "semantic_hash": ""
+  },
+  "crm/server/emailTemplates.ts": {
+    "mtime": 1795989678.567386,
+    "seen": 1795990120.0316577,
+    "ast_hash": "d828583ab214ac13b6573cf820300654",
+    "semantic_hash": ""
+  },
+  "crm/supabase/migrations/0030_email_templates.sql": {
+    "mtime": 1795989095.11107,
+    "seen": 1795989376.2898521,
+    "ast_hash": "ab82b810dacae7545ac549248399e676",
+    "semantic_hash": ""
+  },
+  "docs/EMAILS.md": {
+    "mtime": 1795990092.6669881,
+    "seen": 1795990120.0324361,
+    "ast_hash": "520b9a9c38674c93e5658121d8b0ef7c",
+    "semantic_hash": ""
+  },
+  ".tmp-ana3.py": {
+    "mtime": 1795990784.3209996,
+    "seen": 1795990941.5671005,
+    "ast_hash": "bc5716b60568fd6eb38215dc65bc56c1",
     "semantic_hash": ""
   },
   "package-lock.json": {

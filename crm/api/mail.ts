@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import nodemailer from 'nodemailer'
 import { Bot } from 'grammy'
 import { dbSchema } from '../server/env.js'
+import { byKey, outboxVars, replaceVars, stripVars } from '../server/emailTemplates.js'
 
 export const config = { runtime: 'nodejs' }
 
@@ -71,6 +72,11 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     .order('created_at', { ascending: true })
     .limit(20)
 
+  // Шаблоны писем: переопределения из админки, иначе дефолты ST96.
+  const { data: tplRows } = await db.from('email_templates').select('key, subject, html')
+  const tpl = new Map<string, { subject: string; html: string }>()
+  for (const t of (tplRows ?? []) as { key: string; subject: string; html: string }[]) tpl.set(t.key, t)
+
   const transporter = nodemailer.createTransport({
     host: 'smtp.mail.ru',
     port: 465,
@@ -87,11 +93,17 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       continue
     }
     try {
+      const def = byKey(row.template)
+      const ov = tpl.get(row.template)
+      const vars = outboxVars(row.payload)
+      const html = stripVars(replaceVars((ov ? ov.html : def?.html) ?? '', vars))
+      const subject = stripVars(replaceVars((ov && ov.subject ? ov.subject : def?.subject) ?? '', vars)).trim() || subjectFor(row.template, row.payload)
       await transporter.sendMail({
         from: 'ST96 <' + from + '>',
         to: row.to_email,
-        subject: subjectFor(row.template, row.payload),
+        subject,
         text: textFor(row.template, row.payload),
+        ...(html ? { html } : {}),
       })
       await db.from('email_outbox').update({ status: 'sent', sent_at: new Date().toISOString(), attempts: row.attempts + 1 }).eq('id', row.id)
       sent += 1
