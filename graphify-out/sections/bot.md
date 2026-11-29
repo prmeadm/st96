@@ -29,11 +29,11 @@
 - `handleTopicMessage()` (crm/server/bot/dialog.ts:L80)
 - `sendTemplate()` (crm/server/bot/dialog.ts:L242)
 - `ensureClient()` (crm/server/bot/bot.ts:L34)
-- `relayToAdmins()` (crm/server/bot/dialog.ts:L52)
 - `verifySiteRef()` (crm/server/bot/siteRef.ts:L41)
 - `resumeAi()` (crm/server/bot/support.ts:L14)
+- `relayToAdmins()` (crm/server/bot/dialog.ts:L52)
 - `ensureTopic()` (crm/server/bot/dialog.ts:L38)
-- `signSiteRef()` (crm/server/bot/siteRef.ts:L27)
+- `issueSiteRef()` (crm/server/bot/siteRef.ts:L60)
 - `linkLeadClient()` (crm/server/bot/bot.ts:L25)
 
 ## От чего зависит (вызовы в другие разделы)

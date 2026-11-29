@@ -30,9 +30,9 @@
 - `validateBroadcast()` (crm/server/broadcasts.ts:L44)
 - `BroadcastsPage()` (crm/admin/pages/BroadcastsPage.tsx:L11)
 - `AudienceClient` (crm/server/broadcasts.ts:L25)
-- `BROADCAST_STATUS` (crm/server/broadcasts.ts:L27)
 - `fromRow()` (crm/admin/pages/BroadcastPage.tsx:L16)
-- `isRateLimit()` (crm/server/broadcasts.ts:L54)
+- `BROADCAST_STATUS` (crm/server/broadcasts.ts:L27)
+- `MEDIA_CAPTION_LIMIT` (crm/server/broadcasts.ts:L29)
 
 ## От чего зависит (вызовы в другие разделы)
 

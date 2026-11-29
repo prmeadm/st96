@@ -1,6 +1,6 @@
-export const POLICY_VERSION = '2026-11-26'
-export const POLICY_DATE_LABEL = '26 ноября 2026 г.'
-export const POLICY_DATE_LABEL_EN = 'November 26, 2026'
+export const POLICY_VERSION = '2026-11-29'
+export const POLICY_DATE_LABEL = '29 ноября 2026 г.'
+export const POLICY_DATE_LABEL_EN = 'November 29, 2026'
 export const POLICY_PATH = '/privacy'
 
 export const OPERATOR = {

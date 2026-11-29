@@ -7,7 +7,7 @@ export default function PrivacyEn() {
   useSeo({
     title: 'Personal Data Processing Policy — ST96',
     description: `Personal data processing policy of KINGSGARDEN LLC on the ${OPERATOR.site} website.`,
-    path: '/privacy',
+    path: '/en/privacy',
   })
 
   return (
@@ -29,10 +29,16 @@ export default function PrivacyEn() {
       <div className="mt-10">
         <Section n={1} title="General provisions">
           <p>
+            This policy applies to the <strong>{OPERATOR.site}</strong> application — the website and personal
+            cabinet of the {OPERATOR.brand} studio available at https://{OPERATOR.site} (the "Site"). The
+            application is developed and operated by the operator — Kingsgarden Limited Liability Company
+            (KINGSGARDEN LLC), UNP {OPERATOR.unp}.
+          </p>
+          <p>
             This policy sets out the procedure for processing and the measures for protecting the personal
-            data of users of the {OPERATOR.site} website (the "website") and has been prepared in accordance
-            with the Law of the Republic of Belarus of 7 May 2021 No. 99-Z "On Personal Data Protection"
-            (the "Law") and other legislation of the Republic of Belarus.
+            data of users of the Site and has been prepared in accordance with the Law of the Republic of
+            Belarus of 7 May 2021 No. 99-Z "On Personal Data Protection" (the "Law") and other legislation
+            of the Republic of Belarus.
           </p>
           <p>
             By using the request form on the website and ticking the consent to personal data processing,
@@ -128,6 +134,10 @@ export default function PrivacyEn() {
             transfer is carried out only with the user's consent, and the user is warned of this risk.
             Data may also be provided on the grounds and in the manner provided by law.
           </p>
+          <p>
+            The operator does not sell personal data and does not transfer it to third parties beyond the
+            scope and purposes set out in section 3 and this section.
+          </p>
         </Section>
 
         <Section n={8} title="Protection measures">
@@ -208,6 +218,64 @@ export default function PrivacyEn() {
           <p>
             Account deletion — on request to {OPERATOR.email}. Account data, the client record and related
             orders are deleted; documents and accounting data are kept for the period required by law.
+          </p>
+        </Section>
+
+        <Section n={13} title="Google sign-in and Google data">
+          <p>
+            The personal cabinet supports signing in with a Google account. On sign-in the application
+            requests only basic profile data (<code>openid</code>, <code>userinfo.email</code>,{' '}
+            <code>userinfo.profile</code> scopes):
+          </p>
+          <List
+            items={[
+              'the email address of the Google account;',
+              'the name and profile picture (avatar);',
+              'the Google account identifier and whether the email address is verified.',
+            ]}
+          />
+          <p>
+            This data is used solely to authenticate the user, create and operate the personal cabinet
+            account, and display the name and avatar. It is not used for advertising, profiling, analytics
+            or credit assessment, and it is not sold.
+          </p>
+          <p>
+            Google data is not transferred to third parties except to the processors that keep the
+            application running (Supabase — database and authentication, Vercel — hosting) and where
+            required by law. The operator's employees do not access this data except where necessary to
+            support a user request, to ensure security, or as required by law.
+          </p>
+          <p>
+            Google data is retained while the account is active. You can delete your account and the related
+            Google data by writing to{' '}
+            <a href={`mailto:${OPERATOR.email}`} className="underline">
+              {OPERATOR.email}
+            </a>
+            ; the data is deleted within 15 calendar days, except for records that must be kept by law. You
+            can revoke the application's access to your Google account at any time at{' '}
+            <a
+              href="https://myaccount.google.com/permissions"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              myaccount.google.com/permissions
+            </a>
+            .
+          </p>
+          <p>
+            {OPERATOR.site}'s use and transfer to any other app of information received from Google APIs
+            will adhere to the{' '}
+            <a
+              href="https://developers.google.com/terms/api-services-user-data-policy"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              Google API Services User Data Policy
+            </a>
+            , including the Limited Use requirements. The application does not transfer Google data to other
+            applications and does not use it to serve advertising.
           </p>
         </Section>
       </div>

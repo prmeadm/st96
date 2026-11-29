@@ -26,11 +26,11 @@
 - `crm/admin/pages/ClientPage.tsx` — 3 узл.
 - `crm/admin/ui/ContactLinks.tsx` — 3 узл.
 - `crm/server/leads/ingest.test.ts` — 3 узл.
-- `api/ingest.ts` — 2 узл.
-- `crm/server/leads/parse.test.ts` — 2 узл.
-- `api/lead-admin.ts` — 2 узл.
 - `crm/admin/clientDelete.ts` — 2 узл.
+- `api/lead-admin.ts` — 2 узл.
 - `api/lead.ts` — 2 узл.
+- `crm/server/leads/parse.test.ts` — 2 узл.
+- `api/ingest.ts` — 2 узл.
 - `crm/server/leads/manual.test.ts` — 1 узл.
 
 ## Главные узлы (больше всего связей)
@@ -39,14 +39,14 @@
 - `ingestLead()` (crm/server/leads/ingest.ts:L61)
 - `ClientPage()` (crm/admin/pages/ClientPage.tsx:L78)
 - `ClientsPage()` (crm/admin/pages/ClientsPage.tsx:L56)
-- `updateManualLead()` (crm/server/leads/manual.ts:L157)
-- `ingestGroupMessage()` (crm/server/leads/ingest.ts:L93)
 - `LeadsPage()` (crm/admin/pages/LeadsPage.tsx:L54)
-- `parseManualText()` (crm/server/leads/manual.ts:L43)
+- `ingestGroupMessage()` (crm/server/leads/ingest.ts:L93)
+- `updateManualLead()` (crm/server/leads/manual.ts:L157)
 - `normalizePhone()` (crm/server/leads/parse.ts:L58)
-- `createManualLead()` (crm/server/leads/manual.ts:L145)
+- `parseManualText()` (crm/server/leads/manual.ts:L43)
 - `inferFields()` (crm/server/leads/filter.ts:L42)
-- `ContactLinks()` (crm/admin/ui/ContactLinks.tsx:L7)
+- `createManualLead()` (crm/server/leads/manual.ts:L145)
+- `applyFilter()` (crm/server/leads/filter.ts:L156)
 
 ## От чего зависит (вызовы в другие разделы)
 

@@ -31,7 +31,7 @@ export const ui = {
     themeDark: 'Тёмная',
     themeLight: 'Светлая',
     themeSwitch: 'Переключить тему',
-    operatorLine: 'ООО «КИНГСГАРДЕН», УНП 193999293',
+    operatorLine: 'st96.by · ООО «КИНГСГАРДЕН», УНП 193999293',
     seoTitle: 'ST96 — креативная студия полного цикла',
     seoDescription:
       'ST96 — креативная студия полного цикла: продюсирование, коммерческий промоушн, продакшн и разработка программных решений на базе AI.',
@@ -131,7 +131,7 @@ export const ui = {
     themeDark: 'Dark',
     themeLight: 'Light',
     themeSwitch: 'Switch theme',
-    operatorLine: 'KINGSGARDEN LLC, UNP 193999293',
+    operatorLine: 'st96.by · KINGSGARDEN LLC, UNP 193999293',
     seoTitle: 'ST96 — full-cycle creative studio',
     seoDescription:
       'ST96 is a full-cycle creative studio: project producing, commercial promotion, production and AI-based software development.',
