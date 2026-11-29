@@ -94,6 +94,8 @@ export interface Repo {
   useCabinetLink(token: string): Promise<{ user_id: string; client_id: string } | null>
   /** Привязать Telegram к аккаунту кабинета; null — не удалось (например, Telegram уже у другого клиента). */
   linkCabinetTelegram(userId: string, tgId: number, username: string | null): Promise<{ client_id: string } | null>
+  /** Вход через Telegram: бот подтверждает одноразовый токен (tga_) и запоминает данные Telegram. */
+  confirmTelegramAuth(token: string, v: { tg_user_id: number; username: string | null; first_name: string | null }): Promise<boolean>
   /** Контакты из последних заявок клиента: для случаев, когда в карточке чего-то не хватает */
   leadContacts(clientId: string): Promise<{ name: string | null; phone: string | null; telegram: string | null; company: string | null }[]>
   getLead(id: string): Promise<(LeadInsert & { id: string }) | null>
@@ -359,7 +361,10 @@ export function supabaseRepo(url: string, key: string): Repo {
       if (byTg) foundId = (byTg as { id: string }).id
       if (!foundId && username) {
         const pattern = username.replace(/[\\%_]/g, '\\$&')
-        const { data: byName } = await db.from('clients').select('id').ilike('tg_username', pattern).limit(1)
+        // Ник — недоказуемый атрибут: по нему ищем только карточки без подтверждённого tg_user_id
+        // (иначе бы их нашёл запрос по tg_user_id выше). Это не даёт слить кабинет в чужую карточку
+        // с совпавшим ником, у которой уже есть свой Telegram.
+        const { data: byName } = await db.from('clients').select('id').ilike('tg_username', pattern).is('tg_user_id', null).limit(1)
         const match = (byName ?? []) as { id: string }[]
         if (match.length) foundId = match[0].id
       }
@@ -393,7 +398,7 @@ export function supabaseRepo(url: string, key: string): Repo {
         // Откат: аккаунт не должен выглядеть привязанным, если карточку обновить не удалось.
         await db
           .from('client_accounts')
-          .update({ telegram_user_id: null, telegram_username: null, telegram_linked_at: null, onboarding_status: 'telegram_required' })
+          .update({ telegram_user_id: null, telegram_username: null, telegram_linked_at: null, onboarding_status: 'complete' })
           .eq('user_id', userId)
         return null
       }
@@ -403,6 +408,23 @@ export function supabaseRepo(url: string, key: string): Repo {
         await db.from('clients').delete().eq('id', clientId)
       }
       return { client_id: targetId }
+    },
+    async confirmTelegramAuth(token, v) {
+      const r = await db
+        .from('client_auth_tokens')
+        .update({
+          status: 'confirmed',
+          tg_user_id: v.tg_user_id,
+          tg_username: v.username,
+          tg_first_name: v.first_name,
+          confirmed_at: new Date().toISOString(),
+        })
+        .eq('token', token)
+        .eq('status', 'pending')
+        .gt('expires_at', new Date().toISOString())
+        .select('token')
+        .maybeSingle()
+      return !r.error && !!r.data
     },
     async countLeads(clientId) {
       return (await db.from('leads').select('id', { count: 'exact', head: true }).eq('client_id', clientId)).count ?? 0

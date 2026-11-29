@@ -24,7 +24,7 @@ export default function Header() {
     { label: t.home, to: localePath(lang, '/') },
     ...getServices(lang).map((s) => ({ label: s.navLabel, to: localePath(lang, `/${s.slug}`) })),
   ]
-  const cabinetPath = localePath(lang, '/cabinet')
+  const signInPath = localePath(lang, '/auth')
   const isHome = stripLang(location.pathname) === '/'
   const switchTo = `${localePath(otherLang, stripLang(location.pathname))}${location.hash}`
   const navLabel = lang === 'ru' ? 'Основная навигация' : 'Main navigation'
@@ -126,7 +126,7 @@ export default function Header() {
             <span className="text-paper-dim">{t.langOtherShort}</span>
           </Link>
           <Link
-            to={cabinetPath}
+            to={signInPath}
             aria-label={t.signIn}
             title={t.signIn}
             data-cursor-hover
@@ -200,7 +200,7 @@ export default function Header() {
                 className="mt-6"
               >
                 <Link
-                  to={cabinetPath}
+                  to={signInPath}
                   onClick={() => setOpen(false)}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-ink-line px-6 py-3.5 text-center font-semibold text-paper transition-colors hover:border-acid/60"
                 >

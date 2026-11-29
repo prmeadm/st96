@@ -18,8 +18,8 @@
 - `crm/server/leads/manual.ts` — 11 узл.
 - `crm/server/leads/ingest.ts` — 10 узл.
 - `crm/admin/pages/ClientsPage.tsx` — 8 узл.
-- `crm/admin/pages/LeadEditor.tsx` — 6 узл.
 - `crm/admin/pages/LeadsPage.tsx` — 6 узл.
+- `crm/admin/pages/LeadEditor.tsx` — 6 узл.
 - `crm/server/leads/filter.test.ts` — 5 узл.
 - `crm/server/leads/interests.ts` — 4 узл.
 - `crm/admin/pages/NotesPage.tsx` — 4 узл.
@@ -27,26 +27,26 @@
 - `crm/admin/ui/ContactLinks.tsx` — 3 узл.
 - `crm/server/leads/ingest.test.ts` — 3 узл.
 - `crm/server/leads/parse.test.ts` — 2 узл.
-- `crm/admin/clientDelete.ts` — 2 узл.
-- `api/ingest.ts` — 2 узл.
-- `api/lead-admin.ts` — 2 узл.
 - `api/lead.ts` — 2 узл.
+- `api/lead-admin.ts` — 2 узл.
+- `api/ingest.ts` — 2 узл.
+- `crm/admin/clientDelete.ts` — 2 узл.
 - `crm/server/leads/manual.test.ts` — 1 узл.
 
 ## Главные узлы (больше всего связей)
 
 - `parseLead()` (crm/server/leads/parse.ts:L102)
 - `ingestLead()` (crm/server/leads/ingest.ts:L61)
-- `ClientPage()` (crm/admin/pages/ClientPage.tsx:L78)
 - `ClientsPage()` (crm/admin/pages/ClientsPage.tsx:L56)
-- `ingestGroupMessage()` (crm/server/leads/ingest.ts:L93)
 - `LeadsPage()` (crm/admin/pages/LeadsPage.tsx:L54)
+- `ClientPage()` (crm/admin/pages/ClientPage.tsx:L78)
 - `updateManualLead()` (crm/server/leads/manual.ts:L157)
-- `parseManualText()` (crm/server/leads/manual.ts:L43)
+- `ingestGroupMessage()` (crm/server/leads/ingest.ts:L93)
 - `normalizePhone()` (crm/server/leads/parse.ts:L58)
+- `parseManualText()` (crm/server/leads/manual.ts:L43)
 - `inferFields()` (crm/server/leads/filter.ts:L42)
 - `createManualLead()` (crm/server/leads/manual.ts:L145)
-- `applyFilter()` (crm/server/leads/filter.ts:L156)
+- `ContactLinks()` (crm/admin/ui/ContactLinks.tsx:L7)
 
 ## От чего зависит (вызовы в другие разделы)
 
@@ -57,7 +57,7 @@
 
 ## Кто зависит от раздела (менять осторожно)
 
-- **Оболочка админки** (25): `ClientPage()`, `ClientPage.tsx`, `ClientsPage()`, `ClientsPage.tsx`, `Cond`, `CondValue`
+- **Оболочка админки** (28): `ClientPage()`, `ClientPage.tsx`, `ClientsPage()`, `ClientsPage.tsx`, `Cond`, `CondValue`
 - **Запись на встречу** (11): `ContactLinks()`, `ContactLinks.tsx`, `clickablePhone()`, `normalizePhone()`, `normalizeTelegram()`, `parse.ts`
 - **Агент, ИИ и аналитика** (11): `ParsedLead`, `clientKey()`, `ingestGroupMessage()`, `ingestLead()`, `leads/ingest.ts`, `parse.ts`
 - **Бот и диалоги** (10): `clickablePhone()`, `ingestGroupMessage()`, `ingestLead()`, `leads/ingest.ts`, `parse.ts`, `parseLead()`

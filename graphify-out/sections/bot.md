@@ -14,8 +14,8 @@
 ## Файлы
 
 - `crm/server/bot/dialog.ts` — 13 узл.
-- `crm/server/bot/siteRef.ts` — 11 узл.
 - `crm/server/bot/bot.ts` — 11 узл.
+- `crm/server/bot/siteRef.ts` — 11 узл.
 - `crm/server/bot/bot.test.ts` — 10 узл.
 - `crm/server/bot/support.ts` — 5 узл.
 - `crm/server/bot/texts.ts` — 3 узл.
@@ -30,15 +30,15 @@
 - `sendTemplate()` (crm/server/bot/dialog.ts:L242)
 - `ensureClient()` (crm/server/bot/bot.ts:L34)
 - `relayToAdmins()` (crm/server/bot/dialog.ts:L52)
-- `resumeAi()` (crm/server/bot/support.ts:L14)
 - `verifySiteRef()` (crm/server/bot/siteRef.ts:L41)
+- `resumeAi()` (crm/server/bot/support.ts:L14)
 - `ensureTopic()` (crm/server/bot/dialog.ts:L38)
+- `signSiteRef()` (crm/server/bot/siteRef.ts:L27)
 - `linkLeadClient()` (crm/server/bot/bot.ts:L25)
-- `cardText()` (crm/server/bot/dialog.ts:L23)
 
 ## От чего зависит (вызовы в другие разделы)
 
-- **Данные и инфраструктура** (59): `.bumpTemplateUsed()`, `.claimUpdate()`, `.findActiveRun()`, `.findClient()`, `.findClientById()`, `.findProjectByClient()`
+- **Данные и инфраструктура** (60): `.bumpTemplateUsed()`, `.claimUpdate()`, `.confirmTelegramAuth()`, `.findActiveRun()`, `.findClient()`, `.findClientById()`
 - **Воронки** (35): `CAPTION_LIMIT`, `Env`, `NOT_A_FILE_ERROR`, `TRIGGER`, `canonicalVideoUrl()`, `demo.ts`
 - **Запись на встречу** (13): `bookingUrl()`, `createBooking()`, `decideBooking()`, `loadDirectAdmins()`, `notify.ts`, `notifyClientDecision()`
 - **Заявки и клиенты** (10): `clickablePhone()`, `ingestGroupMessage()`, `ingestLead()`, `leads/ingest.ts`, `parse.ts`, `parseLead()`

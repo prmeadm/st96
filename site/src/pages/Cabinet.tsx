@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { LayoutDashboard, ListChecks, FolderKanban, ReceiptText, FileText, UserRound, LogOut } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { localePath } from '../lib/i18n'
 import type { CabinetBootstrap, CabinetSummary } from '../../../crm/shared/cabinet'
 
 type ApiError = { error?: { code?: string; message?: string } }
@@ -52,6 +54,7 @@ const T = {
     errorLabel: 'Ошибка',
     signInGoogle: 'Войти через Google',
     signInConsent: 'Продолжая, вы принимаете оферту и политику обработки персональных данных.',
+    redirecting: 'Перенаправляем на страницу входа…',
     cabinetKicker: 'Личный кабинет',
     client: 'Клиент',
     signOut: 'Выйти',
@@ -63,10 +66,11 @@ const T = {
     noProject: 'Без проекта',
     loading: 'Загружаем данные кабинета…',
     loadError: 'Не удалось загрузить кабинет',
-    onboardingTitle: 'Остался один шаг — привяжите Telegram',
-    onboardingText: 'Покупки и оплата откроются после привязки. Откройте бота ST96 по кнопке и нажмите Start — кабинет подхватит привязку автоматически.',
-    waitingConfirm: 'Ждём подтверждения…',
-    openBot: 'Открыть бота и привязать',
+    onboardingTitle: 'Вопросы по решению? Напишите нашему ИИ-агенту',
+    onboardingText:
+      'В Telegram ИИ-агент ответит подробнее, при необходимости подключит специалиста поддержки или сопровождения и поможет оплатить выбранное решение удобным способом. При первом переходе Telegram привяжется к профилю автоматически — без кодов и подтверждений.',
+    waitingConfirm: 'Ждём привязки Telegram…',
+    openBot: 'Перейти в Telegram',
     checkAgain: 'Проверить ещё раз',
     requestWord: 'Заявка',
     createdWord: 'создана',
@@ -89,7 +93,6 @@ const T = {
     autoRenewLabel: 'Продлевать пакет автоматически (заявка и счёт за 7 дней до конца)',
     checkingOut: 'Оформляем…',
     submitRequest: 'Оформить заявку',
-    telegramRequiredNote: 'Сначала привяжите Telegram — иначе покупка недоступна.',
     invoiceActNote: 'Счёт и акт появятся в кабинете автоматически.',
     offerConsent: 'Принимаю оферту и политику обработки персональных данных.',
     offerDoc: 'оферта',
@@ -143,12 +146,12 @@ const T = {
     companyLabel: 'Компания',
     telegramLabel: 'Telegram',
     notLinked: 'не привязан',
+    linkedNoUsername: 'привязан',
     languageLabel: 'Язык',
     languageRussian: 'Русский',
     languageEnglish: 'English',
     profileNote: 'Редактирование профиля и реквизитов — в следующей итерации.',
     priceChanged: 'Цены обновились — проверьте корзину и оформите заявку ещё раз.',
-    errTelegramRequired: 'Сначала привяжите Telegram.',
     errProjectRequired: 'Выберите проект для пакета.',
     errLegalRequisites: 'Заполните название, УНП, адрес и банковские реквизиты.',
     errInvalidUnp: 'УНП должен состоять из 9 цифр.',
@@ -163,6 +166,7 @@ const T = {
     errorLabel: 'Error',
     signInGoogle: 'Sign in with Google',
     signInConsent: 'By continuing, you accept the offer and the personal data processing policy.',
+    redirecting: 'Redirecting to the sign-in page…',
     cabinetKicker: 'Personal cabinet',
     client: 'Client',
     signOut: 'Sign out',
@@ -174,10 +178,11 @@ const T = {
     noProject: 'Without a project',
     loading: 'Loading cabinet data…',
     loadError: 'Failed to load the cabinet',
-    onboardingTitle: 'One step left — link Telegram',
-    onboardingText: 'Purchases and payment will unlock after linking. Open the ST96 bot with the button and press Start — the cabinet will pick up the link automatically.',
-    waitingConfirm: 'Waiting for confirmation…',
-    openBot: 'Open the bot and link',
+    onboardingTitle: 'Questions about the solution? Ask our AI agent',
+    onboardingText:
+      'In Telegram the AI agent will answer in more detail, bring in a support or account specialist if needed, and help you pay for the chosen solution in a convenient way. On the first visit Telegram links to your profile automatically — no codes or confirmations.',
+    waitingConfirm: 'Waiting for the Telegram link…',
+    openBot: 'Open Telegram',
     checkAgain: 'Check again',
     requestWord: 'Request',
     createdWord: 'created',
@@ -200,7 +205,6 @@ const T = {
     autoRenewLabel: 'Auto-renew the package (request and invoice 7 days before the end)',
     checkingOut: 'Submitting…',
     submitRequest: 'Submit request',
-    telegramRequiredNote: 'Link Telegram first — otherwise the purchase is unavailable.',
     invoiceActNote: 'The invoice and act will appear in your cabinet automatically.',
     offerConsent: 'I accept the offer and the personal data processing policy.',
     offerDoc: 'offer',
@@ -254,12 +258,12 @@ const T = {
     companyLabel: 'Company',
     telegramLabel: 'Telegram',
     notLinked: 'not linked',
+    linkedNoUsername: 'linked',
     languageLabel: 'Language',
     languageRussian: 'Russian',
     languageEnglish: 'English',
     profileNote: 'Editing your profile and details — coming in the next iteration.',
     priceChanged: 'Prices have changed — review your cart and submit the request again.',
-    errTelegramRequired: 'Link Telegram first.',
     errProjectRequired: 'Select a project for the package.',
     errLegalRequisites: 'Fill in the name, UNP, address and bank details.',
     errInvalidUnp: 'UNP must consist of 9 digits.',
@@ -298,6 +302,8 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const credits = (n: number) => fmtCredits(n, locale)
   const date = (s: string | null) => fmtDate(s, locale)
   const [session, setSession] = useState<Session | null>(null)
+  const [sessionReady, setSessionReady] = useState(false)
+  const navigate = useNavigate()
   const [boot, setBoot] = useState<CabinetBootstrap | null>(null)
   const [summary, setSummary] = useState<CabinetSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -328,6 +334,19 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       setBoot(b)
       const sum = await api<CabinetSummary>('summary', s.access_token)
       setSummary(sum)
+
+      // Возврат после Google OAuth: запрос со страницы /auth (?add=…), чтобы не потерять товар из /support.
+      try {
+        const pendingQuery = sessionStorage.getItem('st96-auth-query')
+        if (pendingQuery) {
+          sessionStorage.removeItem('st96-auth-query')
+          if (!window.location.search) {
+            window.history.replaceState({}, '', window.location.pathname + pendingQuery)
+          }
+        }
+      } catch {
+        /* приватный режим */
+      }
 
       // Переход с /support: ?add=package:code или ?add=topup:500 — кладём в корзину один раз.
       const params = new URLSearchParams(window.location.search)
@@ -370,6 +389,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     if (!supabase) return
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session)
+      setSessionReady(true)
       if (data.session) void load(data.session)
     })
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
@@ -383,15 +403,12 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     return () => sub.subscription.unsubscribe()
   }, [load])
 
-  const signIn = async () => {
-    if (!supabase) return
-    setError(null)
-    const { error: err } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin + window.location.pathname + window.location.search },
-    })
-    if (err) setError(err.message)
-  }
+  // Вход — отдельная страница /auth. Отсюда уводим туда, сохраняя ?add=… с /support.
+  useEffect(() => {
+    if (!supabase || !sessionReady || session) return
+    const nextUrl = window.location.pathname + window.location.search
+    navigate(localePath(lang, '/auth') + '?next=' + encodeURIComponent(nextUrl), { replace: true })
+  }, [session, sessionReady, navigate, lang])
 
   const signOut = async () => {
     if (pollRef.current) window.clearInterval(pollRef.current)
@@ -513,7 +530,6 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
         return
       }
       const map: Record<string, string> = {
-        telegram_required: t.errTelegramRequired,
         project_required: t.errProjectRequired,
         legal_requisites_required: t.errLegalRequisites,
         invalid_unp: t.errInvalidUnp,
@@ -576,17 +592,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
           <span className="h-1.5 w-1.5 rounded-full bg-acid" />
           {t.clientKicker}
         </span>
-        <h1 className="font-display text-3xl font-semibold sm:text-5xl">{t.signInTitle}</h1>
-        <p className="mt-4 max-w-xl text-paper-dim">{t.signInText}</p>
-        {error && <p className="mt-4 text-sm text-[#ff8a3d]">{t.errorLabel}: {error}</p>}
-        <button
-          type="button"
-          onClick={() => void signIn()}
-          className="mt-8 inline-flex min-h-11 items-center gap-3 rounded-full bg-acid px-6 font-display text-sm font-semibold text-ink transition-colors hover:bg-acid/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
-        >
-          {t.signInGoogle}
-        </button>
-        <p className="mt-4 text-xs text-paper-dim">{t.signInConsent}</p>
+        <p className="text-paper-dim">{t.redirecting}</p>
       </main>
     )
   }
@@ -696,7 +702,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
 
       {summary && tab === 'overview' && (
         <>
-          {summary.profile.onboarding_status !== 'complete' && (
+          {!summary.profile.telegram_linked_at && (
             <div className="mt-8 rounded-3xl border border-acid/40 bg-acid/5 p-5">
               <p className="font-display text-sm font-semibold text-paper">{t.onboardingTitle}</p>
               <p className="mt-1 text-sm text-paper-dim">{t.onboardingText}</p>
@@ -824,16 +830,12 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                   <button
                     type="button"
                     onClick={() => void checkout()}
-                    disabled={checkoutBusy || summary.profile.onboarding_status !== 'complete' || !accepted}
+                    disabled={checkoutBusy || !accepted}
                     className="inline-flex min-h-11 items-center justify-center rounded-full bg-acid px-6 font-display text-sm font-semibold text-ink transition-colors hover:bg-acid/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {checkoutBusy ? t.checkingOut : t.submitRequest}
                   </button>
-                  <p className="mt-2 text-xs text-paper-dim">
-                    {summary.profile.onboarding_status !== 'complete'
-                      ? t.telegramRequiredNote
-                      : t.invoiceActNote}
-                  </p>
+                  <p className="mt-2 text-xs text-paper-dim">{t.invoiceActNote}</p>
                 </div>
               </div>
             </section>
@@ -1068,7 +1070,13 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
             <p><span className="text-paper-dim">{t.emailLabel}:</span> {summary.profile.email || '—'}</p>
             <p><span className="text-paper-dim">{t.phoneLabel}:</span> {summary.profile.phone || '—'}</p>
             <p><span className="text-paper-dim">{t.companyLabel}:</span> {summary.profile.company || '—'}</p>
-            <p><span className="text-paper-dim">{t.telegramLabel}:</span> {summary.profile.telegram_username ? '@' + summary.profile.telegram_username : t.notLinked}</p>
+            <p><span className="text-paper-dim">{t.telegramLabel}:</span>{' '}
+              {summary.profile.telegram_linked_at
+                ? summary.profile.telegram_username
+                  ? '@' + summary.profile.telegram_username
+                  : t.linkedNoUsername
+                : t.notLinked}
+            </p>
             <p><span className="text-paper-dim">{t.languageLabel}:</span> {summary.profile.language === 'en' ? t.languageEnglish : t.languageRussian}</p>
           </div>
           <p className="mt-3 text-xs text-paper-dim">{t.profileNote}</p>

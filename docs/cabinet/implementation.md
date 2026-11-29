@@ -1,6 +1,6 @@
 # Кабинет: статус реализации
 
-Обновлено: 2026-11-26. Дизайн — [CABINET-SPEC.md](../CABINET-SPEC.md), детали — [data-api.md](data-api.md).
+Обновлено: 2026-11-29. Дизайн — [CABINET-SPEC.md](../CABINET-SPEC.md), детали — [data-api.md](data-api.md), вход — [auth.md](auth.md).
 
 ## Сделано
 
@@ -17,8 +17,18 @@
 | 8 | Автопродление: SQL-функция `create_renewal_orders()`, pg_cron ежедневно, заявка за 7 дней; `expire_cabinet_orders()` закрывает неоплаченные | 0024_cabinet.sql §13 |
 | 9 | EN-интерфейс кабинета (`lang` prop + словарь), EN-маршрут `/en/cabinet`; страница `/support` — существующий сервисный лендинг (RU/EN) | [Cabinet.tsx](../../site/src/pages/Cabinet.tsx), App.tsx |
 | 10 | EN-счёт/акт/чек (локализация `pdf.ts` по `clients.language`), оферта RU/EN (`/offer`, `/en/offer`), ссылка в футере, обязательное принятие оферты в корзине, доп. раздел политики о кабинете | [pdf.ts](../../crm/server/cabinet/pdf.ts), [Offer.tsx](../../site/src/pages/Offer.tsx), [OfferEn.tsx](../../site/src/pages/OfferEn.tsx), Privacy.tsx/PrivacyEn.tsx |
+| 11 | Отдельная страница входа `/auth` (RU/EN): вкладки «Войти»/«Регистрация», email+пароль с генератором, вход через Telegram (токен `tga_`, автоматическая привязка), Google внизу; страница `/succes` «Ваш email подтверждён» | [Auth.tsx](../../site/src/pages/Auth.tsx), [Succes.tsx](../../site/src/pages/Succes.tsx), [0027_auth_tokens.sql](../../crm/supabase/migrations/0027_auth_tokens.sql), cabinet.ts, repo.ts, bot.ts |
+| 11.1 | Покупки без Telegram: gate `telegram_required` убран, onboarding всегда `complete`; в кабинете — необязательное приглашение в Telegram (ИИ-агент/поддержка/оплата), привязка по `cab_` незаметна и ник появляется в профиле | [Cabinet.tsx](../../site/src/pages/Cabinet.tsx), [cabinet.ts](../../crm/api/cabinet.ts), [bot.ts](../../crm/server/bot/bot.ts) |
 
 Проверено: `npx tsc -b`, `npx vite build`, `npm run test:server` (250 тестов) — OK.
+Страница входа (2026-11-29): `npx tsc -b`, `npm run build`, тесты bot/repo/pdf (43) — OK; вёрстка проверена в Chromium
+(десктоп 1440, мобильный 390, тёмная и светлая темы), редирект `/cabinet` → `/auth?next=…` работает.
+
+Миграции `0027_auth_tokens.sql`, `0028_auth_token_used.sql` и `0029_onboarding_default.sql` применены
+в Supabase 2026-11-29: таблица `crm.client_auth_tokens` (статусы `pending|confirmed|used`, RLS без
+политик — только service_role, токен входа одноразовый); 0029 — default `onboarding_status='complete'`
+(Telegram не блокирует покупки). Первый круг ревью (REVISE) учтён: исправлена передача токена
+в теле POST, добавлено атомарное погашение, закрыт вход по неподтверждённому `tg_username`.
 
 Миграция `0024_cabinet.sql` применена в Supabase 2026-11-26 (вместе с `0022_credits.sql` и
 `0023_app_settings_support_write.sql`, которые тоже были не применены). Проверено на живой БД:
@@ -37,8 +47,11 @@
    - `MAIL_WORKER_SECRET` — секрет для `/api/mail`;
    - `MAILRU_SMTP_USER`, `MAILRU_SMTP_PASSWORD`, `MAIL_FROM` — когда будут доступы mail.ru.
 3. Supabase → Authentication → Providers → Google: включить, Client ID/Secret.
-4. Supabase → URL Configuration: Site URL `https://st96.by`; Redirect URLs `/cabinet`, `/en/cabinet`.
-5. Redeploy. Проверить `/support` → «Подключить»/«Докупить» → `/cabinet?add=…` → Google → Telegram → checkout.
+4. Supabase → URL Configuration: Site URL `https://st96.by`; Redirect URLs `/cabinet`, `/en/cabinet`,
+   `/succes`, `/en/succes`, `/auth`, `/en/auth`.
+5. Supabase → Authentication → Email: «Confirm email» включён; SMTP mail.ru для писем подтверждения
+   (см. [auth.md](auth.md)).
+6. Redeploy. Проверить `/support` → «Подключить»/«Докупить» → `/auth?next=…` → email/Telegram/Google → checkout.
 
 Письма: `POST /api/mail` с `Authorization: Bearer <MAIL_WORKER_SECRET>` (или cron раз в минуту). PDF: `/api/cabinet-pdf?id=<document_id>` с JWT клиента.
 
@@ -49,4 +62,6 @@
 - Фаза 8: функции и cron созданы; осталось прогнать реальный цикл автопродления/истечения на тестовом клиенте.
 - Telegram-merge карточек: если Telegram уже привязан к другой карточке, бот отказывает с просьбой написать в поддержку; автоматическое слияние/перенос истории — вне объёма этой итерации (зафиксировано сознательно).
 - Фаза 9–10: сделано (EN-интерфейс, EN-документы, оферта RU/EN, принятие оферты в корзине, раздел политики о кабинете). Финальную редакцию юридических текстов проверяет юрист.
-- Фаза 11: приёмка и нагрузочные проверки — блокируется действиями владельца: деплой (push/commit), включение Google OAuth и redirect `/cabinet`+`/en/cabinet`, доступы mail.ru (`MAILRU_SMTP_USER/PASSWORD`, `MAIL_FROM`, `MAIL_WORKER_SECRET`). После этого — сквозной прогон: `/support` → корзина → Google → Telegram → checkout → оплата/подтверждение в админке → акт/чек → автопродление.
+- Покупки без Telegram (2026-11-29): gate снят, старые аккаунты нормализуются в bootstrap; приглашение в бота не блокирует checkout. Живой прогон оплаты — после деплоя.
+- Вход (2026-11-29): код и миграция готовы, живой прогон — после деплоя. Владельцу: добавить redirect URL в Supabase (см. [auth.md](auth.md)), проверить SMTP mail.ru для писем подтверждения. Пока redirect URL не добавлен, работает fallback: письмо ведёт на Site URL, App перебрасывает токены на `/succes`.
+- Фаза 11: приёмка и нагрузочные проверки — блокируется действиями владельца: деплой (push/commit), включение Google OAuth и redirect `/cabinet`+`/en/cabinet`, доступы mail.ru (`MAILRU_SMTP_USER/PASSWORD`, `MAIL_FROM`, `MAIL_WORKER_SECRET`). После этого — сквозной прогон: `/support` → корзина → вход (email/Telegram/Google) → checkout → оплата/подтверждение в админке → акт/чек → автопродление.

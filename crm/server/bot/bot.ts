@@ -151,6 +151,25 @@ export function createBot(token: string, repo: Repo, opts: { groupChatId: number
         : (en ? 'You have no public Telegram username. Set one in Telegram: Settings → Username, then tap the button on the booking page again. Or enter your phone number.' : 'У вас в Telegram нет публичного ника. Задайте его в Telegram: Настройки → Имя пользователя, затем снова нажмите кнопку на странице записи. Или укажите телефон.'))
       return
     }
+    // tga_<токен>: вход в кабинет через Telegram со страницы /auth. Токен одноразовый, 15 минут;
+    // сессию выдаёт Edge API после опроса статуса, бот только подтверждает токен.
+    const tga = rawPayload?.match(/^tga_([A-Za-z0-9_-]{16,64})$/)?.[1]
+    if (tga) {
+      const en = langOf(ctx.from) === 'en'
+      const ok = await repo.confirmTelegramAuth(tga, {
+        tg_user_id: ctx.from.id,
+        username: ctx.from.username ?? null,
+        first_name: ctx.from.first_name ?? null,
+      })
+      await ctx.reply(ok
+        ? (en
+          ? '✅ Done. Go back to the website — you are being signed in automatically.'
+          : '✅ Готово. Вернитесь на сайт — вход выполнится автоматически.')
+        : (en
+          ? 'The sign-in link has expired or was already used. Open the website and tap "Continue with Telegram" again.'
+          : 'Ссылка для входа истекла или уже использована. Откройте сайт и нажмите «Авторизоваться через Telegram» ещё раз.'))
+      return
+    }
     // cab_<токен>: привязка Telegram к аккаунту кабинета (Google-вход в /cabinet). Токен одноразовый, 15 минут.
     const cab = rawPayload?.match(/^cab_([A-Za-z0-9_-]{16,64})$/)?.[1]
     if (cab) {
@@ -165,8 +184,8 @@ export function createBot(token: string, repo: Repo, opts: { groupChatId: number
       const linked = await repo.linkCabinetTelegram(consumed.user_id, ctx.from.id, ctx.from.username ?? null)
       await ctx.reply(linked
         ? (en
-          ? '✅ Telegram linked to your client portal. You can go back to the portal — purchases are now available.'
-          : '✅ Telegram привязан к личному кабинету. Вернитесь в кабинет — покупки теперь доступны.')
+          ? '✅ Done, your Telegram is linked to your client profile. Go back to the portal — or ask right here: the ST96 AI agent will answer your questions, bring in a support specialist if needed and help you pay for the chosen solution in a convenient way.'
+          : '✅ Готово, Telegram привязан к профилю клиента. Возвращайтесь в кабинет — или сразу спросите здесь: ИИ-агент ST96 ответит на вопросы, при необходимости подключит специалиста поддержки и поможет оплатить выбранное решение удобным способом.')
         : (en
           ? 'Could not link Telegram: this account is already linked to another client. Contact support.'
           : 'Не удалось привязать Telegram: этот аккаунт уже привязан к другому клиенту. Напишите в поддержку.'))

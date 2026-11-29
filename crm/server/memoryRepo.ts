@@ -22,6 +22,7 @@ export type MemoryRepo = Repo & {
   templateEvents: { template_id: string; kind: string }[]
   tgLinks: Map<string, { username: string | null; first_name: string | null }>
   cabinetLinks: Map<string, { user_id: string; client_id: string; expires_at: string; used_at: string | null }>
+  cabinetAuthTokens: Map<string, { status: 'pending' | 'confirmed'; expires_at: string; tg_user_id?: number; tg_username?: string | null; tg_first_name?: string | null }>
   cabinetAccounts: Map<string, string>
   llmUsage: { model: string; feature: string; prompt_tokens: number; completion_tokens: number; total_tokens: number; estimated: boolean }[]
   broadcasts: BroadcastRow[]
@@ -46,7 +47,7 @@ export function memoryRepo(): MemoryRepo {
   const id = (p: string) => `${p}${++seq}`
   const seen = new Set<number>()
   const r: MemoryRepo = {
-    clients: [], leads: [], notes: [], messages: [], funnels: [], runs: [], events: [], tags: new Map(), templates: [], templateEvents: [], tgLinks: new Map(), cabinetLinks: new Map(), cabinetAccounts: new Map(), llmUsage: [], broadcasts: [], agentTasks: [], settings: new Map(), bookings: [], packages: [], clientProjects: [], scenarios: [], periods: [], supportJobs: [], invoices: [], audit: [], clock: () => new Date(), recipients: [], jobs: [], runStartedAt: new Map(),
+    clients: [], leads: [], notes: [], messages: [], funnels: [], runs: [], events: [], tags: new Map(), templates: [], templateEvents: [], tgLinks: new Map(), cabinetLinks: new Map(), cabinetAuthTokens: new Map(), cabinetAccounts: new Map(), llmUsage: [], broadcasts: [], agentTasks: [], settings: new Map(), bookings: [], packages: [], clientProjects: [], scenarios: [], periods: [], supportJobs: [], invoices: [], audit: [], clock: () => new Date(), recipients: [], jobs: [], runStartedAt: new Map(),
     async claimUpdate(u) { if (seen.has(u)) return false; seen.add(u); return true },
     async findClient({ tgUserId, phone, username, topicId }) {
       if (topicId) return r.clients.find((c) => c.admin_topic_id === topicId) ?? null
@@ -82,6 +83,12 @@ export function memoryRepo(): MemoryRepo {
       if (!link || link.used_at || Date.parse(link.expires_at) <= Date.now()) return null
       link.used_at = new Date().toISOString()
       return { user_id: link.user_id, client_id: link.client_id }
+    },
+    async confirmTelegramAuth(token, v) {
+      const row = r.cabinetAuthTokens.get(token)
+      if (!row || row.status !== 'pending' || Date.parse(row.expires_at) <= Date.now()) return false
+      Object.assign(row, { status: 'confirmed', tg_user_id: v.tg_user_id, tg_username: v.username, tg_first_name: v.first_name })
+      return true
     },
     async linkCabinetTelegram(userId, tgId, username) {
       const clientId = r.cabinetAccounts.get(userId)

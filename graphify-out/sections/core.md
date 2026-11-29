@@ -2,7 +2,7 @@
 
 Доступ к базе (Repo, Supabase, тестовая память), каталог услуг сайта, задания по расписанию /api/jobs, миграции Supabase, вход в админку.
 
-Граф раздела: `graphify-out/sections/core/graph.json` (299 узлов, 407 внутренних связей).
+Граф раздела: `graphify-out/sections/core/graph.json` (306 узлов, 413 внутренних связей).
 
 ## С чего начать сессию
 
@@ -13,54 +13,57 @@
 
 ## Файлы
 
-- `crm/server/repo.ts` — 109 узл.
+- `crm/server/repo.ts` — 110 узл.
 - `crm/supabase/migrations/0001_core.sql` — 40 узл.
 - `crm/supabase/migrations/0024_cabinet.sql` — 38 узл.
 - `crm/supabase/migrations/0016_support.sql` — 21 узл.
 - `crm/server/catalog.ts` — 16 узл.
-- `crm/supabase/migrations/0015_crm_schema.sql` — 8 узл.
 - `crm/supabase/migrations/0010_analytics.sql` — 8 узл.
+- `crm/supabase/migrations/0015_crm_schema.sql` — 8 узл.
 - `crm/supabase/migrations/0005_broadcasts.sql` — 6 узл.
-- `crm/supabase/migrations/0025_catalog.sql` — 5 узл.
 - `crm/supabase/migrations/0008_booking.sql` — 5 узл.
+- `crm/supabase/migrations/0025_catalog.sql` — 5 узл.
 - `crm/supabase/migrations/0004_templates.sql` — 4 узл.
+- `crm/supabase/migrations/0027_auth_tokens.sql` — 4 узл.
 - `crm/supabase/migrations/0006_agent.sql` — 4 узл.
 - `crm/server/memoryRepo.ts` — 3 узл.
 - `crm/server/adminAuth.ts` — 3 узл.
 - `crm/supabase/migrations/0013_filter_presets.sql` — 3 узл.
-- `crm/supabase/migrations/0014_lead_interests.sql` — 2 узл.
-- `api/geo.ts` — 2 узл.
-- `crm/supabase/migrations/0011_tg_links.sql` — 2 узл.
-- `crm/supabase/migrations/0026_cabinet_identity.sql` — 2 узл.
-- `crm/supabase/planned/README.md` — 2 узл.
-- `crm/supabase/migrations/0007_settings.sql` — 2 узл.
 - `api/jobs.ts` — 2 узл.
+- `crm/supabase/migrations/0011_tg_links.sql` — 2 узл.
+- `crm/supabase/migrations/0007_settings.sql` — 2 узл.
 - `crm/supabase/migrations/0002_dialogs.sql` — 2 узл.
-- `crm/supabase/migrations/0017_support_thanks.sql` — 1 узл.
+- `api/geo.ts` — 2 узл.
+- `crm/supabase/migrations/0014_lead_interests.sql` — 2 узл.
+- `crm/supabase/planned/README.md` — 2 узл.
+- `crm/supabase/migrations/0026_cabinet_identity.sql` — 2 узл.
 - `crm/supabase/migrations/0009_site_services.sql` — 1 узл.
-- `crm/supabase/migrations/0023_app_settings_support_write.sql` — 1 узл.
-- `crm/supabase/migrations/0003_funnels_runtime.sql` — 1 узл.
-- `crm/supabase/migrations/0020_support_attachments.sql` — 1 узл.
+- `crm/supabase/migrations/0029_onboarding_default.sql` — 1 узл.
 - `crm/supabase/migrations/0018_support_voice.sql` — 1 узл.
-- `crm/supabase/migrations/0012_site_consent.sql` — 1 узл.
-- `crm/supabase/migrations/0021_support_project_selection.sql` — 1 узл.
+- `crm/supabase/migrations/0023_app_settings_support_write.sql` — 1 узл.
 - `crm/supabase/migrations/0019_support_confirmation.sql` — 1 узл.
+- `crm/supabase/migrations/0017_support_thanks.sql` — 1 узл.
+- `crm/supabase/migrations/0020_support_attachments.sql` — 1 узл.
+- `crm/supabase/migrations/0028_auth_token_used.sql` — 1 узл.
+- `crm/supabase/migrations/0012_site_consent.sql` — 1 узл.
+- `crm/supabase/migrations/0003_funnels_runtime.sql` — 1 узл.
+- `crm/supabase/migrations/0021_support_project_selection.sql` — 1 узл.
 - `crm/supabase/migrations/0022_credits.sql` — 1 узл.
 
 ## Главные узлы (больше всего связей)
 
 - `Repo` (crm/server/repo.ts:L81)
-- `supabaseRepo()` (crm/server/repo.ts:L211)
+- `supabaseRepo()` (crm/server/repo.ts:L213)
 - `json()` (crm/server/adminAuth.ts:L4)
 - `requireAdmin()` (crm/server/adminAuth.ts:L7)
-- `memoryRepo()` (crm/server/memoryRepo.ts:L44)
+- `memoryRepo()` (crm/server/memoryRepo.ts:L45)
 - `crm.orders` (crm/supabase/migrations/0024_cabinet.sql:L66)
 - `ClientRow` (crm/server/repo.ts:L13)
-- `crm.client_projects` (crm/supabase/migrations/0016_support.sql:L41)
 - `serviceLabel()` (crm/server/catalog.ts:L51)
-- `MemoryRepo` (crm/server/memoryRepo.ts:L10)
+- `crm.client_projects` (crm/supabase/migrations/0016_support.sql:L41)
 - `public.clients` (crm/supabase/migrations/0001_core.sql:L29)
-- `.updateClient()` (crm/server/repo.ts:L87)
+- `MemoryRepo` (crm/server/memoryRepo.ts:L10)
+- `public.leads` (crm/supabase/migrations/0001_core.sql:L84)
 
 ## От чего зависит (вызовы в другие разделы)
 
@@ -73,7 +76,7 @@
 
 ## Кто зависит от раздела (менять осторожно)
 
-- **Бот и диалоги** (59): `.bumpTemplateUsed()`, `.claimUpdate()`, `.findActiveRun()`, `.findClient()`, `.findClientById()`, `.findProjectByClient()`
+- **Бот и диалоги** (60): `.bumpTemplateUsed()`, `.claimUpdate()`, `.confirmTelegramAuth()`, `.findActiveRun()`, `.findClient()`, `.findClientById()`
 - **Запись на встречу** (51): `.countRecentBookings()`, `.enqueueJob()`, `.findClient()`, `.findClientById()`, `.getBooking()`, `.getSetting()`
 - **Заявки и клиенты** (43): `.countLeads()`, `.findClient()`, `.findLeadByContact()`, `.findLeadByMessage()`, `.getLead()`, `.insertClient()`
 - **Воронки** (30): `ClientRow`, `MemoryRepo`, `Repo`, `SITE_SERVICES`, `memoryRepo()`, `memoryRepo.ts`

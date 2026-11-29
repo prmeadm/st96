@@ -140,9 +140,14 @@ async function findClientByEmail(db: Db, email: string): Promise<{ client: Clien
   return { client: candidates[0], linkedExisting: true }
 }
 
+// Telegram-аккаунты создаются с техническим email (реальная почта не нужна) — в кабинете его не показываем.
+const TELEGRAM_EMAIL_DOMAIN = '@telegram.st96.by'
+const visibleEmail = (email: string | null | undefined): string | null =>
+  email && !email.toLowerCase().endsWith(TELEGRAM_EMAIL_DOMAIN) ? email : null
+
 async function bootstrap(db: Db, user: AuthUser): Promise<CabinetBootstrap> {
   const meta = user.user_metadata || {}
-  const email = (user.email || '').toLowerCase() || null
+  const email = visibleEmail((user.email || '').toLowerCase())
   const fullName = (typeof meta.full_name === 'string' && meta.full_name) || (typeof meta.name === 'string' && meta.name) || null
   const avatar = typeof meta.avatar_url === 'string' ? meta.avatar_url : null
 
@@ -186,9 +191,11 @@ async function bootstrap(db: Db, user: AuthUser): Promise<CabinetBootstrap> {
       user_id: user.id,
       client_id: client.id,
       email,
-      full_name: fullName,
+      full_name: fullName || (typeof meta.telegram_username === 'string' ? '@' + meta.telegram_username : null),
       avatar_url: avatar,
-      onboarding_status: 'telegram_required',
+      // Telegram больше не обязателен для покупок: привязка — необязательный бонус,
+      // который происходит незаметно при переходе в бота.
+      onboarding_status: 'complete',
     })
     if (accError) throw new Error('account_create_failed')
     await db.from('clients').update({ last_seen_at: new Date().toISOString() }).eq('id', client.id)
@@ -206,9 +213,12 @@ async function bootstrap(db: Db, user: AuthUser): Promise<CabinetBootstrap> {
       email: email || acc.email,
       full_name: fullName || acc.full_name,
       avatar_url: avatar || acc.avatar_url,
+      // Старые аккаунты с telegram_required нормализуем: Telegram не блокирует покупки.
+      onboarding_status: 'complete',
       last_login_at: new Date().toISOString(),
     })
     .eq('user_id', user.id)
+  acc.onboarding_status = 'complete'
   await db.from('clients').update({ last_seen_at: new Date().toISOString() }).eq('id', acc.client_id)
   const client = await loadClient(db, acc.client_id)
   if (!client) throw new Error('client_not_found')
@@ -405,7 +415,6 @@ async function summary(db: Db, profile: CabinetProfile): Promise<CabinetSummary>
     .eq('client_id', clientId)
 
   const alerts: string[] = []
-  if (profile.onboarding_status !== 'complete') alerts.push('telegram_required')
   if (!projectItems.some((p) => !!p.period_end)) alerts.push('no_package')
   if (periodLimit > 0 && periodLeft < periodLimit * 0.2) alerts.push('low_credits')
   if (orders.some((o) => o.status === 'pending_payment')) alerts.push('pending_payment')
@@ -518,6 +527,227 @@ async function assertProject(db: Db, clientId: string, projectId: string): Promi
   return !!data
 }
 
+// ───────── Вход через Telegram (публичные экшены, без JWT) ─────────
+type AuthTokenRow = {
+  token: string
+  status: 'pending' | 'confirmed' | 'used'
+  language: 'ru' | 'en'
+  tg_user_id: number | null
+  tg_username: string | null
+  tg_first_name: string | null
+  user_id: string | null
+  client_id: string | null
+  expires_at: string
+  confirmed_at: string | null
+}
+
+type TelegramClient = { id: string; name: string | null; email: string | null; tg_user_id: number | null }
+
+async function clientHasAccount(db: Db, clientId: string): Promise<boolean> {
+  const { data } = await db.from('client_accounts').select('user_id').eq('client_id', clientId).maybeSingle()
+  return !!data
+}
+
+const randomToken = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(24)))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+
+async function telegramLoginStart(db: Db, req: Request) {
+  const body = (await req.json().catch(() => ({}))) as { lang?: string }
+  const language = body.lang === 'en' ? 'en' : 'ru'
+  const token = randomToken()
+  // Чистим старые токены, чтобы таблица не росла.
+  await db.from('client_auth_tokens').delete().lt('created_at', new Date(Date.now() - 86_400_000).toISOString())
+  const { error } = await db.from('client_auth_tokens').insert({ token, kind: 'telegram_auth', status: 'pending', language })
+  if (error) return json({ error: { code: 'token_failed', message: 'Could not start Telegram sign-in' } }, 500)
+  return json({
+    login_token: token,
+    deep_link: 'https://t.me/st96_leads_bot?start=tga_' + token,
+    expires_in: 900,
+  })
+}
+
+async function resolveTelegramClient(db: Db, row: AuthTokenRow): Promise<TelegramClient | null> {
+  const tgId = row.tg_user_id
+  if (!tgId) return null
+  const fields = 'id, name, email, tg_user_id'
+
+  if (row.client_id) {
+    const { data } = await db.from('clients').select(fields).eq('id', row.client_id).maybeSingle()
+    if (data) return data as TelegramClient
+  }
+
+  const { data: byTg } = await db.from('clients').select(fields).eq('tg_user_id', tgId).maybeSingle()
+  if (byTg) return byTg as TelegramClient
+
+  if (row.tg_username) {
+    const pattern = row.tg_username.replace(/[\\%_]/g, '\\$&')
+    const { data: byName } = await db.from('clients').select(fields).ilike('tg_username', pattern).limit(1)
+    const candidate = (byName?.[0] as TelegramClient | undefined) ?? null
+    // Ник в Telegram — изменяемый и не подтверждённый атрибут: доверяем ему только для карточки,
+    // у которой ещё нет кабинета и не задан tg_user_id. Иначе не выдаём чужой аккаунт —
+    // безопаснее создать отдельную карточку (как при первом входе).
+    if (candidate && candidate.tg_user_id == null && !(await clientHasAccount(db, candidate.id))) return candidate
+  }
+
+  const name = row.tg_first_name || (row.tg_username ? '@' + row.tg_username : null) || 'Telegram'
+  const { data: created, error } = await db
+    .from('clients')
+    .insert({
+      name,
+      tg_user_id: tgId,
+      tg_username: row.tg_username,
+      source: 'cabinet',
+      language: row.language,
+      consent_at: new Date().toISOString(),
+    })
+    .select(fields)
+    .single()
+  if (!error && created) return created as TelegramClient
+  if (error?.code === '23505') {
+    const { data: again } = await db.from('clients').select(fields).eq('tg_user_id', tgId).maybeSingle()
+    if (again) return again as TelegramClient
+  }
+  return null
+}
+
+// Создаёт (или находит) аккаунт Supabase для Telegram-пользователя и возвращает одноразовый token_hash
+// для supabase.auth.verifyOtp({ type: 'magiclink' }). Письмо не отправляется: ссылку мы не используем.
+async function telegramSession(
+  db: Db,
+  row: AuthTokenRow,
+): Promise<{ token_hash: string } | { error: string }> {
+  const client = await resolveTelegramClient(db, row)
+  if (!client) return { error: 'client_failed' }
+  const now = new Date().toISOString()
+  const fullName = row.tg_first_name || (row.tg_username ? '@' + row.tg_username : null)
+
+  const { data: account } = await db
+    .from('client_accounts')
+    .select('user_id, email, telegram_user_id')
+    .eq('client_id', client.id)
+    .maybeSingle()
+
+  const accountRow = account as { user_id?: string; email?: string | null; telegram_user_id?: number | null } | null
+  let userId: string | null = accountRow?.user_id ?? null
+  let tokenHash: string | null = null
+
+  if (userId) {
+    // У клиента уже есть аккаунт (Google/email) — привязываем Telegram к нему и входим в него же.
+    // Нельзя войти, если аккаунт уже привязан к другому Telegram.
+    const boundTg = accountRow?.telegram_user_id ?? null
+    if (boundTg && boundTg !== row.tg_user_id) return { error: 'telegram_mismatch' }
+    if (!boundTg && row.tg_user_id) {
+      const { data: other } = await db
+        .from('client_accounts')
+        .select('user_id')
+        .eq('telegram_user_id', row.tg_user_id)
+        .maybeSingle()
+      if (other && (other as { user_id?: string }).user_id !== userId) return { error: 'telegram_taken' }
+    }
+    const { data: got } = await db.auth.admin.getUserById(userId)
+    const email = (got?.user?.email as string | undefined) ?? accountRow?.email ?? null
+    if (!email) return { error: 'email_missing' }
+    const { data: link, error } = await db.auth.admin.generateLink({ type: 'magiclink', email })
+    if (error || !link?.properties?.hashed_token) return { error: 'link_failed' }
+    tokenHash = link.properties.hashed_token as string
+    const upd = await db
+      .from('client_accounts')
+      .update({
+        telegram_user_id: row.tg_user_id,
+        telegram_username: row.tg_username,
+        telegram_linked_at: now,
+        onboarding_status: 'complete',
+        last_login_at: now,
+      })
+      .eq('user_id', userId)
+    if (upd.error) return { error: 'link_failed' }
+  } else {
+    const email = 'tg' + row.tg_user_id + TELEGRAM_EMAIL_DOMAIN
+    const meta = {
+      full_name: fullName,
+      telegram_username: row.tg_username,
+      telegram_user_id: row.tg_user_id,
+    }
+    const makeLink = () => db.auth.admin.generateLink({ type: 'magiclink', email, options: { data: meta } })
+    let { data: link, error } = await makeLink()
+    if (error || !link?.properties?.hashed_token || !link?.user?.id) {
+      // Страховка для версий GoTrue, где magiclink не создаёт нового пользователя:
+      // создаём его явно и повторяем выпуск ссылки.
+      const created = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: meta })
+      if (created.error && created.error.code !== 'email_exists') return { error: 'user_failed' }
+      const retry = await makeLink()
+      link = retry.data
+      error = retry.error
+    }
+    if (error || !link?.properties?.hashed_token || !link?.user?.id) return { error: 'user_failed' }
+    userId = link.user.id as string
+    tokenHash = link.properties.hashed_token as string
+    const ins = await db.from('client_accounts').insert({
+      user_id: userId,
+      client_id: client.id,
+      email: null,
+      full_name: fullName,
+      telegram_user_id: row.tg_user_id,
+      telegram_username: row.tg_username,
+      telegram_linked_at: now,
+      onboarding_status: 'complete',
+      last_login_at: now,
+    })
+    if (ins.error) return { error: ins.error.code === '23505' ? 'telegram_taken' : 'account_failed' }
+  }
+
+  await db
+    .from('clients')
+    .update({
+      tg_user_id: row.tg_user_id,
+      tg_username: row.tg_username,
+      last_seen_at: now,
+      ...(client.name ? {} : { name: fullName }),
+    })
+    .eq('id', client.id)
+  await db.from('client_auth_tokens').update({ user_id: userId, client_id: client.id }).eq('token', row.token)
+  return { token_hash: tokenHash }
+}
+
+async function telegramLoginStatus(db: Db, req: Request) {
+  // Токен передаём в теле POST, чтобы он не попадал в логи и query-строки.
+  const body = (await req.json().catch(() => ({}))) as { token?: string }
+  const token = String(body.token ?? '').trim()
+  if (!/^[a-f0-9]{32,64}$/i.test(token)) {
+    return json({ error: { code: 'bad_token', message: 'Invalid sign-in token' } }, 400)
+  }
+
+  // Одноразовое погашение: только один запрос может «сжечь» подтверждённый токен.
+  // Повторный опрос (в том числе параллельный) сессию уже не получит.
+  const { data: burned, error: burnError } = await db
+    .from('client_auth_tokens')
+    .update({ status: 'used' })
+    .eq('token', token)
+    .eq('status', 'confirmed')
+    .gt('expires_at', new Date().toISOString())
+    .select('*')
+    .maybeSingle()
+  if (burnError) return json({ error: { code: 'lookup_failed', message: 'Could not check sign-in' } }, 500)
+
+  if (burned) {
+    const session = await telegramSession(db, burned as AuthTokenRow)
+    if ('error' in session) {
+      return json({ error: { code: session.error, message: 'Could not sign in with Telegram' } }, 500)
+    }
+    return json({ status: 'confirmed', token_hash: session.token_hash })
+  }
+
+  const { data, error } = await db.from('client_auth_tokens').select('*').eq('token', token).maybeSingle()
+  if (error) return json({ error: { code: 'lookup_failed', message: 'Could not check sign-in' } }, 500)
+  if (!data) return json({ status: 'not_found' })
+  const row = data as AuthTokenRow
+  const expired = Date.parse(row.expires_at) <= Date.now()
+  if (row.status === 'pending') return json({ status: expired ? 'expired' : 'pending' })
+  return json({ status: 'expired' })
+}
+
 export default async function handler(req: Request) {
   const url = new URL(req.url)
   const action = url.searchParams.get('action') || 'bootstrap'
@@ -532,8 +762,11 @@ export default async function handler(req: Request) {
   if (!db) return json({ error: { code: 'not_configured', message: 'Supabase is not configured' } }, 503)
 
   try {
+    if (action === 'telegram_login_start') return await telegramLoginStart(db, req)
+    if (action === 'telegram_login_status') return await telegramLoginStatus(db, req)
+
     const user = await getUser(req)
-    if (!user) return json({ error: { code: 'auth_required', message: 'Sign in with Google' } }, 401)
+    if (!user) return json({ error: { code: 'auth_required', message: 'Sign in required' } }, 401)
 
     if (action === 'bootstrap') return json(await bootstrap(db, user))
 
@@ -867,9 +1100,6 @@ export default async function handler(req: Request) {
           .maybeSingle()
         if (existingOrder) return json({ order: existingOrder, idempotent: true })
       }
-      if (profile.onboarding_status !== 'complete') {
-        return json({ error: { code: 'telegram_required', message: 'Link Telegram before checkout' } }, 403)
-      }
       const payerType = body.payer_type === 'legal' ? 'legal' : body.payer_type === 'individual' ? 'individual' : null
       if (!payerType) return json({ error: { code: 'bad_request', message: 'payer_type must be individual or legal' } }, 400)
       const cart = await cartView(db, profile.client_id)
@@ -1202,7 +1432,7 @@ export default async function handler(req: Request) {
       const profile = await loadProfile(db, user.id)
       if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
       return json({
-        linked: profile.onboarding_status === 'complete',
+        linked: !!profile.telegram_linked_at,
         telegram_username: profile.telegram_username,
         onboarding_status: profile.onboarding_status,
       })

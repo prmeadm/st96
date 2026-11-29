@@ -76,7 +76,7 @@ create table if not exists crm.client_accounts (
   telegram_user_id bigint,
   telegram_username text,
   telegram_linked_at timestamptz,
-  onboarding_status text not null default 'telegram_required'
+  onboarding_status text not null default 'complete'
     check (onboarding_status in ('telegram_required', 'complete')),
   last_login_at timestamptz,
   created_at timestamptz not null default now(),
@@ -451,7 +451,7 @@ RLS включён; `storage.buckets` содержит `documents`; на про�
    - найдено несколько → привязать к карточке с активным проектом/периодом; остальные не трогать,
      конфликт записать в `client_merges` для разбора админом.
 3. Не найдено → создать `clients` (`source='cabinet'`, `email`, `name`, `language='ru'`, `consent_at=now()`)
-   и `client_accounts`; `onboarding_status='telegram_required'`.
+   и `client_accounts`; `onboarding_status='complete'` (Telegram не блокирует покупки).
 
 При привязке Telegram (из бота, после `cab_<token>`):
 
@@ -539,14 +539,14 @@ if (payload.startsWith('cab_')) {
 `payer_type='legal'`.
 
 Ошибки: `{ error: { code, message } }` + HTTP 400/401/403/404/409/422/429/500.
-Коды: `auth_required`, `telegram_required`, `cart_empty`, `project_required`, `project_forbidden`,
+Коды: `auth_required`, `cart_empty`, `project_required`, `project_forbidden`,
 `legal_requisites_required`, `price_changed`, `order_exists`, `renewal_exists`, `rate_limited`, `not_found`.
 
 Публичный `crm/api/packages.ts` расширить: `{ code, title, credits, price, currency, features_allowed, sort_order }`
 (цены уже не секрет — они на сайте).
 
 **Оформление заказа (`checkout`)** — одна транзакция (последовательно, с компенсацией):
-1. Проверить: Telegram привязан; корзина не пуста; все позиции одного проекта (если в корзине есть
+1. Проверить: корзина не пуста; все позиции одного проекта (если в корзине есть
    пакет); `project_id` обязателен для пакета, когда у клиента уже есть проекты, и может быть `null`
    при 0 проектов (проект привяжет админ до оплаты); чистая докупка может быть без проекта;
    проект принадлежит клиенту; для юрлица заполнены `legal_name`, `unp`,
