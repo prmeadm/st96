@@ -25,14 +25,14 @@
 - `BroadcastPage()` (crm/admin/pages/BroadcastPage.tsx:L19)
 - `startBroadcast()` (crm/server/broadcasts.ts:L102)
 - `BroadcastRow` (crm/server/broadcasts.ts:L9)
-- `BroadcastsPage()` (crm/admin/pages/BroadcastsPage.tsx:L11)
 - `Segment` (crm/server/broadcasts.ts:L7)
 - `inAudience()` (crm/server/broadcasts.ts:L34)
 - `validateBroadcast()` (crm/server/broadcasts.ts:L44)
+- `BroadcastsPage()` (crm/admin/pages/BroadcastsPage.tsx:L11)
 - `AudienceClient` (crm/server/broadcasts.ts:L25)
 - `BROADCAST_STATUS` (crm/server/broadcasts.ts:L27)
 - `fromRow()` (crm/admin/pages/BroadcastPage.tsx:L16)
-- `STATUS_CHIP` (crm/admin/pages/BroadcastsPage.tsx:L9)
+- `isRateLimit()` (crm/server/broadcasts.ts:L54)
 
 ## От чего зависит (вызовы в другие разделы)
 
@@ -46,7 +46,7 @@
 ## Кто зависит от раздела (менять осторожно)
 
 - **Данные и инфраструктура** (11): `AudienceClient`, `BroadcastRow`, `Segment`, `broadcasts.ts`
-- **Оболочка админки** (6): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`
+- **Оболочка админки** (4): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`
 - **Агент, ИИ и аналитика** (3): `Segment`, `broadcasts.ts`, `startBroadcast()`
 
 ## Типичные задачи этого раздела

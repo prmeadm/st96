@@ -13,6 +13,26 @@
       "destination": "/admin/index.html"
     },
     {
+      "source": "/privacy",
+      "destination": "/privacy/index.html"
+    },
+    {
+      "source": "/offer",
+      "destination": "/offer/index.html"
+    },
+    {
+      "source": "/en",
+      "destination": "/en/index.html"
+    },
+    {
+      "source": "/en/privacy",
+      "destination": "/en/privacy/index.html"
+    },
+    {
+      "source": "/en/offer",
+      "destination": "/en/offer/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

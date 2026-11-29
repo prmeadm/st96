@@ -24,17 +24,17 @@
 ## Главные узлы (больше всего связей)
 
 - `createBot()` (crm/server/bot/bot.ts:L101)
-- `beginStart()` (crm/server/bot/bot.ts:L68)
 - `sendContent()` (crm/server/bot/dialog.ts:L176)
+- `beginStart()` (crm/server/bot/bot.ts:L68)
 - `handleTopicMessage()` (crm/server/bot/dialog.ts:L80)
 - `sendTemplate()` (crm/server/bot/dialog.ts:L242)
 - `ensureClient()` (crm/server/bot/bot.ts:L34)
+- `relayToAdmins()` (crm/server/bot/dialog.ts:L52)
+- `verifySiteRef()` (crm/server/bot/siteRef.ts:L41)
 - `resumeAi()` (crm/server/bot/support.ts:L14)
 - `ensureTopic()` (crm/server/bot/dialog.ts:L38)
-- `verifySiteRef()` (crm/server/bot/siteRef.ts:L41)
-- `relayToAdmins()` (crm/server/bot/dialog.ts:L52)
-- `cardText()` (crm/server/bot/dialog.ts:L23)
-- `issueSiteRef()` (crm/server/bot/siteRef.ts:L60)
+- `signSiteRef()` (crm/server/bot/siteRef.ts:L27)
+- `linkLeadClient()` (crm/server/bot/bot.ts:L25)
 
 ## От чего зависит (вызовы в другие разделы)
 
