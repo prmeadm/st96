@@ -100,6 +100,46 @@ async function loadClient(db: Db, clientId: string): Promise<ClientRow | null> {
   return (data as ClientRow | null) ?? null
 }
 
+// Ищет карточку клиента по точному lower(email); при нескольких — выбирает с активными проектами,
+// остальные фиксирует в client_merges (для разбора админом). Возвращает выбранную карточку или null.
+async function findClientByEmail(db: Db, email: string): Promise<{ client: ClientRow | null; linkedExisting: boolean }> {
+  const pattern = email.replace(/[\\%_]/g, '\\$&')
+  const { data: found } = await db
+    .from('clients')
+    .select('id, name, phone, company, email, language, created_at')
+    .ilike('email', pattern)
+  const candidates = ((found ?? []) as (ClientRow & { created_at?: string })[]).filter(
+    (c) => (c.email ?? '').toLowerCase() === email,
+  )
+  if (!candidates.length) return { client: null, linkedExisting: false }
+
+  const ids = candidates.map((c) => c.id)
+  const { data: projectsRaw } = await db
+    .from('client_projects')
+    .select('client_id')
+    .in('client_id', ids)
+    .eq('status', 'active')
+  const active = new Map<string, number>()
+  for (const p of (projectsRaw ?? []) as { client_id: string }[]) {
+    active.set(p.client_id, (active.get(p.client_id) || 0) + 1)
+  }
+  candidates.sort((a, b) => {
+    const byProjects = (active.get(b.id) || 0) - (active.get(a.id) || 0)
+    if (byProjects) return byProjects
+    return String(a.created_at || '').localeCompare(String(b.created_at || ''))
+  })
+  if (candidates.length > 1) {
+    const merges = candidates.slice(1).map((c) => ({
+      from_client_id: c.id,
+      to_client_id: candidates[0].id,
+      reason: 'email_duplicate',
+      payload: { email, source: 'cabinet_bootstrap' },
+    }))
+    await db.from('client_merges').insert(merges)
+  }
+  return { client: candidates[0], linkedExisting: true }
+}
+
 async function bootstrap(db: Db, user: AuthUser): Promise<CabinetBootstrap> {
   const meta = user.user_metadata || {}
   const email = (user.email || '').toLowerCase() || null
@@ -113,44 +153,9 @@ async function bootstrap(db: Db, user: AuthUser): Promise<CabinetBootstrap> {
   if (!acc) {
     let client: ClientRow | null = null
     if (email) {
-      // Точное сравнение lower(email): % и _ экранируем, иначе ILIKE — wildcard-инъекция.
-      const pattern = email.replace(/[\\%_]/g, '\\$&')
-      const { data: found } = await db
-        .from('clients')
-        .select('id, name, phone, company, email, language, created_at')
-        .ilike('email', pattern)
-      const candidates = ((found ?? []) as (ClientRow & { created_at?: string })[]).filter(
-        (c) => (c.email ?? '').toLowerCase() === email,
-      )
-      if (candidates.length) {
-        // Несколько карточек с одним email: выбираем с активными проектами, остальные — в client_merges.
-        const ids = candidates.map((c) => c.id)
-        const { data: projectsRaw } = await db
-          .from('client_projects')
-          .select('client_id')
-          .in('client_id', ids)
-          .eq('status', 'active')
-        const active = new Map<string, number>()
-        for (const p of (projectsRaw ?? []) as { client_id: string }[]) {
-          active.set(p.client_id, (active.get(p.client_id) || 0) + 1)
-        }
-        candidates.sort((a, b) => {
-          const byProjects = (active.get(b.id) || 0) - (active.get(a.id) || 0)
-          if (byProjects) return byProjects
-          return String(a.created_at || '').localeCompare(String(b.created_at || ''))
-        })
-        client = candidates[0]
-        linkedExisting = true
-        if (candidates.length > 1) {
-          const merges = candidates.slice(1).map((c) => ({
-            from_client_id: c.id,
-            to_client_id: candidates[0].id,
-            reason: 'email_duplicate',
-            payload: { email, source: 'cabinet_bootstrap' },
-          }))
-          await db.from('client_merges').insert(merges)
-        }
-      }
+      const found = await findClientByEmail(db, email)
+      client = found.client
+      linkedExisting = found.linkedExisting
     }
     if (!client) {
       const { data: inserted, error } = await db
@@ -164,9 +169,18 @@ async function bootstrap(db: Db, user: AuthUser): Promise<CabinetBootstrap> {
         })
         .select('id, name, phone, company, email, language')
         .single()
-      if (error || !inserted) throw new Error('client_create_failed')
-      client = inserted as ClientRow
-      created = true
+      if (error && error.code === '23505' && email) {
+        // Гонка: параллельный bootstrap уже создал карточку с этим email — подхватываем её.
+        const found = await findClientByEmail(db, email)
+        if (!found.client) throw new Error('client_create_failed')
+        client = found.client
+        linkedExisting = true
+      } else if (error || !inserted) {
+        throw new Error('client_create_failed')
+      } else {
+        client = inserted as ClientRow
+        created = true
+      }
     }
     const { error: accError } = await db.from('client_accounts').insert({
       user_id: user.id,

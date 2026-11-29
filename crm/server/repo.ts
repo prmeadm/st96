@@ -231,6 +231,50 @@ export function supabaseRepo(url: string, key: string): Repo {
     if (r.error) throw new Error(`${what}: ${r.error.message}`)
     return r.data
   }
+
+  // Таблицы, строки которых переносятся между карточками при слиянии (все ссылаются на clients.id через client_id).
+  const CLIENT_TRANSFER_TABLES = ['client_projects', 'cart_items', 'orders', 'billing_documents', 'support_jobs', 'invoices', 'leads', 'client_credit_topups'] as const
+
+  // Слияние карточки кабинета (fromId) в существующую карточку (toId), найденную по Telegram (§7 data-api.md).
+  // Возвращает null, если слияние невозможно; иначе — флаг deleteSource: можно ли безопасно удалить fromId
+  // (карточка была пустой, т.е. до переноса в ней не было ни одной связанной строки).
+  const mergeCabinetClient = async (fromId: string, toId: string, tgId: number): Promise<{ deleteSource: boolean } | null> => {
+    // Не забираем карточку, уже принадлежащую другому кабинетному аккаунту.
+    const { data: owned } = await db.from('client_accounts').select('user_id').eq('client_id', toId).maybeSingle()
+    if (owned) return null
+
+    let empty = true
+    for (const t of CLIENT_TRANSFER_TABLES) {
+      const { count } = await db.from(t).select('id', { count: 'exact', head: true }).eq('client_id', fromId)
+      if ((count ?? 0) > 0) {
+        empty = false
+        break
+      }
+    }
+
+    if (!empty) {
+      // У обеих карточек есть история — переносим связанные строки на целевую карточку.
+      for (const t of CLIENT_TRANSFER_TABLES) {
+        const { error } = await db.from(t).update({ client_id: toId }).eq('client_id', fromId)
+        if (error) return null
+      }
+    }
+
+    // Сохраняем email кабинетной карточки на целевой, если та его ещё не имеет (для будущего поиска по email).
+    const { data: fromRow } = await db.from('clients').select('email').eq('id', fromId).maybeSingle()
+    const { data: toRow } = await db.from('clients').select('email').eq('id', toId).maybeSingle()
+    const fromEmail = (fromRow as { email: string | null } | null)?.email ?? null
+    const toEmail = (toRow as { email: string | null } | null)?.email ?? null
+    if (fromEmail && !toEmail) {
+      const { error } = await db.from('clients').update({ email: fromEmail }).eq('id', toId)
+      if (error) return null
+    }
+
+    await db.from('client_merges').insert({ from_client_id: fromId, to_client_id: toId, reason: 'telegram_merge', payload: { tg_user_id: tgId } })
+    await db.from('audit_log').insert({ admin_id: null, action: 'cabinet.telegram_merge', entity: 'client', entity_id: fromId, data: { from_client_id: fromId, to_client_id: toId, tg_user_id: tgId } })
+    return { deleteSource: empty }
+  }
+
   return {
     async claimUpdate(updateId) {
       const { error } = await db.from('processed_updates').insert({ update_id: updateId })
@@ -294,20 +338,40 @@ export function supabaseRepo(url: string, key: string): Repo {
       if (!accRow) return null
       const clientId = (accRow as { client_id: string }).client_id
 
-      // Telegram уже привязан к другой карточке — не перетираем и не создаём дубль.
+      // Telegram уже привязан к другому кабинетному аккаунту — отказ (без автослияния аккаунтов).
+      const { data: otherAcc } = await db
+        .from('client_accounts')
+        .select('user_id')
+        .eq('telegram_user_id', tgId)
+        .neq('user_id', userId)
+        .maybeSingle()
+      if (otherAcc) return null
+
+      // Ищем существующую карточку по tg_user_id, затем по tg_username.
+      let foundId: string | null = null
       const { data: byTg } = await db.from('clients').select('id').eq('tg_user_id', tgId).maybeSingle()
-      if (byTg && (byTg as { id: string }).id !== clientId) return null
-      if (username) {
+      if (byTg) foundId = (byTg as { id: string }).id
+      if (!foundId && username) {
         const pattern = username.replace(/[\\%_]/g, '\\$&')
-        const { data: byName } = await db.from('clients').select('id').ilike('tg_username', pattern)
-        for (const row of (byName ?? []) as { id: string }[]) {
-          if (row.id !== clientId) return null
-        }
+        const { data: byName } = await db.from('clients').select('id').ilike('tg_username', pattern).limit(1)
+        const match = (byName ?? []) as { id: string }[]
+        if (match.length) foundId = match[0].id
       }
 
+      let targetId = clientId
+      let deleteSource = false
+      if (foundId && foundId !== clientId) {
+        const merged = await mergeCabinetClient(clientId, foundId, tgId)
+        if (!merged) return null
+        targetId = foundId
+        deleteSource = merged.deleteSource
+      }
+
+      // Переключаем аккаунт на целевую карточку (до удаления пустой, чтобы не сработал CASCADE по client_accounts).
       const acc = await db
         .from('client_accounts')
         .update({
+          client_id: targetId,
           telegram_user_id: tgId,
           telegram_username: username,
           telegram_linked_at: now,
@@ -318,7 +382,7 @@ export function supabaseRepo(url: string, key: string): Repo {
         .maybeSingle()
       if (acc.error || !acc.data) return null
 
-      const clientRes = await db.from('clients').update({ tg_user_id: tgId, tg_username: username }).eq('id', clientId)
+      const clientRes = await db.from('clients').update({ tg_user_id: tgId, tg_username: username }).eq('id', targetId)
       if (clientRes.error) {
         // Откат: аккаунт не должен выглядеть привязанным, если карточку обновить не удалось.
         await db
@@ -327,7 +391,12 @@ export function supabaseRepo(url: string, key: string): Repo {
           .eq('user_id', userId)
         return null
       }
-      return { client_id: clientId }
+
+      // Пустая кабинетная карточка теперь не нужна — удаляем (аккаунт уже переключён, история перенесена).
+      if (deleteSource) {
+        await db.from('clients').delete().eq('id', clientId)
+      }
+      return { client_id: targetId }
     },
     async countLeads(clientId) {
       return (await db.from('leads').select('id', { count: 'exact', head: true }).eq('client_id', clientId)).count ?? 0
