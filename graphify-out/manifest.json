@@ -1088,15 +1088,15 @@
     "semantic_hash": "08560b3293305b4283026dd030ec563c"
   },
   "site/src/pages/Privacy.tsx": {
-    "mtime": 1796016872.6309965,
-    "seen": 1796017027.8320582,
-    "ast_hash": "464445a1ad529a35f3e1636b4f9d1a79",
+    "mtime": 1796017865.2202554,
+    "seen": 1796018012.3043659,
+    "ast_hash": "9cf76f0ba26fb5368ec16fd6d0f0815b",
     "semantic_hash": ""
   },
   "site/src/pages/PrivacyEn.tsx": {
-    "mtime": 1796016872.666997,
-    "seen": 1796017027.8320642,
-    "ast_hash": "69734e82d3870177221ef68e3a7787cf",
+    "mtime": 1796017865.2812562,
+    "seen": 1796018012.3043702,
+    "ast_hash": "f0a741fd973591c009f59f5bd6f07def",
     "semantic_hash": ""
   },
   "site/src/pages/PrivacyRoute.tsx": {
@@ -2222,9 +2222,9 @@
     "semantic_hash": "8a5feb02840876b178d692cfb8c67650"
   },
   "site/src/pages/Cabinet.tsx": {
-    "mtime": 1795981930.9579792,
-    "seen": 1795982102.26061,
-    "ast_hash": "e9c0658cc49d2f313ed0bb4e80ad9345",
+    "mtime": 1796017865.4272587,
+    "seen": 1796018012.3043478,
+    "ast_hash": "4a4138f20ac8a767a56fbfea069e2e2b",
     "semantic_hash": ""
   },
   "site/src/pages/Offer.tsx": {
@@ -2330,9 +2330,9 @@
     "semantic_hash": ""
   },
   "site/src/pages/Auth.tsx": {
-    "mtime": 1795990723.8750374,
-    "seen": 1795990941.569146,
-    "ast_hash": "320dac5006d5655b83cbd4ce62a427d2",
+    "mtime": 1796017865.3522575,
+    "seen": 1796018012.3043408,
+    "ast_hash": "e1fe35ef42e3400746bcd014de9c48c2",
     "semantic_hash": ""
   },
   "site/src/pages/Succes.tsx": {

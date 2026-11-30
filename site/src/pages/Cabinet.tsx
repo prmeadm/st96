@@ -47,7 +47,7 @@ const localizeTitle = (title: string | null | undefined, lang: Lang) => {
 const T = {
   ru: {
     notConnectedTitle: 'Личный кабинет',
-    notConnectedText: 'Кабинет ещё не подключён к этому окружению: не заданы VITE_SUPABASE_URL и VITE_SUPABASE_PUBLISHABLE_KEY.',
+    notConnectedText: 'Кабинет ещё не подключён к этому окружению: не заданы настройки подключения.',
     clientKicker: 'Кабинет клиента',
     signInTitle: 'Вход в личный кабинет',
     signInText: 'Здесь ваши пакет и кредиты, задачи, проекты, заявки и закрывающие документы. Войдите через Google — это займёт несколько секунд.',
@@ -159,7 +159,7 @@ const T = {
   },
   en: {
     notConnectedTitle: 'Personal cabinet',
-    notConnectedText: 'The cabinet is not connected to this environment yet: VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are not set.',
+    notConnectedText: 'The cabinet is not connected to this environment yet: connection settings are not set.',
     clientKicker: 'Client cabinet',
     signInTitle: 'Sign in to your cabinet',
     signInText: 'Here are your package and credits, tasks, projects, requests and closing documents. Sign in with Google — it takes a few seconds.',

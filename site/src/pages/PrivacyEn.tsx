@@ -208,7 +208,7 @@ export default function PrivacyEn() {
           <p>
             Purposes: operation of the cabinet, placing and paying for orders, generating documents,
             status notifications (via Telegram and email), support and abuse protection.
-            Processors: Supabase (database, file storage, sign-in), Vercel (hosting), Google (sign-in),
+            Processors: database, file storage and sign-in, hosting, Google (sign-in),
             Telegram (bot), email service — to the extent necessary to provide the service.
           </p>
           <p>
@@ -242,7 +242,7 @@ export default function PrivacyEn() {
           </p>
           <p>
             Google data is not transferred to third parties except to the processors that keep the
-            application running (Supabase — database and authentication, Vercel — hosting) and where
+            application running (database and authentication, hosting) and where
             required by law. The operator's employees do not access this data except where necessary to
             support a user request, to ensure security, or as required by law.
           </p>

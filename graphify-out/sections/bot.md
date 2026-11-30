@@ -14,8 +14,8 @@
 ## Файлы
 
 - `crm/server/bot/dialog.ts` — 13 узл.
-- `crm/server/bot/siteRef.ts` — 11 узл.
 - `crm/server/bot/bot.ts` — 11 узл.
+- `crm/server/bot/siteRef.ts` — 11 узл.
 - `crm/server/bot/bot.test.ts` — 10 узл.
 - `crm/server/bot/support.ts` — 5 узл.
 - `crm/server/bot/texts.ts` — 3 узл.
@@ -30,11 +30,11 @@
 - `sendTemplate()` (crm/server/bot/dialog.ts:L242)
 - `ensureClient()` (crm/server/bot/bot.ts:L34)
 - `resumeAi()` (crm/server/bot/support.ts:L14)
-- `ensureTopic()` (crm/server/bot/dialog.ts:L38)
 - `relayToAdmins()` (crm/server/bot/dialog.ts:L52)
+- `ensureTopic()` (crm/server/bot/dialog.ts:L38)
 - `verifySiteRef()` (crm/server/bot/siteRef.ts:L41)
 - `issueSiteRef()` (crm/server/bot/siteRef.ts:L60)
-- `cardText()` (crm/server/bot/dialog.ts:L23)
+- `linkLeadClient()` (crm/server/bot/bot.ts:L25)
 
 ## От чего зависит (вызовы в другие разделы)
 
