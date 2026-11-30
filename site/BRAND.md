@@ -5,7 +5,7 @@
 > стенд партнёра, 2026) + карта токенов. Источник правды по токенам — CSS
 > (`site/src/index.css`), а не этот файл.
 >
-> Путь: `/home/dsh/work/CRM-ST96/site/BRAND.md` (сессия: `/home/dsh/work/st96-site/BRAND.md`).
+> Путь: `/home/dsh/work/CRM-ST96/site/BRAND.md` (сессия: `/home/dsh/work/CRM-ST96/BRAND.md`).
 
 ## 0. Стиль по умолчанию — «бредовый»
 

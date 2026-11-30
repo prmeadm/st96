@@ -1,4 +1,4 @@
-# Graph Report - st96-site  (2026-11-30)
+# Graph Report - CRM-ST96  (2026-11-30)
 
 ## Corpus Check
 - 327 files · ~252,706 words

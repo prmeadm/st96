@@ -8,7 +8,7 @@
 
 | Папка / файл | Что это | Кто использует |
 | --- | --- | --- |
-| `site/` | сайт `st96.by`: `index.html`, `src/`, `public/`, `VISUAL-GUIDE.md` (статичная часть; доступна и как `../st96-site` → симлинк сюда) | сайт |
+| `site/` | сайт `st96.by`: `index.html`, `src/`, `public/`, `VISUAL-GUIDE.md` (статичная часть сайта) | сайт |
 | `crm/` | CRM: `admin/` (админка `/admin`), `book/` (запись `/book`), `booking/`, `server/` (заявки, воронки, рассылки, кабинет, каталог, репозиторий), `shared/` (общее с сайтом: `ui/PhoneField`, `data/` услуг, целей, политики и текстов EN), `supabase/` (SQL), `prototypes/`, `docs/`, `VISUAL-GUIDE.md` | админка, сервер, сайт |
 | `st96_leads_bot/` | Telegram-бот `@st96_leads_bot` и агенты: `bot/` (диалог/вебхук/рассылка), `Support-agent/` (агент поддержки), `Consalt-agent/` (LLM-агент/консультант) | бот, сервер, админка |
 | `API-ST96/` | `handlers/` — обработчики `/api/*` (серверная логика, реэкспорт из `api/`); документация API рядом | Vercel edge-функции |

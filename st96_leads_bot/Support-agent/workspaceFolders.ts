@@ -15,7 +15,7 @@ import pg from 'pg'
 import { HIDDEN_WORKSPACE_FOLDER_NAMES, WORKSPACE_FOLDERS_KEY, type WorkspaceFolder, type WorkspaceFolderIndex, type WorkspaceRoot } from './types.js'
 
 /** Корни по умолчанию: только клиентские проекты KLIENTS. Второй корень (/home/dsh/work) не сканируем
- *  по умолчанию: там лежат служебные каталоги платформы (ST96, st96-site) и привязать клиента к ним
+ *  по умолчанию: там лежат служебные каталоги платформы (служебные каталоги) и привязать клиента к ним
  *  слишком легко. Нужны ещё корни — задать SUPPORT_WORKSPACE_ROOTS через EnvironmentFile воркера. */
 export const DEFAULT_WORKSPACE_ROOTS = ['/home/dsh/work/KLIENTS']
 

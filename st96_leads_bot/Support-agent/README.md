@@ -16,7 +16,7 @@ Description=ST96 support worker
 After=network-online.target
 
 [Service]
-WorkingDirectory=/home/dsh/work/st96-site
+WorkingDirectory=/home/dsh/work/CRM-ST96
 EnvironmentFile=/etc/st96/support-worker.env
 ExecStart=/usr/bin/npx tsx crm/server/support/worker.ts
 Restart=always
