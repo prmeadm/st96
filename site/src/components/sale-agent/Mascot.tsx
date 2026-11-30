@@ -13,7 +13,7 @@ const PATTERNS: Record<string, string[]> = {
 }
 const ORDER = ['bars', 'check', 'bars', 'slant', 'caret', 'bars', 'wink', 'x', 'bars', 'flat']
 
-export type MascotMood = 'idle' | 'typing' | 'agree' | 'error'
+export type MascotMood = 'idle' | 'typing' | 'agree' | 'error' | 'speaking'
 
 const STYLES = `
 .st96-sa-mascot{animation:st96sa-bob 3.2s ease-in-out infinite;transform-origin:50% 72%}
@@ -21,6 +21,8 @@ const STYLES = `
 .st96-sa-mouth rect{animation:st96sa-eq .55s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:bottom}
 .st96-sa-mouth rect:nth-child(2){animation-delay:.1s}.st96-sa-mouth rect:nth-child(3){animation-delay:.2s}.st96-sa-mouth rect:nth-child(4){animation-delay:.3s}.st96-sa-mouth rect:nth-child(5){animation-delay:.4s}
 @keyframes st96sa-eq{from{transform:scaleY(.32)}to{transform:scaleY(1)}}
+.st96-sa-mascot.speaking .st96-sa-mouth rect{animation-duration:.24s}
+.st96-sa-mascot.speaking{animation-duration:2.1s}
 .st96-sa-ticker{opacity:0;transition:opacity .35s}
 .st96-sa-ticker.on{opacity:1}
 .st96-sa-run{animation:st96sa-run 2.6s linear infinite}
@@ -50,7 +52,7 @@ export default function Mascot({ size = 96, mood = 'idle', className = '' }: { s
 
   useEffect(() => {
     if (mood !== 'idle') {
-      setPat(mood === 'typing' ? 'slant' : mood === 'agree' ? 'check' : 'x')
+      setPat(mood === 'typing' ? 'slant' : mood === 'agree' ? 'check' : mood === 'speaking' ? 'bars' : 'x')
       return
     }
     if (typeof window === 'undefined') return
@@ -85,7 +87,7 @@ export default function Mascot({ size = 96, mood = 'idle', className = '' }: { s
           <rect x="58" y="70" width="124" height="92" rx="18" />
         </clipPath>
       </defs>
-      <g className="st96-sa-mascot">
+      <g className={'st96-sa-mascot' + (mood === 'speaking' ? ' speaking' : '')}>
         <path d="M78 172 q-2 27 -23 35 q-6 3 -8 -3 q-3 -22 13 -35 Z" fill="#D8FF3F" stroke="#232328" strokeWidth="5" />
         <rect x="30" y="30" width="180" height="150" rx="52" fill="#D8FF3F" stroke="#232328" strokeWidth="6" />
         <ellipse cx="92" cy="52" rx="34" ry="9" fill="#ffffff" opacity=".2" />

@@ -8,6 +8,23 @@ import { POLICY_PATH, POLICY_VERSION } from '../../../../crm/shared/data/privacy
 import Mascot from './Mascot'
 
 type Msg = { role: 'user' | 'assistant'; content: string }
+type SpeechRec = {
+  lang: string
+  interimResults: boolean
+  maxAlternatives: number
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+  onend: (() => void) | null
+  onerror: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+type SpeechCtor = new () => SpeechRec
+
+const SPEECH = (): SpeechCtor | null => {
+  if (typeof window === 'undefined') return null
+  const w = window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor }
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null
+}
 
 type Strings = {
   name: string
@@ -17,9 +34,15 @@ type Strings = {
   chips: string[]
   placeholder: string
   send: string
-  typing: string
   error: string
   hint: string
+  online: string
+  thinking: string
+  speaking: string
+  listening: string
+  settings: string
+  restart: string
+  voice: string
   leadOpen: string
   leadTitle: string
   leadHint: string
@@ -42,9 +65,15 @@ const STR: Record<'ru' | 'en', Strings> = {
     chips: ['Что вы делаете?', 'Сколько стоит?', 'Сроки', 'Связаться'],
     placeholder: 'Напишите сообщение…',
     send: 'Отправить',
-    typing: 'печатает…',
     error: 'Не удалось получить ответ. Попробуйте ещё раз.',
     hint: 'AI может ошибаться — уточняйте у команды',
+    online: 'онлайн',
+    thinking: 'думаю',
+    speaking: 'печатаю',
+    listening: 'слушаю',
+    settings: 'Настройки',
+    restart: 'Начать заново',
+    voice: 'Сказать голосом',
     leadOpen: 'Оставить заявку',
     leadTitle: 'Оставить заявку',
     leadHint: 'Оставьте контакт — менеджер ST96 свяжется с вами.',
@@ -65,9 +94,15 @@ const STR: Record<'ru' | 'en', Strings> = {
     chips: ['What do you do?', 'Pricing', 'Timelines', 'Contact'],
     placeholder: 'Type a message…',
     send: 'Send',
-    typing: 'typing…',
     error: 'Could not get a reply. Please try again.',
     hint: 'AI can make mistakes — verify with the team',
+    online: 'online',
+    thinking: 'thinking',
+    speaking: 'typing',
+    listening: 'listening',
+    settings: 'Settings',
+    restart: 'Start over',
+    voice: 'Speak',
     leadOpen: 'Leave a request',
     leadTitle: 'Leave a request',
     leadHint: 'Leave your contact — an ST96 manager will get back to you.',
@@ -84,6 +119,21 @@ const STR: Record<'ru' | 'en', Strings> = {
 
 const HIDDEN = /^\/(en\/)?(cabinet|auth|succes)/
 
+const CSS = `
+.st96-sa-in{animation:st96sa-in .3s cubic-bezier(.2,.8,.2,1) both}
+@keyframes st96sa-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+.st96-sa-pop{animation:st96sa-pop .22s cubic-bezier(.2,.8,.2,1) both}
+@keyframes st96sa-pop{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
+.st96-sa-glow{animation:st96sa-glow 3.6s ease-in-out infinite}
+@keyframes st96sa-glow{0%,100%{opacity:.30;transform:scale(.94)}50%{opacity:.62;transform:scale(1.02)}}
+.st96-sa-dot{animation:st96sa-dot 1.25s ease-in-out infinite}
+@keyframes st96sa-dot{0%,100%{opacity:.22;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+.st96-sa-dot2{animation-delay:.16s}.st96-sa-dot3{animation-delay:.32s}
+.st96-sa-caret{animation:st96sa-caret .9s steps(2) infinite}
+@keyframes st96sa-caret{0%,100%{opacity:1}50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.st96-sa-in,.st96-sa-pop,.st96-sa-glow,.st96-sa-dot,.st96-sa-caret{animation:none!important}}
+`
+
 export default function SaleWidget() {
   const lang = (useLang() === 'en' ? 'en' : 'ru') as 'ru' | 'en'
   const t = STR[lang]
@@ -94,6 +144,9 @@ export default function SaleWidget() {
   const [busy, setBusy] = useState(false)
   const [chips, setChips] = useState<string[]>(t.chips)
   const [err, setErr] = useState<string | null>(null)
+  const [stream, setStream] = useState<{ text: string; shown: number } | null>(null)
+  const [settings, setSettings] = useState(false)
+  const [listening, setListening] = useState(false)
   const [view, setView] = useState<'chat' | 'lead'>('chat')
   const [fName, setFName] = useState('')
   const [fContact, setFContact] = useState('')
@@ -103,11 +156,12 @@ export default function SaleWidget() {
   const [fErr, setFErr] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const recRef = useRef<SpeechRec | null>(null)
 
   useEffect(() => {
     if (!listRef.current) return
     listRef.current.scrollTop = listRef.current.scrollHeight
-  }, [msgs, busy, open])
+  }, [msgs, busy, open, stream])
 
   useEffect(() => {
     if (open) inputRef.current?.focus()
@@ -117,13 +171,37 @@ export default function SaleWidget() {
     setChips(t.chips)
   }, [lang])
 
+  useEffect(() => {
+    if (!stream) return
+    if (stream.shown >= stream.text.length) {
+      setStream(null)
+      return
+    }
+    const id = setTimeout(() => {
+      setStream((s) => (s ? { ...s, shown: Math.min(s.text.length, s.shown + 2) } : s))
+    }, 16)
+    return () => clearTimeout(id)
+  }, [stream])
+
+  useEffect(
+    () => () => {
+      recRef.current?.stop()
+    },
+    [],
+  )
+
   if (HIDDEN.test(pathname)) return null
+
+  const speaking = !!stream
+  const status = listening ? t.listening : busy ? t.thinking : speaking ? t.speaking : t.online
+  const mood = speaking ? 'speaking' : busy ? 'typing' : listening ? 'agree' : 'idle'
 
   async function send(raw: string) {
     const text = raw.trim()
     if (!text || busy) return
     setErr(null)
     setInput('')
+    setSettings(false)
     const next: Msg[] = [...msgs, { role: 'user', content: text }]
     setMsgs(next)
     setBusy(true)
@@ -138,6 +216,7 @@ export default function SaleWidget() {
         setErr(data.error?.message || t.error)
       } else {
         setMsgs((m) => [...m, { role: 'assistant', content: data.reply as string }])
+        setStream({ text: data.reply as string, shown: 0 })
         if (Array.isArray(data.chips) && data.chips.length) setChips(data.chips.slice(0, 4))
       }
     } catch {
@@ -188,32 +267,103 @@ export default function SaleWidget() {
     }
   }
 
+  function toggleMic() {
+    const Ctor = SPEECH()
+    if (!Ctor) return
+    if (listening) {
+      recRef.current?.stop()
+      setListening(false)
+      return
+    }
+    const rec = new Ctor()
+    rec.lang = lang === 'ru' ? 'ru-RU' : 'en-US'
+    rec.interimResults = false
+    rec.maxAlternatives = 1
+    rec.onresult = (e) => {
+      const text = e.results?.[0]?.[0]?.transcript
+      if (text) setInput(text)
+    }
+    rec.onend = () => setListening(false)
+    rec.onerror = () => setListening(false)
+    recRef.current = rec
+    setListening(true)
+    rec.start()
+  }
+
+  function restart() {
+    setMsgs([])
+    setStream(null)
+    setErr(null)
+    setChips(t.chips)
+    setSettings(false)
+    setView('chat')
+  }
+
   const field =
     'w-full rounded-xl border border-ink-line bg-ink px-3 py-2 text-sm text-paper outline-none placeholder:text-paper-dim focus:border-acid/60'
+  const iconBtn =
+    'grid h-8 w-8 place-items-center rounded-full border border-ink-line bg-ink/70 text-paper-dim transition hover:border-acid/60 hover:text-paper'
 
   return (
     <>
+      <style>{CSS}</style>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? t.close : t.open}
-        className="fixed right-4 bottom-4 z-[80] flex items-center gap-2 rounded-full border border-ink-line bg-ink-soft/95 py-2 pr-4 pl-2 shadow-xl backdrop-blur transition hover:border-acid/60 sm:right-6 sm:bottom-6"
+        className="group fixed right-4 bottom-4 z-[80] flex items-center gap-2 rounded-full border border-ink-line bg-ink-soft/95 py-2 pr-4 pl-2 shadow-xl backdrop-blur transition hover:border-acid/60 sm:right-6 sm:bottom-6"
       >
-        <Mascot size={40} mood={busy ? 'typing' : 'idle'} />
+        <span className="relative grid place-items-center">
+          <span className="absolute inset-0 rounded-full bg-acid/20 blur-md st96-sa-glow" />
+          <Mascot size={44} mood={mood} />
+        </span>
         <span className="text-sm font-semibold text-paper">{open ? t.close : t.open}</span>
       </button>
 
       {open && (
-        <div className="fixed right-4 bottom-24 z-[80] flex h-[min(560px,72vh)] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-ink-line bg-ink-soft shadow-2xl sm:right-6 sm:bottom-28">
-          <div className="flex items-center gap-3 border-b border-ink-line bg-ink px-4 py-3">
-            <Mascot size={52} mood={busy ? 'typing' : 'idle'} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-display text-sm font-semibold text-paper">{t.name}</div>
-              <div className="text-[11px] text-paper-dim">{busy ? t.typing : t.hint}</div>
+        <div className="st96-sa-in fixed right-4 bottom-24 z-[80] flex h-[min(660px,84vh)] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[26px] border border-ink-line bg-ink-soft shadow-2xl sm:right-6 sm:bottom-28">
+          <div className="relative overflow-hidden border-b border-ink-line bg-ink px-4 pt-4 pb-3">
+            <div className="st96-sa-glow pointer-events-none absolute -top-16 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-acid/25 blur-3xl" />
+            <div className="relative flex items-start gap-3">
+              <Mascot size={84} mood={mood} />
+              <div className="min-w-0 flex-1 pt-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="st96-sa-dot h-1.5 w-1.5 rounded-full bg-acid" />
+                  <span className="truncate font-display text-sm font-semibold text-paper">{t.name}</span>
+                </div>
+                <div className="mt-0.5 flex items-center gap-1 text-[11px] text-paper-dim">
+                  <span>{status}</span>
+                  {(busy || speaking) && (
+                    <span className="flex items-center gap-0.5">
+                      <span className="st96-sa-dot h-0.5 w-0.5 rounded-full bg-acid" />
+                      <span className="st96-sa-dot st96-sa-dot2 h-0.5 w-0.5 rounded-full bg-acid" />
+                      <span className="st96-sa-dot st96-sa-dot3 h-0.5 w-0.5 rounded-full bg-acid" />
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  <button type="button" onClick={() => setSettings((v) => !v)} className="rounded-full border border-ink-line px-2 py-0.5 text-[10px] text-paper-dim transition hover:border-acid/60 hover:text-paper">
+                    {t.settings}
+                  </button>
+                  {SPEECH() && (
+                    <button type="button" onClick={toggleMic} className={'rounded-full border px-2 py-0.5 text-[10px] transition ' + (listening ? 'border-acid bg-acid text-ink' : 'border-ink-line text-paper-dim hover:border-acid/60 hover:text-paper')}>
+                      {t.voice}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <button type="button" onClick={() => setOpen(false)} aria-label={t.close} className={iconBtn}>
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label={t.close} className="rounded-full p-1.5 text-paper-dim transition hover:bg-ink-line hover:text-paper">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-            </button>
+
+            {settings && (
+              <div className="st96-sa-pop absolute top-full right-3 z-10 mt-1 w-52 overflow-hidden rounded-2xl border border-ink-line bg-ink shadow-2xl">
+                <button type="button" onClick={restart} className="block w-full px-3 py-2 text-left text-xs text-paper transition hover:bg-ink-line/60">{t.restart}</button>
+                <button type="button" onClick={() => { setSettings(false); setView('lead') }} className="block w-full border-t border-ink-line px-3 py-2 text-left text-xs text-acid transition hover:bg-ink-line/60">{t.leadOpen}</button>
+                <a href={POLICY_PATH} target="_blank" rel="noreferrer" className="block w-full border-t border-ink-line px-3 py-2 text-left text-xs text-paper-dim transition hover:bg-ink-line/60">{POLICY_PATH}</a>
+              </div>
+            )}
           </div>
 
           {view === 'lead' ? (
@@ -254,26 +404,35 @@ export default function SaleWidget() {
           ) : (
             <>
               <div ref={listRef} className="flex-1 space-y-2 overflow-y-auto p-3">
-                <div className="mr-auto max-w-[88%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-3 py-2 text-sm text-paper">{t.greeting}</div>
-                {msgs.map((m, i) =>
-                  m.role === 'user' ? (
-                    <div key={i} className="ml-auto max-w-[88%] rounded-2xl rounded-br-md bg-acid px-3 py-2 text-sm text-ink">{m.content}</div>
+                <div className="st96-sa-in mr-auto max-w-[90%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-3 py-2 text-sm text-paper">{t.greeting}</div>
+                {msgs.map((m, i) => {
+                  const live = !!stream && i === msgs.length - 1 && m.role === 'assistant'
+                  const body = live && stream ? m.content.slice(0, stream.shown) : m.content
+                  return m.role === 'user' ? (
+                    <div key={i} className="st96-sa-in ml-auto max-w-[88%] rounded-2xl rounded-br-md bg-acid px-3 py-2 text-sm text-ink">
+                      {m.content}
+                    </div>
                   ) : (
-                    <div key={i} className="mr-auto max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-bl-md border border-ink-line bg-ink px-3 py-2 text-sm text-paper">{m.content}</div>
-                  ),
-                )}
-                {busy && (
-                  <div className="mr-auto flex items-center gap-2 rounded-2xl rounded-bl-md border border-ink-line bg-ink px-3 py-2 text-sm text-paper-dim">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-acid" />
-                    {t.typing}
+                    <div key={i} className="st96-sa-in mr-auto max-w-[90%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-3 py-2 text-sm whitespace-pre-wrap text-paper">
+                      {body}
+                      {live && <span className="st96-sa-caret ml-0.5 inline-block h-3.5 w-[6px] translate-y-0.5 bg-acid" />}
+                    </div>
+                  )
+                })}
+                {busy && !stream && (
+                  <div className="st96-sa-in mr-auto flex items-center gap-2 rounded-2xl rounded-bl-md border border-ink-line bg-ink px-3 py-2 text-sm text-paper-dim">
+                    <span className="st96-sa-dot h-1.5 w-1.5 rounded-full bg-acid" />
+                    <span className="st96-sa-dot st96-sa-dot2 h-1.5 w-1.5 rounded-full bg-acid" />
+                    <span className="st96-sa-dot st96-sa-dot3 h-1.5 w-1.5 rounded-full bg-acid" />
+                    <span className="ml-1 text-xs">{t.thinking}…</span>
                   </div>
                 )}
-                {err && <div className="mr-auto max-w-[88%] rounded-2xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">{err}</div>}
+                {err && <div className="st96-sa-in mr-auto max-w-[90%] rounded-2xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">{err}</div>}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2">
                 {chips.map((c) => (
-                  <button key={c} type="button" onClick={() => void send(c)} disabled={busy} className="rounded-full border border-ink-line px-2.5 py-1 text-[11px] text-paper-dim transition hover:border-acid/60 hover:text-paper disabled:opacity-40">
+                  <button key={c} type="button" onClick={() => void send(c)} disabled={busy} className="st96-sa-pop rounded-full border border-ink-line px-2.5 py-1 text-[11px] text-paper-dim transition hover:border-acid/60 hover:text-paper disabled:opacity-40">
                     {c}
                   </button>
                 ))}
@@ -293,7 +452,7 @@ export default function SaleWidget() {
                   ref={inputRef}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder={t.placeholder}
+                  placeholder={listening ? t.listening + '…' : t.placeholder}
                   maxLength={1000}
                   className="min-w-0 flex-1 rounded-full border border-ink-line bg-ink px-3 py-2 text-sm text-paper outline-none placeholder:text-paper-dim focus:border-acid/60"
                 />
