@@ -42,6 +42,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           {children}
         </motion.main>
       </AnimatePresence>
+      <div className="flex h-5 w-full items-center justify-center overflow-hidden bg-[#00ff00] px-4 text-center text-[11px] font-semibold leading-5 text-black">
+        <span className="truncate">
+          сайт находится в процессе разработки - приносим извинения за возможные неудобства
+        </span>
+      </div>
       <Footer />
     </div>
   )
