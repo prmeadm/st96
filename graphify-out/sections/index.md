@@ -48,5 +48,5 @@
 - `docs/AUDIT-2026-10-31.md`
 - `scripts/prerender.ts`
 - `crm/server/support/workspaceFolders.ts`
-- `crm/VISUAL-GUIDE.md`
 - `crm/docs/design-is-2026-10-20/05-redesign-plan.md`
+- `crm/VISUAL-GUIDE.md`

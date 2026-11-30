@@ -222,6 +222,7 @@ export default function PrivacyEn() {
         </Section>
 
         <Section n={13} title="Google sign-in and Google data">
+          <p>{'ST96 (st96.by) is a full-cycle creative studio: producing, commercial promotion, production and AI development. The website, services and documents are available without registration; signing in to the personal cabinet (email/password, Telegram or Google) is used solely for authentication. Google data and Google APIs are not used for model training, for advertising, or for distribution without consent (AI NCII).'}</p>
           <p>
             The personal cabinet supports signing in with a Google account. On sign-in the application
             requests only basic profile data (<code>openid</code>, <code>userinfo.email</code>,{' '}
