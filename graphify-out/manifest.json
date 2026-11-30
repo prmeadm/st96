@@ -1088,15 +1088,15 @@
     "semantic_hash": "08560b3293305b4283026dd030ec563c"
   },
   "site/src/pages/Privacy.tsx": {
-    "mtime": 1796017865.2202554,
-    "seen": 1796018012.3043659,
-    "ast_hash": "9cf76f0ba26fb5368ec16fd6d0f0815b",
+    "mtime": 1796018533.6681633,
+    "seen": 1796018687.284547,
+    "ast_hash": "3acf5115d692fda998581c0692204dae",
     "semantic_hash": ""
   },
   "site/src/pages/PrivacyEn.tsx": {
-    "mtime": 1796017865.2812562,
-    "seen": 1796018012.3043702,
-    "ast_hash": "f0a741fd973591c009f59f5bd6f07def",
+    "mtime": 1796018533.8531663,
+    "seen": 1796018687.2845514,
+    "ast_hash": "653fd3e6dcec53aa6207b9f3d62cab56",
     "semantic_hash": ""
   },
   "site/src/pages/PrivacyRoute.tsx": {

@@ -24,15 +24,15 @@
 ## Главные узлы (больше всего связей)
 
 - `createBot()` (crm/server/bot/bot.ts:L101)
-- `sendContent()` (crm/server/bot/dialog.ts:L176)
 - `beginStart()` (crm/server/bot/bot.ts:L68)
+- `sendContent()` (crm/server/bot/dialog.ts:L176)
 - `handleTopicMessage()` (crm/server/bot/dialog.ts:L80)
 - `sendTemplate()` (crm/server/bot/dialog.ts:L242)
 - `ensureClient()` (crm/server/bot/bot.ts:L34)
+- `verifySiteRef()` (crm/server/bot/siteRef.ts:L41)
+- `ensureTopic()` (crm/server/bot/dialog.ts:L38)
 - `resumeAi()` (crm/server/bot/support.ts:L14)
 - `relayToAdmins()` (crm/server/bot/dialog.ts:L52)
-- `ensureTopic()` (crm/server/bot/dialog.ts:L38)
-- `verifySiteRef()` (crm/server/bot/siteRef.ts:L41)
 - `issueSiteRef()` (crm/server/bot/siteRef.ts:L60)
 - `linkLeadClient()` (crm/server/bot/bot.ts:L25)
 

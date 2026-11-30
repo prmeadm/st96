@@ -31,7 +31,7 @@ export default function PrivacyEn() {
           <p>
             This policy applies to the <strong>{OPERATOR.site}</strong> application — the website and personal
             cabinet of the {OPERATOR.brand} studio available at https://{OPERATOR.site} (the "Site"). The
-            application is developed and operated by the operator — Kingsgarden Limited Liability Company
+            Site is developed and operated by the operator — Kingsgarden Limited Liability Company
             (KINGSGARDEN LLC), UNP {OPERATOR.unp}.
           </p>
           <p>
@@ -224,7 +224,7 @@ export default function PrivacyEn() {
         <Section n={13} title="Google sign-in and Google data">
           <p>{'ST96 (st96.by) is a full-cycle creative studio: producing, commercial promotion, production and AI development. The website, services and documents are available without registration; signing in to the personal cabinet (email/password, Telegram or Google) is used solely for authentication. Google data and Google APIs are not used for model training, for advertising, or for distribution without consent (AI NCII).'}</p>
           <p>
-            The personal cabinet supports signing in with a Google account. On sign-in the application
+            The personal cabinet supports signing in with a Google account. On sign-in the Site
             requests only basic profile data (<code>openid</code>, <code>userinfo.email</code>,{' '}
             <code>userinfo.profile</code> scopes):
           </p>
@@ -242,7 +242,7 @@ export default function PrivacyEn() {
           </p>
           <p>
             Google data is not transferred to third parties except to the processors that keep the
-            application running (database and authentication, hosting) and where
+            Site running (database and authentication, hosting) and where
             required by law. The operator's employees do not access this data except where necessary to
             support a user request, to ensure security, or as required by law.
           </p>
@@ -253,7 +253,7 @@ export default function PrivacyEn() {
               {OPERATOR.email}
             </a>
             ; the data is deleted within 15 calendar days, except for records that must be kept by law. You
-            can revoke the application's access to your Google account at any time at{' '}
+            can revoke the Site's access to your Google account at any time at{' '}
             <a
               href="https://myaccount.google.com/permissions"
               target="_blank"
@@ -275,11 +275,11 @@ export default function PrivacyEn() {
             >
               Google API Services User Data Policy
             </a>
-            , including the Limited Use requirements. The application does not transfer Google data to other
+            , including the Limited Use requirements. The Site does not transfer Google data to other
             applications and does not use it to serve advertising.
           </p>
           <p>
-            The application complies with the Google APIs Terms of Service and does not use Google APIs or
+            The Site complies with the Google APIs Terms of Service and does not use Google APIs or
             Google data to create, process or distribute non-consensual intimate imagery (AI NCII) or to
             generate sexually explicit material.
           </p>
