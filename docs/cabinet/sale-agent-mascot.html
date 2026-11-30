@@ -6,13 +6,15 @@
 <title>ST96 · маскот</title>
 <style>
   :root{
-    --ink:#09090B;--paper:#F5F4EF;--acid:#D8FF3F;
+    --ink:#09090B;--paper:#F5F4EF;--acid:#D8FF3F;--face:#14150E;--frame:#14150E;--seam:rgba(255,255,255,.26);
+    --acc-hi:#565660;--acc-mid:#14150E;--acc-lo:#000000;--stripe:#D8FF3F;
+    --frame-hi:#6a6a74;--frame-mid:#14150E;--frame-lo:#000000;
     --s0:#FDFFB4;--s1:#EEFF74;--s2:#DDFF4A;--s3:#C3E92F;--s4:#9DBE1C;
     --ease-out:cubic-bezier(0.23,1,0.32,1);--ease-in-out:cubic-bezier(0.77,0,0.175,1);
   }
   *{box-sizing:border-box}
   html,body{height:100%}
-  body{margin:0;display:grid;place-items:center;min-height:100vh;overflow:hidden;
+  body{margin:0;display:grid;place-items:center;min-height:100vh;overflow-y:auto;padding:26px 0;
     background:radial-gradient(60rem 42rem at 50% 6%,#26281a 0%,#12130c 48%,#09090B 100%);
     color:var(--paper);font-family:Inter,system-ui,sans-serif}
   .glow{position:absolute;width:min(120vw,760px);aspect-ratio:1;border-radius:50%;
@@ -20,7 +22,7 @@
     filter:blur(50px);animation:glow 7s var(--ease-in-out) infinite}
   @keyframes glow{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.08);opacity:1}}
   .wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px}
-  .stage{position:relative;width:min(88vw,470px);aspect-ratio:1;display:grid;place-items:center}
+  .stage{position:relative;width:min(80vw,420px);aspect-ratio:1;display:grid;place-items:center}
   svg{width:100%;height:100%;display:block;overflow:visible;cursor:pointer}
   .bob{animation:bob 4.6s var(--ease-in-out) infinite;transform-origin:50% 82%}
   @keyframes bob{0%,100%{transform:translateY(0) rotate(-1.4deg)}50%{transform:translateY(-13px) rotate(1.6deg)}}
@@ -40,6 +42,21 @@
   .sw{width:26px;height:26px;border-radius:50%;border:2px solid #2a2c22;cursor:pointer;padding:0;transition:transform .18s var(--ease-out),border-color .18s}
   .sw:hover{transform:scale(1.12)}
   .sw.on{border-color:#F5F4EF}
+  svg.theme-ink{--seam:rgba(0,0,0,.30);--stripe:#14150E;--acc-hi:#F6FFB0;--acc-mid:#D8FF3F;--acc-lo:#7E9412;--frame-hi:#FFFFFF;--frame-mid:#F5F4EF;--frame-lo:#BEBBAD}
+  svg.theme-ink #rimLayer{opacity:0}
+  svg.theme-ink .hl{opacity:0}
+  svg.theme-ink .shadeRect{opacity:0}
+  svg.theme-ink .shadeBottom{opacity:0}
+  svg.theme-ink #bounce{opacity:0}
+  svg.theme-ink .rimPath{opacity:.1}
+  svg.green-face #blush{opacity:0}
+  body.light{background:radial-gradient(60rem 42rem at 50% 6%,#ffffff 0%,#F5F4EF 52%,#E7E5DA 100%);color:#09090B}
+  body.light .glow{opacity:0}
+  body.light .btn{border-color:#d8d6ca;background:#ffffff;color:#4a4a44}
+  body.light .btn.on{background:#D8FF3F;color:#09090B;border-color:#D8FF3F}
+  body.light .cap{color:#6a6a62}
+  body.light .sw{border-color:#d8d6ca}
+  body.light .sw.on{border-color:#09090B}
   .cap{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:#7f7f77}
   @media (prefers-reduced-motion:reduce){.glow,.bob,.breathe,.shadow,.eyes{animation:none!important}}
 </style>
@@ -71,28 +88,87 @@
             <circle cx="160" cy="164" r="96"/><circle cx="116" cy="114" r="50"/><circle cx="204" cy="114" r="50"/>
             <circle cx="92" cy="172" r="42"/><circle cx="228" cy="172" r="42"/><circle cx="160" cy="216" r="47"/>
           </clipPath>
+          <linearGradient id="ag" x1="0.12" y1="0" x2="0.88" y2="1">
+            <stop offset="0" stop-color="var(--acc-hi)"/><stop offset=".52" stop-color="var(--acc-mid)"/><stop offset="1" stop-color="var(--acc-lo)"/>
+          </linearGradient>
+          <radialGradient id="agr" cx=".3" cy=".22" r=".92">
+            <stop offset="0" stop-color="var(--acc-hi)"/><stop offset=".55" stop-color="var(--acc-mid)"/><stop offset="1" stop-color="var(--acc-lo)"/>
+          </radialGradient>
+          <linearGradient id="fg" x1="0.12" y1="0" x2="0.88" y2="1">
+            <stop offset="0" stop-color="var(--frame-hi)"/><stop offset=".5" stop-color="var(--frame-mid)"/><stop offset="1" stop-color="var(--frame-lo)"/>
+          </linearGradient>
+          <linearGradient id="pg" x1="0.12" y1="0" x2="0.88" y2="1">
+            <stop offset="0" stop-color="#FFB0D6"/><stop offset=".5" stop-color="#FF2D95"/><stop offset="1" stop-color="#A80C5D"/>
+          </linearGradient>
+          <radialGradient id="pgr" cx=".3" cy=".22" r=".92">
+            <stop offset="0" stop-color="#FFC2E0"/><stop offset=".55" stop-color="#FF2D95"/><stop offset="1" stop-color="#9E0A57"/>
+          </radialGradient>
+          <linearGradient id="scf" x1="0.12" y1="0" x2="0.88" y2="1">
+            <stop offset="0" stop-color="#FFBBD9"/><stop offset=".5" stop-color="#FF5FA8"/><stop offset="1" stop-color="#B01E5E"/>
+          </linearGradient>
+          <radialGradient id="scfr" cx=".3" cy=".22" r=".92">
+            <stop offset="0" stop-color="#FFC9E1"/><stop offset=".55" stop-color="#FF5FA8"/><stop offset="1" stop-color="#A6194F"/>
+          </radialGradient>
+          <filter id="accDrop" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#000" flood-opacity=".42"/>
+          </filter>
         </defs>
 
         <ellipse class="shadow" cx="160" cy="268" rx="92" ry="16" fill="#000" opacity=".5" filter="url(#shadowBlur)"/>
 
         <g class="bob"><g class="breathe">
           <g filter="url(#fuzz)">
+            <g id="rimLayer" fill="none" stroke="#d8ff3f" stroke-width="4" opacity="0">
+              <circle cx="160" cy="164" r="96"/><circle cx="116" cy="114" r="50"/><circle cx="204" cy="114" r="50"/>
+              <circle cx="92" cy="172" r="42"/><circle cx="228" cy="172" r="42"/><circle cx="160" cy="216" r="47"/>
+            </g>
             <g fill="url(#skin)">
               <circle cx="160" cy="164" r="96"/><circle cx="116" cy="114" r="50"/><circle cx="204" cy="114" r="50"/>
               <circle cx="92" cy="172" r="42"/><circle cx="228" cy="172" r="42"/><circle cx="160" cy="216" r="47"/>
             </g>
             <g clip-path="url(#bodyClip)">
-              <rect x="40" y="40" width="240" height="240" fill="url(#shade)"/>
-              <ellipse cx="122" cy="106" rx="70" ry="46" fill="#ffffff" opacity=".34" filter="url(#soft)"/>
-              <ellipse cx="102" cy="98" rx="28" ry="18" fill="#ffffff" opacity=".5" filter="url(#soft6)"/>
-              <ellipse cx="160" cy="232" rx="118" ry="32" fill="#6f8a14" opacity=".16" filter="url(#soft)"/>
-              <ellipse cx="160" cy="252" rx="90" ry="14" fill="#DFFF5E" opacity=".3" filter="url(#soft6)"/>
-              <path d="M96 150 Q150 78 226 146" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".35" filter="url(#soft6)"/>
+              <rect class="shadeRect" x="40" y="40" width="240" height="240" fill="url(#shade)"/>
+              <ellipse class="hl" cx="122" cy="106" rx="70" ry="46" fill="#ffffff" opacity=".34" filter="url(#soft)"/>
+              <ellipse class="hl" cx="102" cy="98" rx="28" ry="18" fill="#ffffff" opacity=".5" filter="url(#soft6)"/>
+              <ellipse class="shadeBottom" cx="160" cy="232" rx="118" ry="32" fill="#6f8a14" opacity=".16" filter="url(#soft)"/>
+              <ellipse id="bounce" cx="160" cy="252" rx="90" ry="14" fill="#DFFF5E" opacity=".3" filter="url(#soft6)"/>
+              <path class="rimPath" d="M96 150 Q150 78 226 146" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".35" filter="url(#soft6)"/>
             </g>
           </g>
 
-          <g id="eyes" class="eyes" fill="#14150E"></g>
-          <g id="mouth" fill="#14150E"></g>
+          <g id="acc-earrings" style="display:none" fill="none" stroke="url(#fg)" stroke-width="5" filter="url(#accDrop)">
+            <circle cx="62" cy="170" r="8"/>
+            <circle cx="258" cy="170" r="8"/>
+            <path d="M56 166 a8 8 0 0 1 6 -4" stroke="#ffffff" stroke-width="2" opacity=".45"/>
+            <path d="M252 166 a8 8 0 0 1 6 -4" stroke="#ffffff" stroke-width="2" opacity=".45"/>
+          </g>
+          <g id="acc-scarf" style="display:none" filter="url(#accDrop)">
+            <path d="M60 214 Q160 250 260 214" stroke="#000000" stroke-width="18" opacity=".22" filter="url(#soft6)" fill="none"/>
+            <path d="M58 184 Q160 218 262 184 L262 218 Q160 252 58 218 Z" fill="url(#scf)"/>
+            <path d="M62 190 Q160 224 258 190" stroke="#FFE1EE" opacity=".55" stroke-width="4" fill="none"/>
+            <path d="M60 214 Q160 248 260 214" stroke="#7A0F3D" opacity=".30" stroke-width="4" fill="none"/>
+            <path d="M96 194 Q100 210 98 216 M126 201 Q130 217 128 223 M194 201 Q190 217 192 223 M224 194 Q220 210 222 216" stroke="#C23A72" opacity=".35" stroke-width="3" fill="none"/>
+            <rect x="140" y="198" width="44" height="40" rx="16" fill="url(#scfr)"/>
+            <path d="M146 206 Q162 200 178 206" stroke="#FFE1EE" opacity=".5" stroke-width="4" fill="none"/>
+            <path d="M146 226 Q162 232 178 226" stroke="#7A0F3D" opacity=".28" stroke-width="4" fill="none"/>
+            <path d="M144 232 Q134 256 142 270 L166 270 Q160 252 164 234 Z" fill="url(#scf)"/>
+            <path d="M168 234 Q176 258 172 274 L196 274 Q200 256 190 234 Z" fill="url(#scf)"/>
+            <path d="M156 240 Q152 256 156 266" stroke="#7A0F3D" opacity=".25" stroke-width="3" fill="none"/>
+            <path d="M182 240 Q186 256 182 270" stroke="#7A0F3D" opacity=".22" stroke-width="3" fill="none"/>
+            <path d="M149 240 Q145 256 149 266" stroke="#FFE1EE" opacity=".45" stroke-width="3" fill="none"/>
+            <path d="M143 270 l-1 9 M150 270 v9 M157 270 l1 9 M164 270 l2 9" stroke="url(#scf)" stroke-width="4" stroke-linecap="round"/>
+            <path d="M173 274 l-1 9 M180 274 v9 M187 274 l1 9 M194 274 l2 9" stroke="url(#scf)" stroke-width="4" stroke-linecap="round"/>
+          </g>
+          <g id="eyes" class="eyes" fill="var(--face)"></g>
+          <g id="mouth" fill="var(--face)"></g>
+          <g id="acc-glasses" style="display:none" fill="none" stroke="url(#fg)" stroke-width="5" filter="url(#accDrop)">
+            <rect x="104" y="132" width="44" height="44" rx="16"/>
+            <rect x="172" y="132" width="44" height="44" rx="16"/>
+            <path d="M148 152 q12 -6 24 0"/>
+            <path d="M104 152 q-18 2 -26 12"/>
+            <path d="M216 152 q18 2 26 12"/>
+          </g>
+
           <g id="blush">
             <ellipse cx="100" cy="184" rx="14" ry="8" fill="#FF8A5C" opacity="0"/>
             <ellipse cx="220" cy="184" rx="14" ry="8" fill="#FF8A5C" opacity="0"/>
@@ -117,6 +193,11 @@
         <button class="sw" data-c="paper" style="background:#F5F4EF" title="Paper"></button>
         <button class="sw" data-c="ink" style="background:#09090b" title="Ink"></button>
       </div>
+      <div class="row" id="accs">
+        <button class="btn" data-acc="glasses">Очки</button>
+        <button class="btn" data-acc="earrings">Серёжки</button>
+        <button class="btn" data-acc="scarf">Шарф</button>
+      </div>
       <div class="cap">ST96 · маскот</div>
     </div>
   </div>
@@ -124,27 +205,42 @@
 (function(){
   var EYES = {
     neutral:'<ellipse cx="126" cy="154" rx="12" ry="16"/><circle cx="122" cy="148" r="3.4" fill="#ffffff" opacity=".9"/><ellipse cx="194" cy="154" rx="12" ry="16"/><circle cx="190" cy="148" r="3.4" fill="#ffffff" opacity=".9"/>',
-    happy:'<path d="M114 160 q12 -16 24 0" fill="none" stroke="#14150E" stroke-width="6" stroke-linecap="round"/><path d="M182 160 q12 -16 24 0" fill="none" stroke="#14150E" stroke-width="6" stroke-linecap="round"/>',
+    happy:'<path d="M114 160 q12 -16 24 0" fill="none" stroke="var(--face)" stroke-width="6" stroke-linecap="round"/><path d="M182 160 q12 -16 24 0" fill="none" stroke="var(--face)" stroke-width="6" stroke-linecap="round"/>',
     surprised:'<circle cx="126" cy="153" r="15"/><circle cx="122" cy="147" r="4" fill="#ffffff" opacity=".9"/><circle cx="194" cy="153" r="15"/><circle cx="190" cy="147" r="4" fill="#ffffff" opacity=".9"/>',
-    sleepy:'<path d="M114 156 h24" fill="none" stroke="#14150E" stroke-width="6" stroke-linecap="round"/><path d="M182 156 h24" fill="none" stroke="#14150E" stroke-width="6" stroke-linecap="round"/>',
+    sleepy:'<path d="M114 156 h24" fill="none" stroke="var(--face)" stroke-width="6" stroke-linecap="round"/><path d="M182 156 h24" fill="none" stroke="var(--face)" stroke-width="6" stroke-linecap="round"/>',
     shy:'<ellipse cx="128" cy="158" rx="10" ry="13"/><circle cx="125" cy="153" r="3" fill="#ffffff" opacity=".9"/><ellipse cx="192" cy="158" rx="10" ry="13"/><circle cx="189" cy="153" r="3" fill="#ffffff" opacity=".9"/>',
     curious:'<ellipse cx="126" cy="151" rx="15" ry="18"/><circle cx="122" cy="144" r="4" fill="#ffffff" opacity=".9"/><ellipse cx="194" cy="157" rx="9" ry="12"/><circle cx="191" cy="153" r="2.6" fill="#ffffff" opacity=".9"/>'
   };
+  var EYES_INK = {
+    neutral:'<ellipse cx="126" cy="154" rx="15" ry="18" fill="#D8FF3F"/><circle cx="126" cy="155" r="7.5" fill="#0a0a0c"/><ellipse cx="194" cy="154" rx="15" ry="18" fill="#D8FF3F"/><circle cx="194" cy="155" r="7.5" fill="#0a0a0c"/>',
+    happy:'<path d="M114 160 q12 -16 24 0" fill="none" stroke="#D8FF3F" stroke-width="6" stroke-linecap="round"/><path d="M182 160 q12 -16 24 0" fill="none" stroke="#D8FF3F" stroke-width="6" stroke-linecap="round"/>',
+    surprised:'<circle cx="126" cy="153" r="17" fill="#D8FF3F"/><circle cx="126" cy="154" r="6.5" fill="#0a0a0c"/><circle cx="194" cy="153" r="17" fill="#D8FF3F"/><circle cx="194" cy="154" r="6.5" fill="#0a0a0c"/>',
+    sleepy:'<path d="M114 156 h24" fill="none" stroke="#D8FF3F" stroke-width="6" stroke-linecap="round"/><path d="M182 156 h24" fill="none" stroke="#D8FF3F" stroke-width="6" stroke-linecap="round"/>',
+    shy:'<ellipse cx="128" cy="158" rx="12" ry="15" fill="#D8FF3F"/><circle cx="128" cy="159" r="5.5" fill="#0a0a0c"/><ellipse cx="192" cy="158" rx="12" ry="15" fill="#D8FF3F"/><circle cx="192" cy="159" r="5.5" fill="#0a0a0c"/>',
+    curious:'<ellipse cx="126" cy="151" rx="17" ry="20" fill="#D8FF3F"/><circle cx="127" cy="152" r="7.5" fill="#0a0a0c"/><ellipse cx="194" cy="157" rx="11" ry="14" fill="#D8FF3F"/><circle cx="194" cy="158" r="5" fill="#0a0a0c"/>'
+  };
   var MOUTH = {
-    neutral:'<path d="M147 187 q13 11 26 0" fill="none" stroke="#14150E" stroke-width="5" stroke-linecap="round"/>',
-    happy:'<path d="M143 184 q17 19 34 0" fill="none" stroke="#14150E" stroke-width="5.5" stroke-linecap="round"/>',
+    neutral:'<path d="M147 187 q13 11 26 0" fill="none" stroke="var(--face)" stroke-width="5" stroke-linecap="round"/>',
+    happy:'<path d="M143 184 q17 19 34 0" fill="none" stroke="var(--face)" stroke-width="5.5" stroke-linecap="round"/>',
     surprised:'<ellipse cx="160" cy="190" rx="7" ry="9"/>',
-    sleepy:'<path d="M152 190 h16" fill="none" stroke="#14150E" stroke-width="5" stroke-linecap="round"/>',
-    shy:'<path d="M150 188 q10 8 20 0" fill="none" stroke="#14150E" stroke-width="4.5" stroke-linecap="round"/>',
+    sleepy:'<path d="M152 190 h16" fill="none" stroke="var(--face)" stroke-width="5" stroke-linecap="round"/>',
+    shy:'<path d="M150 188 q10 8 20 0" fill="none" stroke="var(--face)" stroke-width="4.5" stroke-linecap="round"/>',
     curious:'<ellipse cx="160" cy="189" rx="6" ry="7.5"/>'
   };
   var BLUSH = {neutral:.0, happy:.22, surprised:.0, sleepy:.1, shy:.5, curious:.12};
   var eyes=document.getElementById("eyes"), mouth=document.getElementById("mouth");
   var blushEls=document.querySelectorAll("#blush ellipse");
   var reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function setAcc(name,on){
+    var el=document.getElementById("acc-"+name); if(el) el.style.display=on?"":"none";
+  }
 
+  var currentState="neutral";
   function setState(s){
-    eyes.innerHTML=EYES[s]||EYES.neutral;
+    currentState=s;
+    var ink=document.querySelector("svg").classList.contains("theme-ink");
+    var src=ink?EYES_INK:EYES;
+    eyes.innerHTML=src[s]||src.neutral;
     mouth.innerHTML=MOUTH[s]||MOUTH.neutral;
     var b=String(BLUSH[s]||0);
     for(var i=0;i<blushEls.length;i++) blushEls[i].setAttribute("opacity",b);
@@ -165,12 +261,29 @@
     paper:["#FFFFFF","#FBFBF6","#F5F4EF","#E4E2D7","#C6C3B5"],
     ink:["#4a4a52","#333338","#24242a","#17171b","#0c0c0e"]
   };
+  function applyColor(name){
+    var t=THEMES[name]; if(!t) return;
+    var r=document.documentElement.style;
+    r.setProperty("--s0",t[0]);r.setProperty("--s1",t[1]);r.setProperty("--s2",t[2]);r.setProperty("--s3",t[3]);r.setProperty("--s4",t[4]);
+    var svg=document.querySelector("svg");
+    if(name==="ink"){ r.setProperty("--face","#D8FF3F"); svg.classList.add("green-face","theme-ink"); }
+    else { r.setProperty("--face","#14150E"); svg.classList.remove("green-face","theme-ink"); }
+    document.body.classList.toggle("light", name==="ink");
+    setState(currentState);
+  }
   document.querySelectorAll("#colors .sw").forEach(function(sw){
     sw.addEventListener("click",function(){
       document.querySelectorAll("#colors .sw").forEach(function(s){s.classList.remove("on")});
       sw.classList.add("on");
-      var t=THEMES[sw.dataset.c]; var r=document.documentElement.style;
-      r.setProperty("--s0",t[0]);r.setProperty("--s1",t[1]);r.setProperty("--s2",t[2]);r.setProperty("--s3",t[3]);r.setProperty("--s4",t[4]);
+      applyColor(sw.dataset.c);
+    });
+  });
+
+  document.querySelectorAll("#accs .btn").forEach(function(b){
+    b.addEventListener("click",function(){
+      var name=b.dataset.acc, on=!b.classList.contains("on");
+      b.classList.toggle("on",on);
+      setAcc(name,on);
     });
   });
 
@@ -184,8 +297,14 @@
     }
     if(qc && THEMES[qc]){
       document.querySelectorAll("#colors .sw").forEach(function(s){s.classList.toggle("on", s.dataset.c===qc)});
-      var tc=THEMES[qc], rr=document.documentElement.style;
-      rr.setProperty("--s0",tc[0]);rr.setProperty("--s1",tc[1]);rr.setProperty("--s2",tc[2]);rr.setProperty("--s3",tc[3]);rr.setProperty("--s4",tc[4]);
+      applyColor(qc);
+    }
+    var qa=q.get("acc");
+    if(qa){
+      qa.split(",").forEach(function(n){
+        setAcc(n,true);
+        var b=document.querySelector('#accs .btn[data-acc="'+n+'"]'); if(b) b.classList.add("on");
+      });
     }
   }catch(e){}
 

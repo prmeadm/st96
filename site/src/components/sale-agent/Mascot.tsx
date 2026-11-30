@@ -1,119 +1,321 @@
-import { useEffect, useId, useRef, useState } from 'react'
-
-const UNIT = 4
-const PATTERNS: Record<string, string[]> = {
-  bars: ['##...##', '##...##', '##...##', '##...##', '##...##', '##...##', '##...##'],
-  flat: ['.......', '.......', '#######', '#######', '#######', '.......', '.......'],
-  check: ['.......', '.......', '......#', '.#...#.', '..#.#..', '...#...', '.......'],
-  slant: ['......#', '.....#.', '....#..', '...#...', '..#....', '.#.....', '#......'],
-  wink: ['##.....', '##.....', '##.....', '##..###', '##.....', '##.....', '##.....'],
-  caret: ['.......', '.......', '..#..#.', '.#.##.#', '.......', '.......', '.......'],
-  blink: ['.......', '.......', '.......', '.#####.', '.......', '.......', '.......'],
-  x: ['#.....#', '.#...#.', '..#.#..', '...#...', '..#.#..', '.#...#.', '#.....#'],
-}
-const ORDER = ['bars', 'check', 'bars', 'slant', 'caret', 'bars', 'wink', 'x', 'bars', 'flat']
+import { useId } from 'react'
 
 export type MascotMood = 'idle' | 'typing' | 'agree' | 'error' | 'speaking'
+export type MascotTheme = 'acid' | 'ink'
+export type MascotAccessory = 'glasses' | 'earrings' | 'scarf'
+
+type Expr = 'neutral' | 'happy' | 'surprised' | 'sleepy' | 'shy' | 'curious'
+
+const SKIN: Record<MascotTheme, [string, string, string, string, string]> = {
+  acid: ['#FDFFB4', '#EEFF74', '#DDFF4A', '#C3E92F', '#9DBE1C'],
+  ink: ['#4A4A52', '#333338', '#24242A', '#17171B', '#0C0C0E'],
+}
+const FACE: Record<MascotTheme, string> = { acid: '#14150E', ink: '#D8FF3F' }
+const ACC: Record<MascotTheme, [string, string, string]> = {
+  acid: ['#565660', '#14150E', '#000000'],
+  ink: ['#F6FFB0', '#D8FF3F', '#7E9412'],
+}
+const FRAME: Record<MascotTheme, [string, string, string]> = {
+  acid: ['#6A6A74', '#14150E', '#000000'],
+  ink: ['#FFFFFF', '#F5F4EF', '#BEBBAD'],
+}
+
+const BODY = [
+  { cx: 160, cy: 164, r: 96 },
+  { cx: 116, cy: 114, r: 50 },
+  { cx: 204, cy: 114, r: 50 },
+  { cx: 92, cy: 172, r: 42 },
+  { cx: 228, cy: 172, r: 42 },
+  { cx: 160, cy: 216, r: 47 },
+]
+
+const EXPR: Record<MascotMood, Expr> = {
+  idle: 'neutral',
+  typing: 'curious',
+  agree: 'happy',
+  error: 'surprised',
+  speaking: 'neutral',
+}
+const BLUSH: Record<Expr, number> = { neutral: 0, happy: 0.22, surprised: 0, sleepy: 0.1, shy: 0.5, curious: 0.12 }
 
 const STYLES = `
-.st96-sa-mascot{animation:st96sa-bob 3.2s ease-in-out infinite;transform-origin:50% 72%}
-@keyframes st96sa-bob{0%,100%{transform:translateY(0) rotate(-1.1deg)}50%{transform:translateY(-9px) rotate(1.3deg)}}
-.st96-sa-mouth rect{animation:st96sa-eq .55s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:bottom}
-.st96-sa-mouth rect:nth-child(2){animation-delay:.1s}.st96-sa-mouth rect:nth-child(3){animation-delay:.2s}.st96-sa-mouth rect:nth-child(4){animation-delay:.3s}.st96-sa-mouth rect:nth-child(5){animation-delay:.4s}
-@keyframes st96sa-eq{from{transform:scaleY(.32)}to{transform:scaleY(1)}}
-.st96-sa-mascot.speaking .st96-sa-mouth rect{animation-duration:.24s}
-.st96-sa-mascot.speaking{animation-duration:2.1s}
-.st96-sa-ticker{opacity:0;transition:opacity .35s}
-.st96-sa-ticker.on{opacity:1}
-.st96-sa-run{animation:st96sa-run 2.6s linear infinite}
-@keyframes st96sa-run{from{transform:translateX(0)}to{transform:translateX(-60px)}}
-.st96-sa-scan{animation:st96sa-scan 2.4s linear infinite;opacity:.16}
-@keyframes st96sa-scan{from{transform:translateY(0)}to{transform:translateY(92px)}}
-@media (prefers-reduced-motion:reduce){.st96-sa-mascot,.st96-sa-mouth rect,.st96-sa-run,.st96-sa-scan{animation:none!important}}
+.m96-bob{animation:m96-bob 4.6s var(--ease-in-out,cubic-bezier(.77,0,.175,1)) infinite;transform-origin:50% 82%;will-change:transform}
+@keyframes m96-bob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-18px) rotate(1.7deg)}}
+.m96-breathe{animation:m96-breathe 3.8s var(--ease-in-out,cubic-bezier(.77,0,.175,1)) infinite;transform-origin:50% 64%}
+@keyframes m96-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+.m96-shadow{animation:m96-shadow 4.6s var(--ease-in-out,cubic-bezier(.77,0,.175,1)) infinite;transform-origin:center}
+@keyframes m96-shadow{0%,100%{transform:scaleX(1);opacity:.5}50%{transform:scaleX(.86);opacity:.28}}
+.m96-look{animation:m96-look 9.5s ease-in-out infinite}
+@keyframes m96-look{0%,14%{transform:translateX(0)}24%,34%{transform:translateX(-4px)}44%,58%{transform:translateX(0)}68%,78%{transform:translateX(4px)}88%,100%{transform:translateX(0)}}
+.m96-eyes{animation:m96-blink 4.9s infinite;transform-box:fill-box;transform-origin:center}
+@keyframes m96-blink{0%,93%,100%{transform:scaleY(1)}95.4%{transform:scaleY(.12)}}
+.m96-talk{animation:m96-talk .32s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes m96-talk{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.m96-bob,.m96-breathe,.m96-shadow,.m96-look,.m96-eyes,.m96-talk{animation:none!important}}
 `
 
-function Eye({ pattern }: { pattern: string[] }) {
-  return (
+function Eyes({ expr, theme }: { expr: Expr; theme: MascotTheme }) {
+  const c = FACE[theme]
+  const ink = theme === 'ink'
+  const glint = (cx: number, cy: number, r: number) =>
+    ink ? null : <circle cx={cx} cy={cy} r={r} fill="#FFFFFF" opacity={0.9} />
+  if (expr === 'happy') {
+    return (
+      <>
+        <path d="M114 160 q12 -16 24 0" fill="none" stroke={c} strokeWidth={6} strokeLinecap="round" />
+        <path d="M182 160 q12 -16 24 0" fill="none" stroke={c} strokeWidth={6} strokeLinecap="round" />
+      </>
+    )
+  }
+  if (expr === 'sleepy') {
+    return (
+      <>
+        <path d="M114 156 h24" fill="none" stroke={c} strokeWidth={6} strokeLinecap="round" />
+        <path d="M182 156 h24" fill="none" stroke={c} strokeWidth={6} strokeLinecap="round" />
+      </>
+    )
+  }
+  if (expr === 'surprised') {
+    return ink ? (
+      <>
+        <circle cx="126" cy="153" r="17" fill={c} />
+        <circle cx="126" cy="154" r="6.5" fill="#0A0A0C" />
+        <circle cx="194" cy="153" r="17" fill={c} />
+        <circle cx="194" cy="154" r="6.5" fill="#0A0A0C" />
+      </>
+    ) : (
+      <>
+        <circle cx="126" cy="153" r="15" fill={c} />
+        {glint(122, 147, 4)}
+        <circle cx="194" cy="153" r="15" fill={c} />
+        {glint(190, 147, 4)}
+      </>
+    )
+  }
+  if (expr === 'shy') {
+    return ink ? (
+      <>
+        <ellipse cx="128" cy="158" rx="12" ry="15" fill={c} />
+        <circle cx="128" cy="159" r="5.5" fill="#0A0A0C" />
+        <ellipse cx="192" cy="158" rx="12" ry="15" fill={c} />
+        <circle cx="192" cy="159" r="5.5" fill="#0A0A0C" />
+      </>
+    ) : (
+      <>
+        <ellipse cx="128" cy="158" rx="10" ry="13" fill={c} />
+        {glint(125, 153, 3)}
+        <ellipse cx="192" cy="158" rx="10" ry="13" fill={c} />
+        {glint(189, 153, 3)}
+      </>
+    )
+  }
+  if (expr === 'curious') {
+    return ink ? (
+      <>
+        <ellipse cx="126" cy="151" rx="17" ry="20" fill={c} />
+        <circle cx="127" cy="152" r="7.5" fill="#0A0A0C" />
+        <ellipse cx="194" cy="157" rx="11" ry="14" fill={c} />
+        <circle cx="194" cy="158" r="5" fill="#0A0A0C" />
+      </>
+    ) : (
+      <>
+        <ellipse cx="126" cy="151" rx="15" ry="18" fill={c} />
+        {glint(122, 144, 4)}
+        <ellipse cx="194" cy="157" rx="9" ry="12" fill={c} />
+        {glint(191, 153, 2.6)}
+      </>
+    )
+  }
+  return ink ? (
     <>
-      {pattern.map((row, r) =>
-        row.split('').map((c, col) =>
-          c === '#' ? <rect key={r + '-' + col} x={col * UNIT} y={r * UNIT} width={UNIT} height={UNIT} /> : null,
-        ),
-      )}
+      <ellipse cx="126" cy="154" rx="15" ry="18" fill={c} />
+      <circle cx="126" cy="155" r="7.5" fill="#0A0A0C" />
+      <ellipse cx="194" cy="154" rx="15" ry="18" fill={c} />
+      <circle cx="194" cy="155" r="7.5" fill="#0A0A0C" />
+    </>
+  ) : (
+    <>
+      <ellipse cx="126" cy="154" rx="12" ry="16" fill={c} />
+      {glint(122, 148, 3.4)}
+      <ellipse cx="194" cy="154" rx="12" ry="16" fill={c} />
+      {glint(190, 148, 3.4)}
     </>
   )
 }
 
-export default function Mascot({ size = 96, mood = 'idle', className = '' }: { size?: number; mood?: MascotMood; className?: string }) {
-  const clipId = 'st96sa-face-' + useId().replace(/[^a-zA-Z0-9_-]/g, '')
-  const [pat, setPat] = useState('bars')
-  const [ticker, setTicker] = useState(false)
-  const tickerTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+function Mouth({ expr, theme, speaking }: { expr: Expr; theme: MascotTheme; speaking: boolean }) {
+  const c = FACE[theme]
+  if (speaking) return <ellipse className="m96-talk" cx="160" cy="189" rx="9" ry="10" fill={c} />
+  if (expr === 'happy') return <path d="M143 184 q17 19 34 0" fill="none" stroke={c} strokeWidth={5.5} strokeLinecap="round" />
+  if (expr === 'surprised') return <ellipse cx="160" cy="190" rx="7" ry="9" fill={c} />
+  if (expr === 'sleepy') return <path d="M152 190 h16" fill="none" stroke={c} strokeWidth={5} strokeLinecap="round" />
+  if (expr === 'shy') return <path d="M150 188 q10 8 20 0" fill="none" stroke={c} strokeWidth={4.5} strokeLinecap="round" />
+  if (expr === 'curious') return <ellipse cx="160" cy="189" rx="6" ry="7.5" fill={c} />
+  return <path d="M147 187 q13 11 26 0" fill="none" stroke={c} strokeWidth={5} strokeLinecap="round" />
+}
 
-  useEffect(() => {
-    if (mood !== 'idle') {
-      setPat(mood === 'typing' ? 'slant' : mood === 'agree' ? 'check' : mood === 'speaking' ? 'bars' : 'x')
-      return
-    }
-    if (typeof window === 'undefined') return
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (reduce) return
-    let i = 0
-    const cycle = setInterval(() => {
-      i = (i + 1) % ORDER.length
-      setPat(ORDER[i])
-    }, 1900)
-    const blink = setInterval(() => {
-      setPat('blink')
-      setTimeout(() => setPat(ORDER[i]), 130)
-    }, 4600)
-    tickerTimer.current = setInterval(() => {
-      setTicker(true)
-      setTimeout(() => setTicker(false), 2800)
-    }, 9000)
-    return () => {
-      clearInterval(cycle)
-      clearInterval(blink)
-      if (tickerTimer.current) clearInterval(tickerTimer.current)
-    }
-  }, [mood])
+export default function Mascot({
+  size = 96,
+  mood = 'idle',
+  className = '',
+  theme = 'acid',
+  accessories = [],
+}: {
+  size?: number
+  mood?: MascotMood
+  className?: string
+  theme?: MascotTheme
+  accessories?: MascotAccessory[]
+}) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const id = (n: string) => 'm96-' + uid + '-' + n
+  const skin = SKIN[theme]
+  const acc = ACC[theme]
+  const frame = FRAME[theme]
+  const ink = theme === 'ink'
+  const expr = EXPR[mood] ?? 'neutral'
+  const speak = mood === 'speaking'
+  const has = (a: MascotAccessory) => accessories.indexOf(a) !== -1
 
-  const p = PATTERNS[pat] ?? PATTERNS.bars
   return (
-    <svg width={size} height={size} viewBox="0 0 240 240" className={className} role="img" aria-label="AI-агент ST96">
+    <svg width={size} height={size} viewBox="0 0 320 320" className={className} role="img" aria-label="AI-агент ST96">
       <style>{STYLES}</style>
       <defs>
-        <clipPath id={clipId}>
-          <rect x="58" y="70" width="124" height="92" rx="18" />
+        <radialGradient id={id('skin')} gradientUnits="userSpaceOnUse" cx="120" cy="96" r="230">
+          <stop offset="0%" stopColor={skin[0]} />
+          <stop offset="22%" stopColor={skin[1]} />
+          <stop offset="52%" stopColor={skin[2]} />
+          <stop offset="78%" stopColor={skin[3]} />
+          <stop offset="100%" stopColor={skin[4]} />
+        </radialGradient>
+        <radialGradient id={id('shade')} gradientUnits="userSpaceOnUse" cx="170" cy="250" r="170">
+          <stop offset="0%" stopColor="#5B730E" stopOpacity="0" />
+          <stop offset="60%" stopColor="#5B730E" stopOpacity="0.05" />
+          <stop offset="100%" stopColor="#48590A" stopOpacity="0.34" />
+        </radialGradient>
+        <filter id={id('fuzz')} x="-25%" y="-25%" width="150%" height="150%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.048 0.055" numOctaves={5} seed={9} result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale={5.5} xChannelSelector="R" yChannelSelector="G" />
+          <feGaussianBlur stdDeviation={0.25} />
+        </filter>
+        <filter id={id('soft')} x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation={14} />
+        </filter>
+        <filter id={id('soft6')} x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation={6} />
+        </filter>
+        <filter id={id('shadowBlur')} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation={12} />
+        </filter>
+        <filter id={id('accDrop')} x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx={0} dy={2.5} stdDeviation={2.2} floodColor="#000000" floodOpacity={0.42} />
+        </filter>
+        <clipPath id={id('bodyClip')}>
+          {BODY.map((c, i) => (
+            <circle key={i} cx={c.cx} cy={c.cy} r={c.r} />
+          ))}
         </clipPath>
+        <linearGradient id={id('ag')} x1="0.12" y1="0" x2="0.88" y2="1">
+          <stop offset="0" stopColor={acc[0]} />
+          <stop offset="0.52" stopColor={acc[1]} />
+          <stop offset="1" stopColor={acc[2]} />
+        </linearGradient>
+        <radialGradient id={id('agr')} cx="0.3" cy="0.22" r="0.92">
+          <stop offset="0" stopColor={acc[0]} />
+          <stop offset="0.55" stopColor={acc[1]} />
+          <stop offset="1" stopColor={acc[2]} />
+        </radialGradient>
+        <linearGradient id={id('fg')} x1="0.12" y1="0" x2="0.88" y2="1">
+          <stop offset="0" stopColor={frame[0]} />
+          <stop offset="0.5" stopColor={frame[1]} />
+          <stop offset="1" stopColor={frame[2]} />
+        </linearGradient>
+        <linearGradient id={id('scf')} x1="0.12" y1="0" x2="0.88" y2="1">
+          <stop offset="0" stopColor="#FFBBD9" />
+          <stop offset="0.5" stopColor="#FF5FA8" />
+          <stop offset="1" stopColor="#B01E5E" />
+        </linearGradient>
+        <radialGradient id={id('scfr')} cx="0.3" cy="0.22" r="0.92">
+          <stop offset="0" stopColor="#FFC9E1" />
+          <stop offset="0.55" stopColor="#FF5FA8" />
+          <stop offset="1" stopColor="#A6194F" />
+        </radialGradient>
       </defs>
-      <g className={'st96-sa-mascot' + (mood === 'speaking' ? ' speaking' : '')}>
-        <path d="M78 172 q-2 27 -23 35 q-6 3 -8 -3 q-3 -22 13 -35 Z" fill="#D8FF3F" stroke="#232328" strokeWidth="5" />
-        <rect x="30" y="30" width="180" height="150" rx="52" fill="#D8FF3F" stroke="#232328" strokeWidth="6" />
-        <ellipse cx="92" cy="52" rx="34" ry="9" fill="#ffffff" opacity=".2" />
-        <rect x="56" y="68" width="128" height="96" rx="20" fill="#0E0F0C" stroke="#232328" strokeWidth="4" />
-        <g clipPath={'url(#' + clipId + ')'}>
-          <rect className="st96-sa-scan" x="58" y="70" width="124" height="2" fill="#D8FF3F" />
-          <g className={'st96-sa-ticker' + (ticker ? ' on' : '')}>
-            <g className="st96-sa-run" fill="#FF2D95">
-              {Array.from({ length: 44 }, (_, n) => (
-                <rect key={n} x={52 + n * 6} y={122} width="2" height="4" />
+
+      <ellipse className="m96-shadow" cx="160" cy="268" rx="92" ry="16" fill="#000000" opacity={0.5} filter={'url(#' + id('shadowBlur') + ')'} />
+
+      <g className="m96-bob">
+        <g className="m96-breathe">
+          <g filter={'url(#' + id('fuzz') + ')'}>
+            <g fill={'url(#' + id('skin') + ')'}>
+              {BODY.map((c, i) => (
+                <circle key={i} cx={c.cx} cy={c.cy} r={c.r} />
               ))}
             </g>
+            <g clipPath={'url(#' + id('bodyClip') + ')'}>
+              {!ink && (
+                <>
+                  <rect x="40" y="40" width="240" height="240" fill={'url(#' + id('shade') + ')'} />
+                  <ellipse cx="122" cy="106" rx="70" ry="46" fill="#FFFFFF" opacity={0.34} filter={'url(#' + id('soft') + ')'} />
+                  <ellipse cx="102" cy="98" rx="28" ry="18" fill="#FFFFFF" opacity={0.5} filter={'url(#' + id('soft6') + ')'} />
+                  <ellipse cx="160" cy="232" rx="118" ry="32" fill="#6F8A14" opacity={0.16} filter={'url(#' + id('soft') + ')'} />
+                  <ellipse cx="160" cy="252" rx="90" ry="14" fill="#DFFF5E" opacity={0.3} filter={'url(#' + id('soft6') + ')'} />
+                </>
+              )}
+              <path d="M96 150 Q150 78 226 146" fill="none" stroke="#FFFFFF" strokeWidth={5} strokeLinecap="round" opacity={ink ? 0.12 : 0.35} filter={'url(#' + id('soft6') + ')'} />
+            </g>
           </g>
-        </g>
-        <g transform="translate(84,88)" shapeRendering="crispEdges" fill="#FF2D95">
-          <Eye pattern={p} />
-        </g>
-        <g transform="translate(128,88)" shapeRendering="crispEdges" fill="#FF2D95">
-          <Eye pattern={p} />
-        </g>
-        <g className="st96-sa-mouth" transform="translate(97,132)" fill="#FF2D95" shapeRendering="crispEdges">
-          <rect x="0" y="0" width="6" height="16" />
-          <rect x="10" y="0" width="6" height="16" />
-          <rect x="20" y="0" width="6" height="16" />
-          <rect x="30" y="0" width="6" height="16" />
-          <rect x="40" y="0" width="6" height="16" />
+
+          {has('earrings') && (
+            <g fill="none" stroke={'url(#' + id('fg') + ')'} strokeWidth={5} filter={'url(#' + id('accDrop') + ')'}>
+              <circle cx="62" cy="170" r="8" />
+              <circle cx="258" cy="170" r="8" />
+              <path d="M56 166 a8 8 0 0 1 6 -4" stroke="#FFFFFF" strokeWidth={2} opacity={0.45} />
+              <path d="M252 166 a8 8 0 0 1 6 -4" stroke="#FFFFFF" strokeWidth={2} opacity={0.45} />
+            </g>
+          )}
+
+          {has('scarf') && (
+            <g filter={'url(#' + id('accDrop') + ')'}>
+              <path d="M60 214 Q160 250 260 214" stroke="#000000" strokeWidth={18} opacity={0.22} filter={'url(#' + id('soft6') + ')'} fill="none" />
+              <path d="M58 184 Q160 218 262 184 L262 218 Q160 252 58 218 Z" fill={'url(#' + id('scf') + ')'} />
+              <path d="M62 190 Q160 224 258 190" stroke="#FFE1EE" opacity={0.55} strokeWidth={4} fill="none" />
+              <path d="M60 214 Q160 248 260 214" stroke="#7A0F3D" opacity={0.3} strokeWidth={4} fill="none" />
+              <path d="M96 194 Q100 210 98 216 M126 201 Q130 217 128 223 M194 201 Q190 217 192 223 M224 194 Q220 210 222 216" stroke="#C23A72" opacity={0.35} strokeWidth={3} fill="none" />
+              <rect x="140" y="198" width="44" height="40" rx="16" fill={'url(#' + id('scfr') + ')'} />
+              <path d="M146 206 Q162 200 178 206" stroke="#FFE1EE" opacity={0.5} strokeWidth={4} fill="none" />
+              <path d="M146 226 Q162 232 178 226" stroke="#7A0F3D" opacity={0.28} strokeWidth={4} fill="none" />
+              <path d="M144 232 Q134 256 142 270 L166 270 Q160 252 164 234 Z" fill={'url(#' + id('scf') + ')'} />
+              <path d="M168 234 Q176 258 172 274 L196 274 Q200 256 190 234 Z" fill={'url(#' + id('scf') + ')'} />
+              <path d="M156 240 Q152 256 156 266" stroke="#7A0F3D" opacity={0.25} strokeWidth={3} fill="none" />
+              <path d="M182 240 Q186 256 182 270" stroke="#7A0F3D" opacity={0.22} strokeWidth={3} fill="none" />
+              <path d="M149 240 Q145 256 149 266" stroke="#FFE1EE" opacity={0.45} strokeWidth={3} fill="none" />
+              <path d="M143 270 l-1 9 M150 270 v9 M157 270 l1 9 M164 270 l2 9" stroke={'url(#' + id('scf') + ')'} strokeWidth={4} strokeLinecap="round" />
+              <path d="M173 274 l-1 9 M180 274 v9 M187 274 l1 9 M194 274 l2 9" stroke={'url(#' + id('scf') + ')'} strokeWidth={4} strokeLinecap="round" />
+            </g>
+          )}
+
+          <g className="m96-look">
+            <g className="m96-eyes">
+              <Eyes expr={expr} theme={theme} />
+            </g>
+          </g>
+          <Mouth expr={expr} theme={theme} speaking={speak} />
+
+          {has('glasses') && (
+            <g fill="none" stroke={'url(#' + id('fg') + ')'} strokeWidth={5} filter={'url(#' + id('accDrop') + ')'}>
+              <rect x="104" y="132" width="44" height="44" rx="16" />
+              <rect x="172" y="132" width="44" height="44" rx="16" />
+              <path d="M148 152 q12 -6 24 0" />
+              <path d="M104 152 q-18 2 -26 12" />
+              <path d="M216 152 q18 2 26 12" />
+            </g>
+          )}
+
+          <g opacity={BLUSH[expr]}>
+            <ellipse cx="100" cy="184" rx="14" ry="8" fill="#FF8A5C" />
+            <ellipse cx="220" cy="184" rx="14" ry="8" fill="#FF8A5C" />
+          </g>
         </g>
       </g>
     </svg>
