@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import Header from './Header'
 import Footer from './Footer'
+import SaleWidget from '../sale-agent/SaleWidget'
 import { setPageLanguage } from '../../lib/analytics'
 import { useLang } from '../../lib/i18n'
 import type { ReactNode } from 'react'
@@ -49,6 +50,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </div>
       <Footer />
+      <SaleWidget />
     </div>
   )
 }
