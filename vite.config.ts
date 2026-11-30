@@ -61,6 +61,8 @@ export default defineConfig({
   publicDir: 'site/public',
   plugins: [react(), tailwindcss(), devRoutes(), flattenPages()],
   build: {
+    // Без source maps в проде — не раскрываем исходники (SECURITY.md §5.6).
+    sourcemap: false,
     rollupOptions: {
       input: Object.fromEntries(Object.entries(pages).map(([k, v]) => [k, resolve(__dirname, v.src)])),
     },

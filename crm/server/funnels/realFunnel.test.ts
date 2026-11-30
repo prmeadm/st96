@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Api } from 'grammy'
 import { memoryRepo } from '../memoryRepo'
-import { telegramOut } from '../bot/telegramOut'
+import { telegramOut } from '../../../st96_leads_bot/bot/telegramOut'
 import { handleClick, resumeRun, startFunnel, type Env } from './engine'
 import type { Funnel, Graph } from './types'
 

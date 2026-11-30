@@ -192,7 +192,7 @@ test('расписание хранится в настройках, месяц 
 })
 
 test('кнопки в группе: подтверждение через бота уведомляет клиента, чужие чаты игнорируются', async () => {
-  const { createBot } = await import('../bot/bot')
+  const { createBot } = await import('../../../st96_leads_bot/bot/bot')
   const repo = memoryRepo()
   repo.clock = () => NOW
   const c = await repo.insertClient({ name: 'Анна', tg_user_id: 77, source: 'bot' })

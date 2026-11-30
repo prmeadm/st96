@@ -3,9 +3,9 @@ import type { ClientRow, LeadInsert, MessageInsert, NoteInsert, Repo } from './r
 import type { Funnel, JobRow, RunRow } from './funnels/types.js'
 import type { TemplateRow } from './templates.js'
 import type { AudienceClient, BroadcastRow } from './broadcasts.js'
-import type { AgentStats, AgentTask } from './agent/types.js'
+import type { AgentStats, AgentTask } from '../../st96_leads_bot/Consalt-agent/types.js'
 import type { BookingInsert, BookingRow } from './booking/types.js'
-import type { AgentAuditRow, AgentScenarioRow, ClientProjectRow, InvoiceRow, PackagePeriodRow, PackageRow, SupportJobRow } from './support/types.js'
+import type { AgentAuditRow, AgentScenarioRow, ClientProjectRow, InvoiceRow, PackagePeriodRow, PackageRow, SupportJobRow } from '../../st96_leads_bot/Support-agent/types.js'
 
 export type MemoryRepo = Repo & {
   clients: ClientRow[]

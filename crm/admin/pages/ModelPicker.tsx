@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import { callApi } from '../api'
 import { Icon } from '../ui/Icon'
-import { AUTO_MODEL, MODELS, PRESETS, parseCustom, type CustomModel } from '../../server/agent/models'
+import { AUTO_MODEL, MODELS, PRESETS, parseCustom, type CustomModel } from '../../../st96_leads_bot/Consalt-agent/models'
 
 type Check = { busy?: boolean; ok?: boolean; text?: string }
 

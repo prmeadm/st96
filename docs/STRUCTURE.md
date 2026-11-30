@@ -8,9 +8,11 @@
 
 | Папка / файл | Что это | Кто использует |
 | --- | --- | --- |
-| `site/` | сайт `st96.by`: `index.html`, `src/`, `public/`, `VISUAL-GUIDE.md` | сайт |
-| `crm/` | CRM: `admin/` (админка `/admin`), `book/` (запись `/book`), `booking/`, `server/` (бот, заявки, воронки, рассылки, агент), `api/` (обработчики `/api/*`), `shared/` (общее с сайтом: `ui/PhoneField`, `data/` услуг, целей, политики и текстов EN), `supabase/` (SQL), `prototypes/`, `docs/`, `VISUAL-GUIDE.md` | админка, бот, сервер, сайт |
-| `api/` | функции Vercel (`/api/*`) — в корне, иначе Vercel их не находит: по 2 строки (`export const config` + реэкспорт из `crm/api/`), проверено `vercel build` — 16 edge-функций | сайт + CRM |
+| `site/` | сайт `st96.by`: `index.html`, `src/`, `public/`, `VISUAL-GUIDE.md` (статичная часть; доступна и как `../st96-site` → симлинк сюда) | сайт |
+| `crm/` | CRM: `admin/` (админка `/admin`), `book/` (запись `/book`), `booking/`, `server/` (заявки, воронки, рассылки, кабинет, каталог, репозиторий), `shared/` (общее с сайтом: `ui/PhoneField`, `data/` услуг, целей, политики и текстов EN), `supabase/` (SQL), `prototypes/`, `docs/`, `VISUAL-GUIDE.md` | админка, сервер, сайт |
+| `st96_leads_bot/` | Telegram-бот `@st96_leads_bot` и агенты: `bot/` (диалог/вебхук/рассылка), `Support-agent/` (агент поддержки), `Consalt-agent/` (LLM-агент/консультант) | бот, сервер, админка |
+| `API-ST96/` | `handlers/` — обработчики `/api/*` (серверная логика, реэкспорт из `api/`); документация API рядом | Vercel edge-функции |
+| `api/` | функции Vercel (`/api/*`) — в корне, иначе Vercel их не находит: по 2 строки (`export const config` + реэкспорт из `API-ST96/handlers/`), проверено `vercel build` | сайт + CRM |
 | `brand/` | бренд и печать: `avatar/`, `design-is-2026-10-14/` (аудит визиток), `print/` (в архиве на Диске) | вне сборки |
 | `docs/` | `PLATFORM.md` (архитектура и статус), `DATABASE.md` (база), `STRUCTURE.md` (этот файл), `AUDIT-2026-10-31.md`, `TOOLING.md`, `VISUAL-GUIDE.md` (индекс гидов) | все |
 | `scripts/` | служебные скрипты (прогоны воронки, graph-sections) | разработка |
@@ -20,9 +22,10 @@
 ## Правила
 
 1. **Новый файл сайта** — в `site/src` или `site/public`. **CRM** — в `crm/`.
-   **API-роут** — обработчик в `crm/api/<имя>.ts`, в корне `api/<имя>.ts` — две строки
+   **API-роут** — обработчик в `API-ST96/handlers/<имя>.ts`, в корне `api/<имя>.ts` — две строки
    (Vercel собирает функции только из корневого `api/`): `export const config = { runtime: 'edge' }`
-   и `export { default } from '../crm/api/<имя>'`.
+   и `export { default } from '../API-ST96/handlers/<имя>'`.
+   **Бот/агенты** — `st96_leads_bot/bot/`, `st96_leads_bot/Support-agent/`, `st96_leads_bot/Consalt-agent/`.
 2. **Общий компонент или данные** (услуги, телефон, политика, RU/EN-тексты) —
    в `crm/shared/`, не копировать в `site/` и другие папки `crm/`.
 3. **Документ о дизайне интерфейса** — рядом с интерфейсом: гид сайта в `site/`,
@@ -35,11 +38,12 @@
 7. **Печать и бренд** — `brand/`, в сборку Vercel не попадают.
 8. Ничего нового в корне, кроме `README.md`, `CLAUDE.md`, `HANDOFF.md`,
    конфигов сборки (`package.json`, `tsconfig*.json`, `vite.config.ts`,
-   `vercel.json`, `.oxlintrc.json`).
+   `vercel.json`, `.oxlintrc.json`) и двух новых корневых папок
+   `st96_leads_bot/` (бот и агенты) и `API-ST96/` (обработчики `/api/*`).
 
 ## Сборка и адреса
 
 Одна сборка Vite (`vite.config.ts`) берёт три страницы: `site/index.html` →
 `/`, `crm/admin/index.html` → `/admin`, `crm/book/index.html` → `/book`.
-`api/*.ts` в корне — точки входа Vercel (по 2 строки), сами обработчики — `crm/api/`. `brand/`, `docs/`, `crm/docs/`,
+`api/*.ts` в корне — точки входа Vercel (по 2 строки), сами обработчики — `API-ST96/handlers/`. `brand/`, `docs/`, `crm/docs/`,
 `crm/prototypes/` в прод не попадают.

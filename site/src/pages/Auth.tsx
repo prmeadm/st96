@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useSeo } from '../hooks/useSeo'
 import { localePath, useLang, type Lang } from '../lib/i18n'
-import { supabase } from '../lib/supabase'
+import { getSession, signIn, signUp, resendEmail, telegram, google } from '../lib/auth'
 
 const T = {
   ru: {
@@ -246,15 +246,11 @@ export default function Auth({ lang }: { lang?: Lang }) {
   }, [rawNext])
 
   useEffect(() => {
-    if (!supabase) {
-      setSessionReady(true)
-      return
-    }
     let alive = true
-    supabase.auth.getSession().then(({ data }) => {
+    getSession().then((u) => {
       if (!alive) return
       setSessionReady(true)
-      if (data.session) {
+      if (u) {
         setHasSession(true)
         navigate(next, { replace: true })
       }
@@ -278,8 +274,7 @@ export default function Auth({ lang }: { lang?: Lang }) {
 
   // Опрос статуса Telegram-входа: бот подтвердил токен → получаем magic-link hashed token → сессия.
   useEffect(() => {
-    if (!tg || !supabase) return
-    const sb = supabase
+    if (!tg) return
     let cancelled = false
     let inFlight = false
     let attempts = 0
@@ -306,11 +301,11 @@ export default function Auth({ lang }: { lang?: Lang }) {
         }
         if (cancelled) return
         if (data.status === 'confirmed' && data.token_hash) {
-          const { error: verifyError } = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' })
+          const { error: tgErr } = await telegram(data.token_hash)
           if (cancelled) return
-          if (verifyError) {
+          if (tgErr) {
             setTg(null)
-            setTgError(mapAuthError(verifyError.message, l))
+            setTgError(mapAuthError(tgErr, l))
             return
           }
           navigate(next, { replace: true })
@@ -341,20 +336,6 @@ export default function Auth({ lang }: { lang?: Lang }) {
     }
   }, [tg, l, next, navigate, t])
 
-  if (!supabase) {
-    return (
-      <main className="mx-auto min-h-screen max-w-3xl px-5 pt-32 pb-20 sm:px-8">
-        <span className="mb-4 inline-flex items-center gap-2 font-display text-xs font-semibold tracking-[0.2em] text-paper-dim uppercase">
-          <span className="h-1.5 w-1.5 rounded-full bg-acid" />
-          {t.kicker}
-        </span>
-        <h1 className="font-display text-3xl font-semibold sm:text-4xl">{t.notConfigured}</h1>
-      </main>
-    )
-  }
-
-  const sb = supabase
-
   const resetMessages = () => {
     setError(null)
     setFieldError({})
@@ -382,28 +363,21 @@ export default function Auth({ lang }: { lang?: Lang }) {
     setBusy(true)
     try {
       if (tab === 'signin') {
-        const { error: err } = await sb.auth.signInWithPassword({ email: email.trim(), password })
-        if (err) {
-          setError(mapAuthError(err.message, l))
-          if (/email not confirmed/i.test(err.message)) setSentTo(email.trim())
+        const r = await signIn(email.trim(), password)
+        if (r.error) {
+          setError(mapAuthError(r.error, l))
+          if (/email not confirmed/i.test(r.error)) setSentTo(email.trim())
           return
         }
         navigate(next, { replace: true })
         return
       }
-      const { data, error: err } = await sb.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          emailRedirectTo: window.location.origin + localePath(l, '/succes'),
-          data: { full_name: '' },
-        },
-      })
-      if (err) {
-        setError(mapAuthError(err.message, l))
+      const r = await signUp(email.trim(), password, localePath(l, '/succes'))
+      if (r.error) {
+        setError(mapAuthError(r.error, l))
         return
       }
-      if (data.session) {
+      if (!r.needsConfirmation) {
         navigate(next, { replace: true })
         return
       }
@@ -418,13 +392,9 @@ export default function Auth({ lang }: { lang?: Lang }) {
     if (!sentTo || resendIn > 0) return
     resetMessages()
     setResendIn(45)
-    const { error: err } = await sb.auth.resend({
-      type: 'signup',
-      email: sentTo,
-      options: { emailRedirectTo: window.location.origin + localePath(l, '/succes') },
-    })
-    if (err) {
-      setError(mapAuthError(err.message, l))
+    const r = await resendEmail(sentTo, localePath(l, '/succes'))
+    if (r.error) {
+      setError(mapAuthError(r.error, l))
       setResendIn(0)
       return
     }
@@ -479,18 +449,10 @@ export default function Auth({ lang }: { lang?: Lang }) {
     }
   }
 
-  const signInGoogle = async () => {
+  const signInGoogle = () => {
     if (busy) return
     resetMessages()
-    setBusy(true)
-    const { error: err } = await sb.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin + next.split('?')[0] },
-    })
-    if (err) {
-      setError(mapAuthError(err.message, l))
-      setBusy(false)
-    }
+    google(localePath(l, '/succes'))
   }
 
   const switchTab = (value: 'signin' | 'signup') => {

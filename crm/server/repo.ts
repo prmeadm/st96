@@ -5,10 +5,10 @@ import { dbSchema } from './env.js'
 import type { Funnel, JobRow, RunRow } from './funnels/types.js'
 import type { TemplateRow } from './templates.js'
 import type { AudienceClient, BroadcastRow, Segment } from './broadcasts.js'
-import type { AgentStats, AgentTask } from './agent/types.js'
+import type { AgentStats, AgentTask } from '../../st96_leads_bot/Consalt-agent/types.js'
 import type { TemplateKind } from './templates.js'
 import type { BookingInsert, BookingRow } from './booking/types.js'
-import type { AgentAuditRow, AgentScenarioRow, AuditInsert, ClientProjectRow, InvoiceInsert, InvoiceRow, PackageInsert, PackageRow, PackagePeriodRow, PeriodInsert, ProjectInsert, ScenarioInsert, SupportJobInsert, SupportJobRow } from './support/types.js'
+import type { AgentAuditRow, AgentScenarioRow, AuditInsert, ClientProjectRow, InvoiceInsert, InvoiceRow, PackageInsert, PackageRow, PackagePeriodRow, PeriodInsert, ProjectInsert, ScenarioInsert, SupportJobInsert, SupportJobRow } from '../../st96_leads_bot/Support-agent/types.js'
 
 export type ClientRow = {
   id: string

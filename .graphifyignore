@@ -10,3 +10,4 @@ graphify-out/
 .client-materials/
 .env
 *.log
+docs/ST96-support-tz.pdf

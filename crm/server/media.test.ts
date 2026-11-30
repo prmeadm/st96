@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Api } from 'grammy'
 import { isVideoPageUrl } from './media'
-import { sendContent } from './bot/dialog'
-import { telegramOut } from './bot/telegramOut'
+import { sendContent } from '../../st96_leads_bot/bot/dialog'
+import { telegramOut } from '../../st96_leads_bot/bot/telegramOut'
 import type { ClientRow, Repo } from './repo'
 
 test('страницы видеосервисов распознаются, прямые файлы нет', () => {

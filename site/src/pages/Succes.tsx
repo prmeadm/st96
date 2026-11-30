@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, CircleAlert, CircleCheck, Loader2 } from 'lucide-react'
 import { useSeo } from '../hooks/useSeo'
 import { localePath, useLang, type Lang } from '../lib/i18n'
-import { supabase } from '../lib/supabase'
+import { getSession, setSessionFromUrl } from '../lib/auth'
 
 const T = {
   ru: {
@@ -59,43 +59,56 @@ export default function Succes({ lang }: { lang?: Lang }) {
 
   useEffect(() => {
     const explicitError = readError()
-    // Supabase-клиент сам разбирает токены из URL (detectSessionInUrl). Даём ему момент на обмен.
-    const finish = (hasSession: boolean) => {
+    const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const accessToken = fromHash.get('access_token')
+    const refreshToken = fromHash.get('refresh_token') || undefined
+
+    const finish = () => {
+      // Прячем токены из адресной строки.
+      window.history.replaceState({}, '', window.location.pathname)
       setState(explicitError ? 'error' : 'ok')
-      if (hasSession) {
-        // Прячем токены из адресной строки.
-        window.history.replaceState({}, '', window.location.pathname)
-      }
     }
     if (explicitError) {
-      finish(false)
-      return
-    }
-    if (!supabase) {
-      setState('ok')
+      setState('error')
       return
     }
     let alive = true
-    const show = (sessionEmail: string | null | undefined) => {
-      if (!alive) return
-      if (sessionEmail) setEmail(sessionEmail)
-      finish(true)
+    // 1) Токены в URL (подтверждение email или Google OAuth) — обмениваем на cookie на сервере.
+    if (accessToken) {
+      setSessionFromUrl(accessToken, refreshToken).then((r) => {
+        if (!alive) return
+        if (r.error) {
+          setState('error')
+          return
+        }
+        getSession().then((u) => {
+          if (!alive) return
+          if (u?.email) setEmail(u.email)
+          finish()
+        })
+      })
+      return () => {
+        alive = false
+      }
     }
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) show(data.session.user.email)
-    })
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) show(session.user.email)
+    // 2) Сессия уже есть (подтверждение в другом браузере / повторный заход).
+    getSession().then((u) => {
+      if (!alive) return
+      if (u) {
+        if (u.email) setEmail(u.email)
+        finish()
+      } else {
+        setState('checking')
+      }
     })
     const timer = window.setTimeout(() => {
       if (!alive) return
       // Сессию могли не выдать (подтверждение в другом браузере) — но ошибки нет: показываем успех.
-      setState((prev) => (prev === 'checking' ? (explicitError ? 'error' : 'ok') : prev))
+      setState((prev) => (prev === 'checking' ? 'ok' : prev))
     }, 2500)
     return () => {
       alive = false
       window.clearTimeout(timer)
-      sub.subscription.unsubscribe()
     }
   }, [])
 

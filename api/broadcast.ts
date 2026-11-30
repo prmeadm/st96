@@ -1,2 +1,2 @@
 export const config = { runtime: 'edge' }
-export { default } from '../crm/api/broadcast.js'
+export { default } from '../API-ST96/handlers/broadcast.js'

@@ -1,6 +1,6 @@
 // Рассылки: кому можно писать, сборка текста и отправка пачками (по расписанию из api/jobs).
 import type { Api } from 'grammy'
-import { sendContent } from './bot/dialog.js'
+import { sendContent } from '../../st96_leads_bot/bot/dialog.js'
 import type { ClientRow, Repo } from './repo.js'
 import type { TemplateKind } from './templates.js'
 

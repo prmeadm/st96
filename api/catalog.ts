@@ -1,2 +1,2 @@
 export const config = { runtime: 'edge' }
-export { default } from '../crm/api/catalog.js'
+export { default } from '../API-ST96/handlers/catalog.js'

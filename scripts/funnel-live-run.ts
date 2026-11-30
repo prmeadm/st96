@@ -7,7 +7,7 @@
  */
 import type { Api } from 'grammy'
 import { memoryRepo } from '../crm/server/memoryRepo'
-import { telegramOut } from '../crm/server/bot/telegramOut'
+import { telegramOut } from '../st96_leads_bot/bot/telegramOut'
 import { startFunnel, handleClick, handleFreeText, resumeBooking, type Env } from '../crm/server/funnels/engine'
 import { demoGraph } from '../crm/server/funnels/demo'
 import type { Funnel } from '../crm/server/funnels/types'

@@ -26,10 +26,10 @@ SECTIONS = [
         'key': 'funnels', 'title': 'Воронки',
         'about': 'Движок воронок (запуск, кнопки, условия, действия, паузы, запись из воронки, повторы при сбоях), '
                  'отправка в Telegram (медиа с подписью, YouTube, кружки, 429), конструктор в админке.',
-        'paths': [r'^crm/server/funnels/', r'^crm/server/bot/telegramOut\.ts$', r'^crm/server/media\.ts$', r'^crm/admin/builder/',
-                  r'^crm/admin/pages/Funnel', r'^crm/admin/ui/VideoNoteField', r'^crm/server/bot/(keyboard|videonote)\.test\.ts$',
+        'paths': [r'^crm/server/funnels/', r'^st96_leads_bot/bot/telegramOut\.ts$', r'^crm/server/media\.ts$', r'^crm/admin/builder/',
+                  r'^crm/admin/pages/Funnel', r'^crm/admin/ui/VideoNoteField', r'^st96_leads_bot/bot/(keyboard|videonote)\.test\.ts$',
                   r'^crm/server/media\.test\.ts$'],
-        'tests': 'npx tsx --test crm/server/funnels/*.test.ts crm/server/media.test.ts crm/server/bot/keyboard.test.ts crm/server/bot/videonote.test.ts',
+        'tests': 'npx tsx --test crm/server/funnels/*.test.ts crm/server/media.test.ts st96_leads_bot/bot/keyboard.test.ts st96_leads_bot/bot/videonote.test.ts',
         'tasks': ['новый тип блока или действия', 'поведение кнопок и веток', 'как выглядит сообщение в Telegram',
                   'статистика воронок', 'блок «ИИ-ответ»'],
     },
@@ -37,8 +37,8 @@ SECTIONS = [
         'key': 'bot', 'title': 'Бот и диалоги',
         'about': 'Вебхук Telegram, /start и /stop, темы клиентов в группе «Лиды ST96», команды сотрудников '
                  '(/shablon, /book, //заметка, /close), пересылка диалога человеку.',
-        'paths': [r'^crm/server/bot/', r'^api/telegram\.ts$'],
-        'tests': 'npx tsx --test crm/server/bot/bot.test.ts',
+        'paths': [r'^st96_leads_bot/bot/', r'^api/telegram\.ts$'],
+        'tests': 'npx tsx --test st96_leads_bot/bot/bot.test.ts',
         'tasks': ['новая команда в теме', 'тексты бота RU/EN', 'поведение /start', 'передача диалога человеку'],
     },
     {
@@ -70,16 +70,16 @@ SECTIONS = [
         'key': 'templates', 'title': 'Шаблоны и медиа',
         'about': 'Библиотека шаблонов, отправка шаблона клиенту, загрузка и съёмка медиа (фото, видео, голос, файл).',
         'paths': [r'^crm/server/templates', r'^api/send-template\.ts$', r'^crm/admin/pages/Templates', r'^crm/admin/ui/(MediaField|CameraCapture)'],
-        'tests': 'npx tsx --test crm/server/bot/bot.test.ts  # шаблоны в темах',
+        'tests': 'npx tsx --test st96_leads_bot/bot/bot.test.ts  # шаблоны в темах',
         'tasks': ['поля шаблона', 'фильтры и рейтинг', 'камера и запись голоса'],
     },
     {
         'key': 'agent', 'title': 'Агент, ИИ и аналитика',
         'about': 'Задания агента (план, согласование, шаги), модель Gemini и свои модели, перевод на английский, '
                  'учёт токенов, разделы «Агент», «Настройки», «Аналитика».',
-        'paths': [r'^crm/server/agent/', r'^crm/server/(translate|usage)', r'^api/(agent|agent-model|translate|analytics-admin|status)\.ts$',
+        'paths': [r'^st96_leads_bot/Consalt-agent/', r'^crm/server/(translate|usage)', r'^api/(agent|agent-model|translate|analytics-admin|status)\.ts$',
                   r'^crm/admin/pages/(Agent|ModelPicker|Settings|Analytics)', r'^crm/admin/ui/TranslateButton'],
-        'tests': 'npx tsx --test crm/server/agent/*.test.ts crm/server/translate.test.ts crm/server/usage.test.ts',
+        'tests': 'npx tsx --test st96_leads_bot/Consalt-agent/*.test.ts crm/server/translate.test.ts crm/server/usage.test.ts',
         'tasks': ['новый инструмент агента', 'выбор модели', 'перевод', 'аналитика расходов'],
     },
     {

@@ -1,2 +1,2 @@
 export const config = { runtime: 'edge' }
-export { default } from '../crm/api/cabinet-admin.js'
+export { default } from '../API-ST96/handlers/cabinet-admin.js'

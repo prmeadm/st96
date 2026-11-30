@@ -9,7 +9,7 @@
 1. Прочитать этот файл (и только его, не весь проект).
 2. Найти нужное место в графе раздела: `graphify explain "<имя>" --graph graphify-out/sections/templates/graph.json` или путь между узлами: `graphify path "A" "B" --graph graphify-out/sections/templates/graph.json`.
 3. Открывать только файлы и строки, которые показал граф.
-4. Проверка: `npx tsx --test crm/server/bot/bot.test.ts  # шаблоны в темах`.
+4. Проверка: `npx tsx --test st96_leads_bot/bot/bot.test.ts  # шаблоны в темах`.
 
 ## Файлы
 
@@ -29,10 +29,10 @@
 - `fillTemplate()` (crm/server/templates.ts:L29)
 - `CameraCapture()` (crm/admin/ui/CameraCapture.tsx:L12)
 - `TPL_KINDS` (crm/server/templates.ts:L20)
-- `TPL_GOALS` (crm/server/templates.ts:L22)
-- `preview()` (crm/admin/pages/TemplatesPage.tsx:L14)
 - `toVoiceFile()` (crm/admin/ui/MediaField.tsx:L28)
-- `TPL_TASKS` (crm/server/templates.ts:L21)
+- `TPL_SERVICES` (crm/server/templates.ts:L25)
+- `preview()` (crm/admin/pages/TemplatesPage.tsx:L14)
+- `TPL_GOALS` (crm/server/templates.ts:L22)
 
 ## От чего зависит (вызовы в другие разделы)
 

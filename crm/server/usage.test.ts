@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { openAiCompatible, type UsageRow } from './agent/llm'
+import { openAiCompatible, type UsageRow } from '../../st96_leads_bot/Consalt-agent/llm'
 import { memoryRepo } from './memoryRepo'
 import { translateToEnglish } from './translate'
 import { costUsd, featureLabel, parsePrices, periodStart, popularityScore, priceOf, ratings } from './usage'

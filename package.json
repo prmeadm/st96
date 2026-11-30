@@ -9,7 +9,7 @@
     "prerender": "tsx scripts/prerender.ts",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:server": "tsx --test \"crm/server/**/*.test.ts\""
+    "test:server": "tsx --test \"crm/server/**/*.test.ts\" \"st96_leads_bot/**/*.test.ts\""
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",

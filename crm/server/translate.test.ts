@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { missingTokens, translateToEnglish } from './translate'
-import type { Llm } from './agent/llm'
+import type { Llm } from '../../st96_leads_bot/Consalt-agent/llm'
 
 const reply = (text: string): Llm => async () => JSON.stringify({ text })
 

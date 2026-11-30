@@ -1,2 +1,2 @@
 export const config = { runtime: 'edge' }
-export { default } from '../crm/api/lead.js'
+export { default } from '../API-ST96/handlers/lead.js'

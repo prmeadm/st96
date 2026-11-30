@@ -20,5 +20,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "crm/server/**/*.ts", "api/**/*.ts", "crm/api/**/*.ts"]
+  "include": ["vite.config.ts", "crm/server/**/*.ts", "api/**/*.ts", "API-ST96/handlers/**/*.ts", "st96_leads_bot/**/*.ts"]
 }

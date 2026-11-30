@@ -1,2 +1,2 @@
 export const config = { runtime: 'nodejs' }
-export { default } from '../crm/api/cabinet-pdf.js'
+export { default } from '../API-ST96/handlers/cabinet-pdf.js'

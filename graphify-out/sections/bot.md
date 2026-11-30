@@ -9,32 +9,32 @@
 1. Прочитать этот файл (и только его, не весь проект).
 2. Найти нужное место в графе раздела: `graphify explain "<имя>" --graph graphify-out/sections/bot/graph.json` или путь между узлами: `graphify path "A" "B" --graph graphify-out/sections/bot/graph.json`.
 3. Открывать только файлы и строки, которые показал граф.
-4. Проверка: `npx tsx --test crm/server/bot/bot.test.ts`.
+4. Проверка: `npx tsx --test st96_leads_bot/bot/bot.test.ts`.
 
 ## Файлы
 
-- `crm/server/bot/dialog.ts` — 13 узл.
-- `crm/server/bot/bot.ts` — 11 узл.
-- `crm/server/bot/siteRef.ts` — 11 узл.
-- `crm/server/bot/bot.test.ts` — 10 узл.
-- `crm/server/bot/support.ts` — 5 узл.
-- `crm/server/bot/texts.ts` — 3 узл.
+- `st96_leads_bot/bot/dialog.ts` — 13 узл.
+- `st96_leads_bot/bot/bot.ts` — 11 узл.
+- `st96_leads_bot/bot/siteRef.ts` — 11 узл.
+- `st96_leads_bot/bot/bot.test.ts` — 10 узл.
+- `st96_leads_bot/bot/support.ts` — 5 узл.
+- `st96_leads_bot/bot/texts.ts` — 3 узл.
 - `api/telegram.ts` — 2 узл.
 
 ## Главные узлы (больше всего связей)
 
-- `createBot()` (crm/server/bot/bot.ts:L101)
-- `beginStart()` (crm/server/bot/bot.ts:L68)
-- `sendContent()` (crm/server/bot/dialog.ts:L176)
-- `handleTopicMessage()` (crm/server/bot/dialog.ts:L80)
-- `sendTemplate()` (crm/server/bot/dialog.ts:L242)
-- `ensureClient()` (crm/server/bot/bot.ts:L34)
-- `verifySiteRef()` (crm/server/bot/siteRef.ts:L41)
-- `ensureTopic()` (crm/server/bot/dialog.ts:L38)
-- `resumeAi()` (crm/server/bot/support.ts:L14)
-- `relayToAdmins()` (crm/server/bot/dialog.ts:L52)
-- `issueSiteRef()` (crm/server/bot/siteRef.ts:L60)
-- `linkLeadClient()` (crm/server/bot/bot.ts:L25)
+- `createBot()` (st96_leads_bot/bot/bot.ts:L101)
+- `sendContent()` (st96_leads_bot/bot/dialog.ts:L176)
+- `beginStart()` (st96_leads_bot/bot/bot.ts:L68)
+- `handleTopicMessage()` (st96_leads_bot/bot/dialog.ts:L80)
+- `sendTemplate()` (st96_leads_bot/bot/dialog.ts:L242)
+- `ensureClient()` (st96_leads_bot/bot/bot.ts:L34)
+- `relayToAdmins()` (st96_leads_bot/bot/dialog.ts:L52)
+- `resumeAi()` (st96_leads_bot/bot/support.ts:L14)
+- `verifySiteRef()` (st96_leads_bot/bot/siteRef.ts:L41)
+- `ensureTopic()` (st96_leads_bot/bot/dialog.ts:L38)
+- `cardText()` (st96_leads_bot/bot/dialog.ts:L23)
+- `linkLeadClient()` (st96_leads_bot/bot/bot.ts:L25)
 
 ## От чего зависит (вызовы в другие разделы)
 
@@ -46,9 +46,9 @@
 
 ## Кто зависит от раздела (менять осторожно)
 
-- **Воронки** (5): `dialog.ts`, `notifyTopic()`, `sendContent()`
-- **Рассылки** (3): `dialog.ts`, `sendContent()`
-- **Запись на встречу** (2): `bot.ts`, `createBot()`
+- **Воронки** (5): `notifyTopic()`, `sendContent()`, `st96_leads_bot/bot/dialog.ts`
+- **Рассылки** (3): `sendContent()`, `st96_leads_bot/bot/dialog.ts`
+- **Запись на встречу** (2): `createBot()`, `st96_leads_bot/bot/bot.ts`
 
 ## Типичные задачи этого раздела
 

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LayoutDashboard, ListChecks, FolderKanban, ReceiptText, FileText, UserRound, LogOut } from 'lucide-react'
-import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { getSession, onAuthChange, refreshSession, signOut as authSignOut, type AuthUser } from '../lib/auth'
 import { localePath } from '../lib/i18n'
 import type { CabinetBootstrap, CabinetSummary } from '../../../crm/shared/cabinet'
 
@@ -281,15 +280,21 @@ class CabinetApiError extends Error {
   }
 }
 
-async function api<T>(action: string, token: string, init?: RequestInit): Promise<T> {
-  const res = await fetch('/api/cabinet?action=' + encodeURIComponent(action), {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + token,
-      ...(init?.headers || {}),
-    },
-  })
+async function api<T>(action: string, init?: RequestInit): Promise<T> {
+  const doFetch = () =>
+    fetch('/api/cabinet?action=' + encodeURIComponent(action), {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers || {}),
+      },
+    })
+  let res = await doFetch()
+  if (res.status === 401) {
+    // Токен истёк — продлеваем сессию (cookie обновится на сервере) и повторяем один раз.
+    await refreshSession()
+    res = await doFetch()
+  }
   const data = (await res.json().catch(() => ({}))) as T & ApiError
   if (!res.ok) throw new CabinetApiError(data.error?.code || 'request_failed', (data.error || {}) as Record<string, unknown>)
   return data
@@ -301,7 +306,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const money = (n: number) => fmtMoney(n, locale)
   const credits = (n: number) => fmtCredits(n, locale)
   const date = (s: string | null) => fmtDate(s, locale)
-  const [session, setSession] = useState<Session | null>(null)
+  const [session, setSession] = useState<AuthUser | null>(null)
   const [sessionReady, setSessionReady] = useState(false)
   const navigate = useNavigate()
   const [boot, setBoot] = useState<CabinetBootstrap | null>(null)
@@ -326,13 +331,13 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const pollRef = useRef<number | null>(null)
   const addRef = useRef(false)
 
-  const load = useCallback(async (s: Session) => {
+  const load = useCallback(async (_s: AuthUser) => {
     setBusy(true)
     setError(null)
     try {
-      const b = await api<CabinetBootstrap>('bootstrap', s.access_token, { method: 'POST' })
+      const b = await api<CabinetBootstrap>('bootstrap', { method: 'POST' })
       setBoot(b)
-      const sum = await api<CabinetSummary>('summary', s.access_token)
+      const sum = await api<CabinetSummary>('summary')
       setSummary(sum)
 
       // Возврат после Google OAuth: запрос со страницы /auth (?add=…), чтобы не потерять товар из /support.
@@ -356,7 +361,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
         const [kind, value] = add.split(':')
         window.history.replaceState({}, '', window.location.pathname)
         if (kind === 'service' && value) {
-          await api('cart_add', s.access_token, {
+          await api('cart_add', {
             method: 'POST',
             body: JSON.stringify({ kind: 'service', slug: value, title: params.get('title') || undefined }),
           })
@@ -365,19 +370,19 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
         } else {
           const projectId = sum.projects[0]?.id || null
           if (kind === 'package' && value) {
-            await api('cart_add', s.access_token, {
+            await api('cart_add', {
               method: 'POST',
               body: JSON.stringify({ kind: 'package', package_code: value, project_id: projectId }),
             })
           } else if (kind === 'topup' && value) {
-            await api('cart_add', s.access_token, {
+            await api('cart_add', {
               method: 'POST',
               body: JSON.stringify({ kind: 'topup', credits: Number(value), project_id: projectId }),
             })
           }
         }
       }
-      setCart(await api<CartView>('cart', s.access_token))
+      setCart(await api<CartView>('cart'))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'request_failed')
     } finally {
@@ -386,13 +391,12 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   }, [])
 
   useEffect(() => {
-    if (!supabase) return
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
+    getSession().then((u) => {
+      setSession(u)
       setSessionReady(true)
-      if (data.session) void load(data.session)
+      if (u) void load(u)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+    return onAuthChange((next) => {
       setSession(next)
       if (next) void load(next)
       else {
@@ -400,19 +404,18 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
         setSummary(null)
       }
     })
-    return () => sub.subscription.unsubscribe()
   }, [load])
 
   // Вход — отдельная страница /auth. Отсюда уводим туда, сохраняя ?add=… с /support.
   useEffect(() => {
-    if (!supabase || !sessionReady || session) return
+    if (!sessionReady || session) return
     const nextUrl = window.location.pathname + window.location.search
     navigate(localePath(lang, '/auth') + '?next=' + encodeURIComponent(nextUrl), { replace: true })
   }, [session, sessionReady, navigate, lang])
 
   const signOut = async () => {
     if (pollRef.current) window.clearInterval(pollRef.current)
-    await supabase?.auth.signOut()
+    await authSignOut()
   }
 
   const displayName = summary?.profile.name || boot?.profile.full_name || summary?.profile.email || ''
@@ -430,16 +433,16 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     if (!session || next === 'overview' || next === 'profile') return
     try {
       if (next === 'tasks') {
-        const d = await api<{ items: TaskItem[] }>('tasks', session.access_token)
+        const d = await api<{ items: TaskItem[] }>('tasks')
         setTasks(d.items)
       } else if (next === 'projects') {
-        const d = await api<{ items: ProjectItem[] }>('projects', session.access_token)
+        const d = await api<{ items: ProjectItem[] }>('projects')
         setProjectsList(d.items)
       } else if (next === 'orders') {
-        const d = await api<{ items: OrderItem[] }>('orders', session.access_token)
+        const d = await api<{ items: OrderItem[] }>('orders')
         setOrdersList(d.items)
       } else if (next === 'documents') {
-        const d = await api<{ items: DocItem[] }>('documents', session.access_token)
+        const d = await api<{ items: DocItem[] }>('documents')
         setDocsList(d.items)
       }
     } catch (e) {
@@ -451,9 +454,11 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     if (!session) return
     setError(null)
     try {
-      const res = await fetch('/api/cabinet-pdf?id=' + encodeURIComponent(id) + '&lang=' + lang, {
-        headers: { Authorization: 'Bearer ' + session.access_token },
-      })
+      let res = await fetch('/api/cabinet-pdf?id=' + encodeURIComponent(id) + '&lang=' + lang)
+      if (res.status === 401) {
+        await refreshSession()
+        res = await fetch('/api/cabinet-pdf?id=' + encodeURIComponent(id) + '&lang=' + lang)
+      }
       const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
       if (!res.ok || !data.url) throw new Error(data.error || 'file_pending')
       window.open(data.url, '_blank', 'noopener')
@@ -468,7 +473,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       const body = pendingAdd.kind === 'package'
         ? { kind: 'package', package_code: pendingAdd.value, project_id: projectId }
         : { kind: 'topup', credits: Number(pendingAdd.value), project_id: projectId }
-      setCart(await api<CartView>('cart_add', session.access_token, { method: 'POST', body: JSON.stringify(body) }))
+      setCart(await api<CartView>('cart_add', { method: 'POST', body: JSON.stringify(body) }))
       setPendingAdd(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'cart_failed')
@@ -478,7 +483,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const toggleAutoRenew = async (p: ProjectItem) => {
     if (!session) return
     try {
-      await api('project_auto_renew', session.access_token, {
+      await api('project_auto_renew', {
         method: 'POST',
         body: JSON.stringify({ project_id: p.id, enabled: !p.auto_renew }),
       })
@@ -491,7 +496,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const removeCartItem = async (id: string) => {
     if (!session) return
     try {
-      setCart(await api<CartView>('cart_remove', session.access_token, { method: 'POST', body: JSON.stringify({ id }) }))
+      setCart(await api<CartView>('cart_remove', { method: 'POST', body: JSON.stringify({ id }) }))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'cart_failed')
     }
@@ -503,7 +508,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     setError(null)
     try {
       const buyer = payer === 'legal' ? { ...legal } : {}
-      const data = await api<{ order: OrderResult }>('checkout', session.access_token, {
+      const data = await api<{ order: OrderResult }>('checkout', {
         method: 'POST',
         body: JSON.stringify({
           payer_type: payer,
@@ -515,13 +520,13 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       setOrderResult(data.order)
       checkoutKeyRef.current = 'cab-' + Date.now() + '-' + Math.random().toString(16).slice(2)
       setCart({ items: [], total: 0, currency: 'BYN' })
-      const sum = await api<CabinetSummary>('summary', session.access_token)
+      const sum = await api<CabinetSummary>('summary')
       setSummary(sum)
     } catch (e) {
       const code = e instanceof Error ? e.message : 'checkout_failed'
       if (code === 'price_changed') {
         try {
-          setCart(await api<CartView>('cart', session.access_token))
+          setCart(await api<CartView>('cart'))
         } catch {
           // оставляем старую корзину, ниже покажем ошибку
         }
@@ -546,7 +551,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     setTgBusy(true)
     setError(null)
     try {
-      const data = await api<{ deep_link: string }>('telegram_start', session.access_token, { method: 'POST' })
+      const data = await api<{ deep_link: string }>('telegram_start', { method: 'POST' })
       window.open(data.deep_link, '_blank', 'noopener')
       if (pollRef.current) window.clearInterval(pollRef.current)
       let tries = 0
@@ -558,7 +563,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
           return
         }
         try {
-          const st = await api<{ linked: boolean }>('telegram_status', session.access_token, { method: 'POST' })
+          const st = await api<{ linked: boolean }>('telegram_status', { method: 'POST' })
           if (st.linked) {
             if (pollRef.current) window.clearInterval(pollRef.current)
             setTgBusy(false)
@@ -572,17 +577,6 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       setError(e instanceof Error ? e.message : 'telegram_failed')
       setTgBusy(false)
     }
-  }
-
-  if (!supabase) {
-    return (
-      <main className="mx-auto min-h-screen max-w-3xl px-5 pt-32 pb-20 sm:px-8">
-        <h1 className="font-display text-3xl font-semibold">{t.notConnectedTitle}</h1>
-        <p className="mt-4 text-paper-dim">
-          {t.notConnectedText}
-        </p>
-      </main>
-    )
   }
 
   if (!session) {

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ST96 · Sale AI-agent — маскот</title>
+<style>
+  :root{--ink:#09090B;--ink-soft:#111114;--ink-line:#232328;--acid:#D8FF3F;--pink:#FF2D95;--paper:#F5F4EF;}
+  *{box-sizing:border-box}
+  body{margin:0;display:grid;place-items:center;min-height:100vh;background:radial-gradient(1100px 600px at 32% 8%,#181a0e 0%,var(--ink) 60%);color:var(--paper);font-family:Inter,system-ui,sans-serif}
+  .stage{position:relative;width:min(86vw,420px);aspect-ratio:1}
+  .glow{position:absolute;inset:14% 16% 30% 16%;background:radial-gradient(circle at 50% 55%,var(--acid),transparent 62%);filter:blur(40px);opacity:.2;border-radius:50%}
+  svg{width:100%;height:100%;display:block;position:relative}
+  .mascot{animation:bob 3.2s ease-in-out infinite;transform-origin:50% 72%}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-1.1deg)}50%{transform:translateY(-9px) rotate(1.3deg)}}
+  .mouth rect{animation:eq .55s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:bottom}
+  .mouth rect:nth-child(2){animation-delay:.1s}.mouth rect:nth-child(3){animation-delay:.2s}.mouth rect:nth-child(4){animation-delay:.3s}.mouth rect:nth-child(5){animation-delay:.4s}
+  @keyframes eq{from{transform:scaleY(.32)}to{transform:scaleY(1)}}
+  .ticker{opacity:0;transition:opacity .35s}
+  .ticker.on{opacity:1}
+  .ticker .run{animation:run 2.6s linear infinite}
+  @keyframes run{from{transform:translateX(0)}to{transform:translateX(-60px)}}
+  .scan{animation:scan 2.4s linear infinite;opacity:.16}
+  @keyframes scan{from{transform:translateY(0)}to{transform:translateY(92px)}}
+  .cap{position:absolute;bottom:-2.4em;left:0;right:0;text-align:center;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#8f8f97}
+  @media (prefers-reduced-motion:reduce){.mascot,.mouth rect,.ticker .run,.scan{animation:none!important}}
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="glow"></div>
+    <svg viewBox="0 0 240 240" role="img" aria-label="Маскот Sale AI-agent ST96">
+      <defs><clipPath id="faceClip"><rect x="58" y="70" width="124" height="92" rx="18"/></clipPath></defs>
+      <g class="mascot">
+        <path d="M78 172 q-2 27 -23 35 q-6 3 -8 -3 q-3 -22 13 -35 Z" fill="var(--acid)" stroke="var(--ink-line)" stroke-width="5"/>
+        <rect x="30" y="30" width="180" height="150" rx="52" fill="var(--acid)" stroke="var(--ink-line)" stroke-width="6"/>
+        <ellipse cx="92" cy="52" rx="34" ry="9" fill="#ffffff" opacity=".2"/>
+        <rect x="56" y="68" width="128" height="96" rx="20" fill="#0E0F0C" stroke="var(--ink-line)" stroke-width="4"/>
+        <g clip-path="url(#faceClip)">
+          <rect class="scan" x="58" y="70" width="124" height="2" fill="var(--acid)"/>
+          <g class="ticker"><g class="run" id="tickerDots" fill="var(--pink)"></g></g>
+        </g>
+        <g transform="translate(84,88)" shape-rendering="crispEdges"><g id="eyeL" fill="var(--pink)"></g></g>
+        <g transform="translate(128,88)" shape-rendering="crispEdges"><g id="eyeR" fill="var(--pink)"></g></g>
+        <g class="mouth" transform="translate(97,132)" fill="var(--pink)" shape-rendering="crispEdges">
+          <rect x="0" y="0" width="6" height="16"/><rect x="10" y="0" width="6" height="16"/><rect x="20" y="0" width="6" height="16"/><rect x="30" y="0" width="6" height="16"/><rect x="40" y="0" width="6" height="16"/>
+        </g>
+      </g>
+    </svg>
+    <div class="cap">Sale AI-agent · ST96</div>
+  </div>
+<script>
+(function(){
+  var UNIT=4;
+  var PATTERNS={
+    bars:["##...##","##...##","##...##","##...##","##...##","##...##","##...##"],
+    flat:[".......",".......","#######","#######","#######",".......","......."],
+    check:[".......",".......","......#",".#...#.","..#.#..","...#...","......."],
+    slant:["......#",".....#.","....#..","...#...","..#....",".#.....","#......"],
+    wink:["##.....","##.....","##.....","##..###","##.....","##.....","##....."],
+    caret:[".......",".......","..#..#.",".#.##.#",".......",".......","......."],
+    blink:[".......",".......",".......",".#####.",".......",".......","......."],
+    x:["#.....#",".#...#.","..#.#..","...#...","..#.#..",".#...#.","#.....#"]
+  };
+  var ORDER=["bars","check","bars","slant","caret","bars","wink","x","bars","flat"];
+  function rects(pat){var out="";for(var r=0;r<7;r++){for(var c=0;c<7;c++){if(pat[r].charAt(c)==="#")out+=(String.fromCharCode(60))+"rect x=\""+(c*UNIT)+"\" y=\""+(r*UNIT)+"\" width=\""+UNIT+"\" height=\""+UNIT+"\"/"+(String.fromCharCode(62));}}return out;}
+  var eyeL=document.getElementById("eyeL"),eyeR=document.getElementById("eyeR");
+  var reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function setState(n){var p=PATTERNS[n]||PATTERNS.bars;eyeL.innerHTML=rects(p);eyeR.innerHTML=rects(p);}
+  setState("bars");
+  // бегущая строка: точки с шагом 6px, сдвиг на 60px = 10 шагов — шов невидим
+  var td=document.getElementById("tickerDots");
+  var dots="";for(var n=0;n<44;n++){dots+=(String.fromCharCode(60))+"rect x=\""+(52+n*6)+"\" y=\"122\" width=\"2\" height=\"4\"/"+(String.fromCharCode(62));}td.innerHTML=dots;
+  if(!reduce){
+    var i=0;
+    setInterval(function(){i=(i+1)%ORDER.length;setState(ORDER[i]);},1900);
+    setInterval(function(){setState("blink");setTimeout(function(){setState(ORDER[i]);},130);},4600);
+    var tickerEl=document.querySelector(".ticker");
+    setInterval(function(){tickerEl.classList.add("on");setTimeout(function(){tickerEl.classList.remove("on");},2800);},9000);
+  }
+})();
+</script>
+</body>
+</html>

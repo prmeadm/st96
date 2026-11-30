@@ -2,7 +2,7 @@
 
 Каркас /admin: вход, навигация, общие UI-компоненты, стили, уведомление о новой версии.
 
-Граф раздела: `graphify-out/sections/admin/graph.json` (117 узлов, 233 внутренних связей).
+Граф раздела: `graphify-out/sections/admin/graph.json` (117 узлов, 232 внутренних связей).
 
 ## С чего начать сессию
 
@@ -25,11 +25,11 @@
 - `crm/admin/pages/EmailsPage.tsx` — 4 узл.
 - `crm/admin/ui/Icon.tsx` — 4 узл.
 - `crm/admin/highlight.tsx` — 3 узл.
-- `crm/admin/supabase.ts` — 3 узл.
 - `crm/admin/ui/SaveButton.tsx` — 3 узл.
+- `crm/admin/supabase.ts` — 3 узл.
 - `crm/admin/api.ts` — 2 узл.
-- `crm/admin/ui/RowActions.tsx` — 2 узл.
 - `crm/admin/ui/BackLink.tsx` — 2 узл.
+- `crm/admin/ui/RowActions.tsx` — 2 узл.
 - `crm/admin/main.tsx` — 1 узл.
 - `crm/admin/index.html` — 1 узл.
 
@@ -45,18 +45,18 @@
 - `clientTitle()` (crm/admin/types.ts:L78)
 - `BackLink()` (crm/admin/ui/BackLink.tsx:L6)
 - `ProjectsTab()` (crm/admin/pages/support/SupportPage.tsx:L63)
-- `CatalogPage()` (crm/admin/pages/CatalogPage.tsx:L71)
 - `FilterBar()` (crm/admin/pages/FilterBar.tsx:L12)
+- `CatalogPage()` (crm/admin/pages/CatalogPage.tsx:L71)
 
 ## От чего зависит (вызовы в другие разделы)
 
-- **Заявки и клиенты** (28): `ClientPage()`, `ClientPage.tsx`, `ClientsPage()`, `ClientsPage.tsx`, `Cond`, `CondValue`
-- **Агент, ИИ и аналитика** (15): `AgentPage()`, `AgentPage.tsx`, `AnalyticsPage()`, `AnalyticsPage.tsx`, `DEFAULT_PRICES`, `PRICE_SETTING`
-- **Воронки** (6): `FunnelPage()`, `FunnelPage.tsx`, `FunnelsPage()`, `FunnelsPage.tsx`
-- **Рассылки** (6): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`
+- **Заявки и клиенты** (24): `ClientPage()`, `ClientPage.tsx`, `ClientsPage()`, `ClientsPage.tsx`, `Cond`, `CondValue`
+- **Агент, ИИ и аналитика** (13): `AgentPage()`, `AgentPage.tsx`, `AnalyticsPage()`, `AnalyticsPage.tsx`, `DEFAULT_PRICES`, `PRICE_SETTING`
 - **Шаблоны и медиа** (6): `MediaField()`, `MediaField.tsx`, `TemplatesPage()`, `TemplatesPage.tsx`
-- **Запись на встречу** (3): `BookingPage()`, `BookingPage.tsx`
+- **Воронки** (4): `FunnelPage()`, `FunnelPage.tsx`, `FunnelsPage()`, `FunnelsPage.tsx`
+- **Рассылки** (4): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`
 - **Данные и инфраструктура** (3): `SITE_OFFERS`, `SITE_SERVICES`, `server/catalog.ts`
+- **Запись на встречу** (2): `BookingPage()`, `BookingPage.tsx`
 - **Сайт st96.by** (2): `services`, `services.ts`
 
 ## Кто зависит от раздела (менять осторожно)

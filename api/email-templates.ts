@@ -1,2 +1,2 @@
 export const config = { runtime: 'edge' }
-export { default } from '../crm/api/email-templates.js'
+export { default } from '../API-ST96/handlers/email-templates.js'
