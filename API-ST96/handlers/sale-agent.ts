@@ -12,6 +12,31 @@ const json = (d: unknown, s = 200) =>
 const MAX_MSGS = 16
 const MAX_CHARS = 2000
 
+type CoreReply = { reply: string; chips: string[] }
+
+/**
+ * Ядро агента на Rust (/api/agent-core, Vercel Rust Runtime).
+ * Возвращает null при любой проблеме — тогда работает TS-реализация ниже.
+ */
+async function agentCore(req: Request, msgs: { role: string; content: string }[]): Promise<CoreReply | null> {
+  try {
+    const coreUrl = new URL('/api/agent-core', req.url)
+    const res = await fetch(coreUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ messages: msgs }),
+      signal: AbortSignal.timeout(22_000),
+    })
+    if (!res.ok) return null
+    const data = (await res.json().catch(() => null)) as { core?: string; reply?: unknown; chips?: unknown } | null
+    if (!data || data.core !== 'rust' || typeof data.reply !== 'string' || !data.reply.trim()) return null
+    const chips = Array.isArray(data.chips) ? data.chips.filter((c): c is string => typeof c === 'string').slice(0, 4) : []
+    return { reply: data.reply.trim().slice(0, 1500), chips }
+  } catch {
+    return null
+  }
+}
+
 const SYSTEM = `Ты — AI-консультант по продажам студии ST96 (st96.by), русскоязычной digital-студии.
 Задача: выявить потребность клиента и подобрать услугу/продукт, вежливо вести к заявке.
 Правила:
@@ -65,6 +90,9 @@ export default async function handler(req: Request): Promise<Response> {
   }
   const tail = msgs.slice(-MAX_MSGS)
   if (!tail.length) return json({ error: { code: 'empty', message: 'Пустое сообщение' } }, 422)
+
+  const core = await agentCore(req, tail)
+  if (core) return json({ reply: core.reply, chips: core.chips })
 
   const key = process.env.LLM_API_KEY
   if (!key) return json({ error: { code: 'llm_unavailable', message: 'AI-агент временно недоступен' } }, 503)
