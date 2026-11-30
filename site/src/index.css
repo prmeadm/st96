@@ -30,6 +30,7 @@
 
   --animate-marquee: marquee 28s linear infinite;
   --animate-marquee-slow: marquee 60s linear infinite;
+  --animate-marquee-fast: marquee 12s linear infinite;
   --animate-spin-slow: spin 14s linear infinite;
   --animate-float: float 6s ease-in-out infinite;
 
