@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* cache-bust 2026-11-30: меняет хэш CSS-бандла, чтобы браузеры, у которых
+   старый CSS закэширован как text/html+immutable, подтянули новый файл без
+   ручной очистки кэша. Удалить после стабилизации. */
+:root {
+  --st96-asset-version: "2026-11-30";
+}
+
 @theme {
   --font-display: "Unbounded", "Inter", system-ui, sans-serif;
   --font-body: "Inter", system-ui, sans-serif;
