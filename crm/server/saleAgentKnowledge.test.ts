@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildSaleKnowledge } from '../shared/data/saleAgentKnowledge'
+import { buildSaleKnowledge, SALE_AGENT_PLANS } from '../shared/data/saleAgentKnowledge'
 import { services } from '../shared/data/services'
 
 test('sale-agent knowledge: строится из каталога услуг', () => {
@@ -19,4 +19,14 @@ test('sale-agent knowledge: тарифы поддержки попадают в 
   for (const p of withPricing!.pricing!.plans) {
     assert.ok(k.includes(p.name), 'нет тарифа: ' + p.name)
   }
+})
+
+test('sale-agent knowledge: тарифы САМОГО агента есть и отличаются от поддержки', () => {
+  const k = buildSaleKnowledge()
+  assert.ok(k.includes('Sale AI-agent'), 'нет упоминания продукта')
+  for (const p of SALE_AGENT_PLANS) {
+    assert.ok(k.includes(p.name + ' — ' + p.price), 'нет тарифа агента: ' + p.name)
+  }
+  assert.ok(k.includes('149') && k.includes('1490'), 'цены агента 149/1490 должны быть в знаниях')
+  assert.ok(k.includes('тарифы поддержки') || k.includes('Тарифы поддержки'), 'тарифы поддержки должны быть помечены отдельно')
 })
