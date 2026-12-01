@@ -51,7 +51,7 @@ export default function PrivacyEn() {
             items={[
               'Kingsgarden Limited Liability Company (KINGSGARDEN LLC)',
               `UNP ${OPERATOR.unp}, OKPO ${OPERATOR.okpo}`,
-              `Address: ${OPERATOR.address}`,
+              `Address: ${OPERATOR.address_en}`,
               `Email: ${OPERATOR.email}`,
               `Phone: ${OPERATOR.phone}`,
             ]}

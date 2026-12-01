@@ -8,7 +8,7 @@ const OFFER_DATE_EN = 'November 26, 2026'
 export default function OfferEn() {
   useSeo({
     title: 'Service Offer — ST96',
-    description: 'Public offer of ' + OPERATOR.short + ' for support and development services (packages and credits) at ' + OPERATOR.site + '.',
+    description: 'Public offer of ' + OPERATOR.short_en + ' for support and development services (packages and credits) at ' + OPERATOR.site + '.',
     path: '/en/offer',
   })
 
@@ -22,12 +22,12 @@ export default function OfferEn() {
         <h1 className="text-balance font-display text-3xl leading-[1.1] font-semibold sm:text-5xl">
           Service Offer
         </h1>
-        <p className="mt-5 text-paper-dim">Version of {OFFER_DATE_EN}. This offer is a proposal by {OPERATOR.short} to enter into an agreement for support and development services on the terms below.</p>
+        <p className="mt-5 text-paper-dim">Version of {OFFER_DATE_EN}. This offer is a proposal by {OPERATOR.short_en} to enter into an agreement for support and development services on the terms below.</p>
       </Reveal>
 
       <Section n={1} title="Definitions">
         <List items={[
-          'Studio (contractor) — ' + OPERATOR.short + ' (Tax ID ' + OPERATOR.unp + '), brand ST96.',
+          'Studio (contractor) — ' + OPERATOR.short_en + ' (Tax ID ' + OPERATOR.unp + '), brand ST96.',
           'Client (customer) — an individual or legal entity that registered in the personal cabinet and accepted this offer.',
           'Package — a monthly volume of ST credits under one of the plans (Basic, Standard, Professional, Ultimate).',
           'Credit — an internal unit of work volume; the credit cost of each task is shown in the cabinet.',
@@ -101,8 +101,8 @@ export default function OfferEn() {
 
       <Section n={12} title="Details and contacts">
         <List items={[
-          OPERATOR.name + ' (Tax ID ' + OPERATOR.unp + ')',
-          OPERATOR.address,
+          OPERATOR.name_en + ' (Tax ID ' + OPERATOR.unp + ')',
+          OPERATOR.address_en,
           'Email: ' + OPERATOR.email,
           'Phone: ' + OPERATOR.phone,
           'Site: ' + OPERATOR.site,
