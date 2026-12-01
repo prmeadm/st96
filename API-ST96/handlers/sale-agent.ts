@@ -88,6 +88,38 @@ function clean(v: string, max: number): string {
     .slice(0, max)
 }
 
+function lastUser(msgs: { role: string; content: string }[]): string {
+  for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role !== 'assistant') return msgs[i].content
+  return ''
+}
+
+const PRICE_RE = /цен|тариф|стоим|price|pricing|cost|сколько/i
+
+/** Если клиент явно спросил про цену, а модель блок не показала — показываем сами. */
+export function ensurePriceActions(actions: Act[], page: string, lastUser: string): Act[] {
+  const hasAnchor = actions.some((a) => a.type === 'scroll' || a.type === 'highlight')
+  if (hasAnchor || !PRICE_RE.test(lastUser)) return actions
+  const here = normalizePage(page)
+  const out = [...actions]
+  const navTo = actions.find((a) => a.type === 'navigate')?.path
+  if (navTo) {
+    // агент уже ведёт куда-то: подсветим цены только если ведёт на /support
+    if (normalizePage(navTo) === '/support' && here !== '/support' && out.length < 3) {
+      out.push({ type: 'highlight', target: '#pricing' })
+    }
+    return out
+  }
+  if (here === '/') {
+    if (out.length + 2 <= 3) {
+      out.push({ type: 'navigate', path: '/support' })
+      out.push({ type: 'highlight', target: '#pricing' })
+    }
+  } else if (here === '/support' && out.length < 3) {
+    out.push({ type: 'highlight', target: '#pricing' })
+  }
+  return out
+}
+
 export function parseActions(raw: unknown, page = '/'): Act[] {
   const out: Act[] = []
   if (!Array.isArray(raw)) return out
@@ -136,7 +168,7 @@ async function agentCore(req: Request, msgs: { role: string; content: string }[]
     const data = (await res.json().catch(() => null)) as { reply?: unknown; chips?: unknown; actions?: unknown } | null
     if (!data || typeof data.reply !== 'string' || !data.reply.trim()) return null
     const chips = Array.isArray(data.chips) ? data.chips.filter((c): c is string => typeof c === 'string').slice(0, 4) : []
-    return { reply: data.reply.trim().slice(0, 1500), chips, actions: parseActions(data.actions, page) }
+    return { reply: data.reply.trim().slice(0, 1500), chips, actions: ensurePriceActions(parseActions(data.actions, page), page, lastUser(msgs)) }
   } catch {
     return null
   }
@@ -220,7 +252,7 @@ export default async function handler(req: Request): Promise<Response> {
     const chips = Array.isArray(data.chips)
       ? data.chips.filter((c): c is string => typeof c === 'string').slice(0, 4)
       : []
-    return json({ reply, chips, actions: parseActions(data.actions, page) })
+    return json({ reply, chips, actions: ensurePriceActions(parseActions(data.actions, page), page, lastUser(msgs)) })
   } catch (e) {
     // Клиенту — только нейтральный текст; детали провайдера/модели не раскрываем.
     console.error('sale-agent LLM error:', e instanceof Error ? e.message : String(e))

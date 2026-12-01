@@ -128,6 +128,49 @@ fn valid_anchor(t: &str) -> bool {
         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+fn wants_price(text: &str) -> bool {
+    let t = text.to_lowercase();
+    ["цен", "тариф", "стоим", "price", "pricing", "cost", "сколько"]
+        .iter()
+        .any(|k| t.contains(k))
+}
+
+/// Если клиент явно спросил про цену, а модель не показала блок — показываем сами.
+fn ensure_price_actions(mut actions: Vec<Value>, page: &str, last_user: &str) -> Vec<Value> {
+    let has_anchor = actions.iter().any(|a| {
+        matches!(
+            a.get("type").and_then(|t| t.as_str()),
+            Some("scroll") | Some("highlight")
+        )
+    });
+    if has_anchor || !wants_price(last_user) {
+        return actions;
+    }
+    let here = normalize_page(page);
+    let nav_to: Option<String> = actions
+        .iter()
+        .find(|a| a.get("type").and_then(|t| t.as_str()) == Some("navigate"))
+        .and_then(|a| a.get("path"))
+        .and_then(|p| p.as_str())
+        .map(|s| s.to_string());
+    if let Some(dest) = nav_to {
+        // агент уже ведёт куда-то: подсветим цены только если ведёт на /support
+        if normalize_page(&dest) == "/support" && here != "/support" && actions.len() < MAX_ACTIONS {
+            actions.push(json!({ "type": "highlight", "target": "#pricing" }));
+        }
+        return actions;
+    }
+    if here == "/" {
+        if actions.len() + 2 <= MAX_ACTIONS {
+            actions.push(json!({ "type": "navigate", "path": "/support" }));
+            actions.push(json!({ "type": "highlight", "target": "#pricing" }));
+        }
+    } else if here == "/support" && actions.len() < MAX_ACTIONS {
+        actions.push(json!({ "type": "highlight", "target": "#pricing" }));
+    }
+    actions
+}
+
 fn parse_actions(v: &Value, page: &str) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     let Some(arr) = v.get("actions").and_then(|a| a.as_array()) else {
@@ -310,7 +353,13 @@ async fn handler(req: Request) -> Result<Value, Error> {
                 .collect()
         })
         .unwrap_or_default();
-    let actions = parse_actions(&parsed, &input.page);
+    let last_user = msgs
+        .iter()
+        .rev()
+        .find(|m| m.role != "assistant")
+        .map(|m| m.content.clone())
+        .unwrap_or_default();
+    let actions = ensure_price_actions(parse_actions(&parsed, &input.page), &input.page, &last_user);
 
     Ok(json!({ "reply": reply, "chips": chips, "actions": actions }))
 }

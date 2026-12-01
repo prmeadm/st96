@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseActions } from '../../API-ST96/handlers/sale-agent'
+import { ensurePriceActions, parseActions } from '../../API-ST96/handlers/sale-agent'
 
 test('actions: navigate только из белого списка', () => {
   assert.deepEqual(parseActions([{ type: 'navigate', path: '/support' }], '/'), [{ type: 'navigate', path: '/support' }])
@@ -43,4 +43,23 @@ test('actions: максимум 3, остальное отбрасывается
 test('actions: мусор и не-массив отбрасываются', () => {
   assert.deepEqual(parseActions('nope' as never, '/'), [])
   assert.deepEqual(parseActions([null, 42, { type: 'wat' }, {}], '/'), [])
+})
+test('ensurePriceActions: на главной ведёт на /support и подсвечивает цены', () => {
+  assert.deepEqual(ensurePriceActions([], '/', 'Сколько стоит поддержка?'), [
+    { type: 'navigate', path: '/support' },
+    { type: 'highlight', target: '#pricing' },
+  ])
+})
+
+test('ensurePriceActions: на /support только подсвечивает', () => {
+  assert.deepEqual(ensurePriceActions([], '/support', 'покажи тарифы'), [
+    { type: 'highlight', target: '#pricing' },
+  ])
+})
+
+test('ensurePriceActions: не трогает, если действие есть или вопрос не про цену', () => {
+  const nav = [{ type: 'navigate' as const, path: '/ai' }]
+  assert.deepEqual(ensurePriceActions(nav, '/', 'сколько стоит?'), nav)
+  assert.deepEqual(ensurePriceActions([], '/', 'привет'), [])
+  assert.deepEqual(ensurePriceActions([], '/privacy', 'что тут?'), [])
 })
