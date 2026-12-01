@@ -53,6 +53,12 @@ export const PAGE_ANCHORS: Record<string, string[]> = {
   '/production': ['#process', '#catalog', '#lead'],
 }
 
+/** Разделы кабинета, куда можно вести клиента ссылкой. */
+export const CABINET_TABS = ['overview', 'tasks', 'projects', 'orders', 'documents', 'profile'] as const
+const CABINET_DEEP = new RegExp(
+  '^/(?:en/)?cabinet#cabinet-(' + CABINET_TABS.join('|') + ')$',
+)
+
 function anchorsFor(page: string): string[] {
   return PAGE_ANCHORS[normalizePage(page)] ?? []
 }
@@ -134,7 +140,8 @@ export function parseActions(raw: unknown, page = '/'): Act[] {
   for (const a of raw) {
     if (!a || typeof a !== 'object') continue
     const o = a as { type?: unknown; path?: unknown; target?: unknown; name?: unknown; contact?: unknown }
-    if (o.type === 'navigate' && typeof o.path === 'string' && ALLOWED_PATHS.has(o.path)) out.push({ type: 'navigate', path: o.path })
+    if (o.type === 'navigate' && typeof o.path === 'string' && (ALLOWED_PATHS.has(o.path) || CABINET_DEEP.test(o.path)))
+      out.push({ type: 'navigate', path: o.path })
     else if ((o.type === 'scroll' || o.type === 'highlight') && typeof o.target === 'string' && ANCHOR.test(o.target)) {
       if (avail.has(o.target)) {
         out.push({ type: o.type, target: o.target })

@@ -98,6 +98,7 @@ fn system_prompt(tone: &str, page: &str, account: &str) -> String {
     s.push_str(KNOWLEDGE);
     s.push_str("\nТы умеешь действовать на сайте за пользователя: открывать страницы, прокручивать к блоку, открывать форму заявки. Делай это, когда просят «покажи», «открой», «перейди», «оставь заявку», или когда это явно помогает.\n");
     s.push_str("Страницы: / (главная), /offer, /privacy, /auth, /cabinet, услуги: /producing, /promotion, /production, /ai, /support (для EN — префикс /en).\n");
+    s.push_str("Разделы кабинета можно открывать ссылкой: /cabinet#cabinet-overview, #cabinet-tasks, #cabinet-projects, #cabinet-orders, #cabinet-documents, #cabinet-profile. Если просят «открой мои документы/счета/проекты» — веди сразу в нужный раздел.\n");
     s.push_str("Формат ответа — СТРОГО валидный JSON:\n");
     s.push_str("{\"reply\": \"текст ответа\", \"chips\": [\"вариант\"], \"actions\": [{\"type\": \"navigate\", \"path\": \"/support\"}]}\n");
     s.push_str("chips — 0-4 короткие кнопки. actions — 0-3 действия: navigate (path строго из списка страниц), scroll (target: \"#id\" блока), highlight (target: \"#id\" — подсветить блок), lead (открыть форму заявки; можно передать name и contact, если клиент их назвал).\n");
@@ -120,8 +121,21 @@ fn err(code: &str, message: &str) -> Value {
     json!({ "error": { "code": code, "message": message } })
 }
 
+// Разделы кабинета, куда можно вести клиента ссылкой (/cabinet#cabinet-documents).
+const CABINET_TABS: &[&str] = &["overview", "tasks", "projects", "orders", "documents", "profile"];
+
 fn allowed_path(p: &str) -> bool {
     ALLOWED_PATHS.contains(&p)
+}
+
+fn allowed_deep_path(p: &str) -> bool {
+    let rest = p
+        .strip_prefix("/cabinet#cabinet-")
+        .or_else(|| p.strip_prefix("/en/cabinet#cabinet-"));
+    match rest {
+        Some(tab) => CABINET_TABS.contains(&tab),
+        None => false,
+    }
 }
 
 fn clean(v: &str, max: usize) -> String {
@@ -200,7 +214,7 @@ fn parse_actions(v: &Value, page: &str) -> Vec<Value> {
         match kind {
             "navigate" => {
                 let p = a.get("path").and_then(|x| x.as_str()).unwrap_or("");
-                if allowed_path(p) {
+                if allowed_path(p) || allowed_deep_path(p) {
                     out.push(json!({ "type": "navigate", "path": p }));
                 }
             }

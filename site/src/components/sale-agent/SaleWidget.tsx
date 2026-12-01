@@ -522,6 +522,12 @@ export default function SaleWidget() {
       "/production": "продакшн",
       "/ai": "AI-разработку",
       "/cabinet": "кабинет",
+      "/cabinet#cabinet-overview": "обзор кабинета",
+      "/cabinet#cabinet-tasks": "раздел «Задачи»",
+      "/cabinet#cabinet-projects": "раздел «Проекты»",
+      "/cabinet#cabinet-orders": "раздел «Заявки»",
+      "/cabinet#cabinet-documents": "раздел «Документы»",
+      "/cabinet#cabinet-profile": "профиль",
       "/offer": "оферту",
       "/privacy": "политику",
       "/auth": "вход",
@@ -534,12 +540,22 @@ export default function SaleWidget() {
       "/production": "production",
       "/ai": "AI development",
       "/cabinet": "the dashboard",
+      "/cabinet#cabinet-overview": "your dashboard overview",
+      "/cabinet#cabinet-tasks": "the Tasks section",
+      "/cabinet#cabinet-projects": "the Projects section",
+      "/cabinet#cabinet-orders": "the Requests section",
+      "/cabinet#cabinet-documents": "the Documents section",
+      "/cabinet#cabinet-profile": "your profile",
       "/offer": "the offer",
       "/privacy": "the policy",
       "/auth": "sign in",
     },
   }
-  const navLabel = (p: string) => NAV_LABELS[lang][p] || p
+  // /en/cabinet#cabinet-documents и /cabinet#cabinet-documents должны читаться одинаково
+  const navLabel = (p: string) => {
+    const key = p.replace(/^\/en(?=\/|$)/, '') || '/'
+    return NAV_LABELS[lang][p] || NAV_LABELS[lang][key] || p
+  }
 
   function showFlash(text: string) {
     setFlash(text)

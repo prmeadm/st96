@@ -390,6 +390,27 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     }
   }, [])
 
+  // Открытие раздела по ссылке: #cabinet-documents и т.п. (агент может вести сразу в нужный раздел).
+  useEffect(() => {
+    if (!summary) return
+    const readHash = (): Tab | null => {
+      const m = /^#cabinet-(overview|tasks|projects|orders|documents|profile)$/.exec(window.location.hash)
+      return m ? (m[1] as Tab) : null
+    }
+    const apply = (next: Tab | null) => {
+      if (!next) return
+      void openTab(next)
+      const el = document.getElementById('cabinet-' + next)
+      if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+    }
+    apply(readHash())
+    const onHash = () => apply(readHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+    // openTab намеренно не в зависимостях: эффект должен срабатывать на появление сводки и на hashchange
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summary])
+
   useEffect(() => {
     getSession().then((u) => {
       setSession(u)
@@ -430,6 +451,12 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const openTab = async (next: Tab) => {
     setTab(next)
     setError(null)
+    // раздел можно открыть ссылкой: /cabinet#cabinet-documents (агент ведёт клиента сразу туда)
+    try {
+      window.history.replaceState({}, '', window.location.pathname + window.location.search + '#cabinet-' + next)
+    } catch {
+      /* приватный режим */
+    }
     if (!session || next === 'overview' || next === 'profile') return
     try {
       if (next === 'tasks') {
@@ -662,7 +689,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
               })}
             </ul>
           </nav>
-          <div className="min-w-0">
+          <div id={'cabinet-' + tab} className="min-w-0 scroll-mt-24">
 
 
       {pendingAdd && (
