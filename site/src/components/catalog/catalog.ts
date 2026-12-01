@@ -6,11 +6,15 @@ export type CatalogButton = { label: string; action: 'cart' | 'discuss' | 'link'
 export type CatalogPackage = {
   code: string
   title: string
+  /** Английские поля из crm.packages (миграция 0042); null — берём русские. */
+  title_en: string | null
   description: string | null
+  description_en: string | null
   price: number
   currency: string
   period: string | null
   limits: Record<string, string | number>
+  limits_en: Record<string, string | number> | null
 }
 export type Advantage = { title: string; text: string }
 export type HowStep = { step: string; title: string; text: string }
@@ -33,6 +37,15 @@ export type CatalogItem = {
   for_whom: string[]
   cta_title: string | null
   cta_text: string | null
+  // Английские варианты контента (миграция 0042).
+  title_en: string | null
+  description_en: string | null
+  details_en: string | null
+  advantages_en: Advantage[]
+  how_it_works_en: HowStep[]
+  for_whom_en: string[]
+  cta_title_en: string | null
+  cta_text_en: string | null
   mascot: boolean
   page: string
   sort: number
@@ -124,6 +137,8 @@ export type CartLine = {
   id: string
   slug: string
   title: string
+  /** Английский заголовок: корзина живёт между переключениями языка. */
+  title_en?: string | null
   price: number | null
   currency: string
   /** 'package' — позиция-тариф (в кабинет уходит ?add=package:<code>), иначе услуга/товар. */
@@ -132,6 +147,7 @@ export type CartLine = {
   code?: string
   /** Название тарифа для отображения в корзине. */
   packageTitle?: string
+  packageTitle_en?: string | null
 }
 
 const CART_KEY = 'st96-catalog-cart'
@@ -172,6 +188,33 @@ export function formatNumber(value: number, lang: Lang): string {
   return value.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')
 }
 
+/** Локализованное значение: для EN берём английский вариант, если он заполнен. */
+export function loc<T>(lang: Lang, ru: T, en: T | null | undefined): T {
+  if (lang !== 'en' || en == null) return ru
+  if (typeof en === 'string' && !en) return ru
+  if (Array.isArray(en) && en.length === 0) return ru
+  return en
+}
+
+/** Все текстовые поля товара на нужном языке (фолбэк — русский). */
+export function itemLoc(item: CatalogItem, lang: Lang) {
+  return {
+    title: loc(lang, item.title, item.title_en),
+    description: loc(lang, item.description, item.description_en),
+    details: loc(lang, item.details, item.details_en),
+    advantages: loc(lang, item.advantages, item.advantages_en),
+    how_it_works: loc(lang, item.how_it_works, item.how_it_works_en),
+    for_whom: loc(lang, item.for_whom, item.for_whom_en),
+    ctaTitle: loc(lang, item.cta_title, item.cta_title_en),
+    ctaText: loc(lang, item.cta_text, item.cta_text_en),
+  }
+}
+
+/** Лимиты тарифа на нужном языке (числа общие, текстовые значения — из limits_en). */
+export function packageLimitsMap(pkg: CatalogPackage, lang: Lang): Record<string, string | number> {
+  return lang === 'en' && pkg.limits_en && Object.keys(pkg.limits_en).length ? pkg.limits_en : pkg.limits
+}
+
 function plural(n: number, one: string, few: string, many: string): string {
   const m10 = n % 10
   const m100 = n % 100
@@ -183,8 +226,9 @@ function plural(n: number, one: string, few: string, many: string): string {
 /** Короткая строка лимитов для списка тарифов: «1 сайт · 3 000 сообщ./мес». */
 export function packageShort(pkg: CatalogPackage, lang: Lang): string {
   const out: string[] = []
-  const sites = pkg.limits.sites
-  const messages = pkg.limits.messages
+  const limits = packageLimitsMap(pkg, lang)
+  const sites = limits.sites
+  const messages = limits.messages
   if (typeof sites === 'number') {
     out.push(lang === 'ru' ? sites + ' ' + plural(sites, 'сайт', 'сайта', 'сайтов') : sites + (sites === 1 ? ' site' : ' sites'))
   }
@@ -198,8 +242,9 @@ export function packageShort(pkg: CatalogPackage, lang: Lang): string {
 export function packageLimits(pkg: CatalogPackage, lang: Lang): string[] {
   const ru = lang === 'ru'
   const out: string[] = []
-  const sites = pkg.limits.sites
-  const messages = pkg.limits.messages
+  const limits = packageLimitsMap(pkg, lang)
+  const sites = limits.sites
+  const messages = limits.messages
   if (typeof sites === 'number') out.push((ru ? 'Сайтов: ' : 'Sites: ') + sites)
   if (typeof messages === 'number') out.push((ru ? 'Сообщений/мес: ' : 'Messages/mo: ') + formatNumber(messages, lang))
   const labels: Record<string, [string, string]> = {
@@ -208,16 +253,17 @@ export function packageLimits(pkg: CatalogPackage, lang: Lang): string[] {
     extra: ['Дополнительно', 'Extras'],
   }
   for (const key of ['scenarios', 'integrations', 'extra']) {
-    const v = pkg.limits[key]
+    const v = limits[key]
     if (typeof v === 'string' && v) out.push((ru ? labels[key][0] : labels[key][1]) + ': ' + v)
   }
   return out
 }
 
 /** Короткое имя тарифа для каталога: в базе тариф назван «Товар — Тариф». */
-export function pkgLabel(pkg: CatalogPackage, itemTitle: string): string {
+export function pkgLabel(pkg: CatalogPackage, itemTitle: string, lang: Lang): string {
+  const title = loc(lang, pkg.title, pkg.title_en)
   const prefix = itemTitle + ' — '
-  return pkg.title.startsWith(prefix) ? pkg.title.slice(prefix.length) : pkg.title
+  return title.startsWith(prefix) ? title.slice(prefix.length) : title
 }
 
 /** Самый дешёвый платный тариф — дефолт выбора и «от … BYN/мес» на карточке. */
@@ -228,21 +274,29 @@ export function defaultPackage(item: CatalogItem): CatalogPackage | null {
   return list.reduce((a, b) => (b.price < a.price ? b : a))
 }
 
-/** Строка локальной корзины: тариф (package) или обычная услуга/товар. */
+const shortPkg = (full: string, base: string): string => {
+  const prefix = base + ' — '
+  return full.startsWith(prefix) ? full.slice(prefix.length) : full
+}
+
+/** Строка локальной корзины: тариф (package) или обычная услуга/товар. Храним оба языка. */
 export function cartLineFor(item: CatalogItem, pkg?: CatalogPackage | null): CartLine {
+  const baseEn = item.title_en || item.title
   if (pkg) {
     return {
       id: item.id + ':' + pkg.code,
       slug: pkg.code,
       title: item.title,
-      packageTitle: pkgLabel(pkg, item.title),
+      title_en: item.title_en,
+      packageTitle: shortPkg(pkg.title, item.title),
+      packageTitle_en: pkg.title_en ? shortPkg(pkg.title_en, baseEn) : null,
       price: pkg.price,
       currency: pkg.currency,
       kind: 'package',
       code: pkg.code,
     }
   }
-  return { id: item.id, slug: item.slug, title: item.title, price: item.price, currency: item.currency, kind: 'service' }
+  return { id: item.id, slug: item.slug, title: item.title, title_en: item.title_en, price: item.price, currency: item.currency, kind: 'service' }
 }
 
 /** Есть ли в корзине хоть одна позиция этого товара (тариф или услуга). */

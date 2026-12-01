@@ -11,6 +11,10 @@ import type { ReactNode } from 'react'
 export default function Layout({ children }: { children: ReactNode }) {
   const location = useLocation()
   const lang = useLang()
+  // Бегущая строка «сайт в разработке» — на языке текущей страницы (EN-версия сайта без русского текста).
+  const notice = lang === 'en'
+    ? 'the site is under construction — apologies for any inconvenience'
+    : 'сайт находится в процессе разработки - приносим извинения за возможные неудобства'
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -45,8 +49,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       </AnimatePresence>
       <div className="relative z-[70] flex h-5 w-full items-center overflow-hidden bg-acid-solid text-[11px] font-semibold leading-5 text-ink">
         <div className="flex w-max shrink-0 animate-marquee-fast whitespace-nowrap">
-          <span className="px-6">сайт находится в процессе разработки - приносим извинения за возможные неудобства</span>
-          <span className="px-6">сайт находится в процессе разработки - приносим извинения за возможные неудобства</span>
+          <span className="px-6">{notice}</span>
+          <span className="px-6">{notice}</span>
         </div>
       </div>
       <Footer />

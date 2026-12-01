@@ -11,11 +11,15 @@ type HowStep = { step: string; title: string; text: string }
 export type CatalogPackage = {
   code: string
   title: string
+  /** Английские названия/лимиты тарифа (миграция 0042). Если нет — фронт берёт русские. */
+  title_en: string | null
   description: string | null
+  description_en: string | null
   price: number
   currency: string
   period: string | null
   limits: Record<string, string | number>
+  limits_en: Record<string, string | number> | null
 }
 export type CatalogItem = {
   id: string
@@ -36,6 +40,15 @@ export type CatalogItem = {
   for_whom: string[]
   cta_title: string | null
   cta_text: string | null
+  // Английские варианты контента (миграция 0042): фронт выбирает по языку с фолбэком на русский.
+  title_en: string | null
+  description_en: string | null
+  details_en: string | null
+  advantages_en: Advantage[]
+  how_it_works_en: HowStep[]
+  for_whom_en: string[]
+  cta_title_en: string | null
+  cta_text_en: string | null
   mascot: boolean
   page: string
   sort: number
@@ -44,6 +57,8 @@ export type CatalogItem = {
 
 // Поля карточки, добавленные миграцией 0038 (gallery/details/…).
 const RICH = 'id, kind, slug, title, description, details, price, currency, buttons, media_type, media_url, gallery, video_url, advantages, how_it_works, for_whom, cta_title, cta_text, mascot, page, sort, packages'
+// То же + английские поля (0042): если 0042 не применена, каталог не должен терять карточки.
+const RICH_EN = RICH + ', title_en, description_en, details_en, advantages_en, how_it_works_en, for_whom_en, cta_title_en, cta_text_en'
 // Поля до 0038 (0025): если миграция ещё не применена, каталог не должен ломаться.
 const BASE = 'id, kind, slug, title, description, price, currency, buttons, media_type, media_url, page, sort'
 
@@ -59,7 +74,7 @@ export default async function handler(req: Request) {
     const kind = params.get('kind') ?? ''
     const search = (params.get('search') ?? '').trim()
     const db = createClient(url, key, { db: { schema: dbSchema() }, auth: { persistSession: false, autoRefreshToken: false } })
-    const data = await fetchRows(db, RICH, page, kind, search)
+    const data = await fetchRows(db, RICH_EN, page, kind, search)
     const raw = (data ?? []) as Record<string, unknown>[]
     await attachPackages(db, raw)
     const rows = raw.map((r) => normalize(r))
@@ -84,6 +99,11 @@ async function fetchRows(db: any, select: string, page: string, kind: string, se
   }
   const { data } = await run(select)
   if (data) return data
+  // 0042 ещё не применена — без английских полей, но с остальным контентом 0038.
+  if (select === RICH_EN) {
+    const { data: rich } = await run(RICH)
+    if (rich) return rich
+  }
   // 0038 ещё не применена — откат на поля 0025.
   const { data: base } = await run(BASE)
   return base
@@ -97,11 +117,12 @@ async function attachPackages(db: any, rows: Record<string, unknown>[]) {
     for (const c of r.packages) if (typeof c === 'string' && c) codes.add(c)
   }
   if (!codes.size) return
-  const { data } = await db
-    .from('packages')
-    .select('code, title, description, price, currency, period, limits')
-    .in('code', Array.from(codes))
-    .eq('is_active', true)
+  const codesList = Array.from(codes)
+  const EN = 'code, title, title_en, description, description_en, price, currency, period, limits, limits_en'
+  const RU = 'code, title, description, price, currency, period, limits'
+  const rich = await db.from('packages').select(EN).in('code', codesList).eq('is_active', true)
+  // 0042 ещё не применена — берём русские поля.
+  const data = rich.error ? (await db.from('packages').select(RU).in('code', codesList).eq('is_active', true)).data : rich.data
   const byCode = new Map<string, CatalogPackage>()
   for (const p of ((data ?? []) as Record<string, unknown>[])) {
     const code = String(p.code ?? '')
@@ -109,11 +130,14 @@ async function attachPackages(db: any, rows: Record<string, unknown>[]) {
     byCode.set(code, {
       code,
       title: String(p.title ?? ''),
+      title_en: typeof p.title_en === 'string' ? p.title_en : null,
       description: typeof p.description === 'string' ? p.description : null,
+      description_en: typeof p.description_en === 'string' ? p.description_en : null,
       price: Number(p.price ?? 0),
       currency: typeof p.currency === 'string' && p.currency ? p.currency : 'BYN',
       period: typeof p.period === 'string' ? p.period : null,
       limits: plainLimits(p.limits),
+      limits_en: p.limits_en == null ? null : plainLimits(p.limits_en),
     })
   }
   for (const r of rows) {
@@ -186,6 +210,14 @@ function normalize(r: Record<string, unknown>): CatalogItem {
     for_whom: strArray(r.for_whom),
     cta_title: typeof r.cta_title === 'string' ? r.cta_title : null,
     cta_text: typeof r.cta_text === 'string' ? r.cta_text : null,
+    title_en: typeof r.title_en === 'string' && r.title_en ? r.title_en : null,
+    description_en: typeof r.description_en === 'string' && r.description_en ? r.description_en : null,
+    details_en: typeof r.details_en === 'string' && r.details_en ? r.details_en : null,
+    advantages_en: objArray<Advantage>(r.advantages_en),
+    how_it_works_en: objArray<HowStep>(r.how_it_works_en),
+    for_whom_en: strArray(r.for_whom_en),
+    cta_title_en: typeof r.cta_title_en === 'string' && r.cta_title_en ? r.cta_title_en : null,
+    cta_text_en: typeof r.cta_text_en === 'string' && r.cta_text_en ? r.cta_text_en : null,
     mascot: r.mascot === true,
     page: String(r.page ?? ''),
     sort: Number(r.sort ?? 0),

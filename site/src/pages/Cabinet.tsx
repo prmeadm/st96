@@ -12,6 +12,8 @@ type CartItem = {
   id: string
   kind: 'package' | 'topup' | 'service'
   title: string
+  /** Английское название позиции (crm.packages.title_en / crm.catalog_items.title_en). */
+  title_en?: string | null
   credits: number | null
   catalog_item_id: string | null
   amount: number
@@ -21,16 +23,26 @@ type CartItem = {
 type CartView = { items: CartItem[]; total: number; currency: string }
 type OrderResult = { id: string; number: string; amount: number; currency: string; status: string; expires_at: string }
 type TaskItem = { id: string; request_text: string; status: string; st_credits: number; created_at: string; project_title: string | null }
-type ProjectItem = { id: string; title: string | null; domain: string | null; package_title: string | null; period_end: string | null; credits_left: number; auto_renew: boolean; status: string }
+type ProjectItem = { id: string; title: string | null; domain: string | null; package_title: string | null; package_title_en?: string | null; period_end: string | null; credits_left: number; auto_renew: boolean; status: string }
 type PaymentRef = { id: string; status: string; amount_minor: number; currency: string; provider: string; paid_at: string | null; created_at: string; md_order_id: string | null; bank_status: number | null }
-type OrderItem = { id: string; number: string; kind: string; status: string; amount: number; payer_type: string; created_at: string; documents_count: number; items: string[]; receipt_id: string | null; payment: PaymentRef | null }
+type OrderItem = { id: string; number: string; kind: string; status: string; amount: number; payer_type: string; created_at: string; documents_count: number; items: string[]; items_en?: (string | null)[]; receipt_id: string | null; payment: PaymentRef | null }
 type DocItem = { id: string; kind: string; number: string; status: string; amount: number; issued_at: string | null; order_number: string | null; file_available: boolean }
 type Tab = 'overview' | 'tasks' | 'projects' | 'orders' | 'documents' | 'profile'
 
 const fmtMoney = (n: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(n) + ' BYN'
 const fmtCredits = (n: number, locale: string) => new Intl.NumberFormat(locale).format(n)
 const fmtDate = (s: string | null, locale: string) => (s ? new Date(s).toLocaleDateString(locale, locale === 'ru-RU' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
-const PKG_EN: Record<string, string> = { Базовый: 'Basic', Стандартный: 'Standard', Профессиональный: 'Professional', Ультимейт: 'Ultimate' }
+// Старые снимки названий (в заказах/корзине хранится русский текст) — карта для EN.
+const PKG_EN: Record<string, string> = {
+  Базовый: 'Basic',
+  Стандартный: 'Standard',
+  Профессиональный: 'Professional',
+  Ультимейт: 'Ultimate',
+  'Sale AI-агент — Старт': 'Sale AI Agent — Start',
+  'Sale AI-агент — Базовый': 'Sale AI Agent — Basic',
+  'Sale AI-агент — Профессиональный': 'Sale AI Agent — Professional',
+  'Sale AI-агент — Бизнес': 'Sale AI Agent — Business',
+}
 const localizeTitle = (title: string | null | undefined, lang: Lang) => {
   if (!title) return title ?? null
   if (lang === 'en') {
@@ -317,6 +329,16 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     (lang === 'ru'
       ? { pending_payment: 'Ждёт оплаты', paid: 'Оплачен', fulfilled: 'Выполнен', cancelled: 'Отменён', expired: 'Истёк' }
       : { pending_payment: 'Awaiting payment', paid: 'Paid', fulfilled: 'Fulfilled', cancelled: 'Cancelled', expired: 'Expired' })[status] ?? status
+  // Статусы задач поддержки (crm.support_jobs.status) — коды в БД, подписи на языке страницы.
+  const jobStatusLabel = (status: string) =>
+    (lang === 'ru'
+      ? { out_of_scope: 'вне задачи', failed: 'ошибка', awaiting_confirmation: 'ждёт подтверждения', deployed: 'выполнено', clarify: 'уточнение', thanks: 'без доработок', awaiting_payment: 'ждёт оплаты' }
+      : { out_of_scope: 'out of scope', failed: 'failed', awaiting_confirmation: 'awaiting confirmation', deployed: 'deployed', clarify: 'needs clarification', thanks: 'no action needed', awaiting_payment: 'awaiting payment' })[status] ?? status
+  // Позиции заказа: для EN — актуальные английские названия из БД, иначе снимок/карта.
+  const localizedItems = (o: OrderItem) => {
+    if (lang !== 'en' || !o.items?.length) return o.items.join(', ')
+    return o.items.map((title, i) => o.items_en?.[i] || localizeTitle(title, lang) || title).join(', ')
+  }
   const paymentInfo = (p: PaymentRef | null | undefined) =>
     p && p.status === 'paid'
       ? (lang === 'ru' ? 'Оплачено картой' : 'Paid by card') + ' · ' + money(p.amount_minor / 100) + ' · ' + date(p.paid_at)
@@ -349,7 +371,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       const res = await fetch('/api/pay?action=start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: o.amount, orderId: o.id, description: 'Оплата по заявке ' + o.number, idempotencyKey: 'order-' + o.id }),
+        body: JSON.stringify({ amount: o.amount, orderId: o.id, description: (lang === 'en' ? 'Payment for order ' : 'Оплата по заявке ') + o.number, idempotencyKey: 'order-' + o.id }),
       })
       const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
       if (!res.ok || !data.url) throw new Error(data.error === 'provider_not_configured' ? 'pay_unavailable' : data.error || 'payment_failed')
@@ -885,7 +907,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                 {cart.items.map((item) => (
                   <div key={item.id} className="flex items-start justify-between gap-4 py-3">
                     <div>
-                      <p className="text-sm text-paper">{localizeTitle(item.title, lang) ?? item.title}</p>
+                      <p className="text-sm text-paper">{lang === 'en' && item.title_en ? item.title_en : localizeTitle(item.title, lang) ?? item.title}</p>
                       <p className="mt-1 text-xs text-paper-dim">
                         {item.kind === 'package' ? t.packageMonthly : item.kind === 'service' ? t.serviceLabel : t.creditTopup}
                         {item.project_title ? ' · ' + item.project_title : ' · ' + t.withoutProject}
@@ -992,7 +1014,11 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
             <div className="rounded-3xl border border-ink-line bg-ink-soft p-6">
               <p className="text-xs tracking-[0.16em] text-paper-dim uppercase">{t.packageWord}</p>
               <p className="mt-3 font-display text-2xl font-semibold">
-                {localizeTitle(summary.projects.find((p) => p.package_title)?.package_title, lang) || t.noPackage}
+                {(() => {
+                  const p = summary.projects.find((x) => x.package_title)
+                  const en = p && lang === 'en' ? p.package_title_en : null
+                  return en || localizeTitle(p?.package_title, lang) || t.noPackage
+                })()}
               </p>
               <p className="mt-2 text-xs text-paper-dim">{t.until} {date(summary.credits.period_end)}</p>
             </div>
@@ -1019,7 +1045,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                     </div>
                     <p className="mt-2 text-sm text-paper-dim">{p.domain || p.public_url || '—'}</p>
                     <p className="mt-1 text-xs text-paper-dim">
-                      {localizeTitle(p.package_title, lang) || t.noPackageShort} · {t.until} {date(p.period_end)}
+                      {(lang === 'en' && p.package_title_en ? p.package_title_en : localizeTitle(p.package_title, lang)) || t.noPackageShort} · {t.until} {date(p.period_end)}
                     </p>
                   </div>
                 ))}
@@ -1038,7 +1064,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                     <div>
                       <p className="text-sm text-paper">{task.request_text}</p>
                       <p className="mt-1 text-xs text-paper-dim">
-                        {task.project_title || t.noProject} · {date(task.created_at)} · {task.status}
+                        {task.project_title || t.noProject} · {date(task.created_at)} · {jobStatusLabel(task.status)}
                       </p>
                     </div>
                     <span className="whitespace-nowrap text-sm font-semibold text-acid">−{task.st_credits}</span>
@@ -1068,7 +1094,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                         <p className="mt-1 text-xs font-medium text-acid">{paymentInfo(o.payment)}</p>
                       )}
                       {o.items?.length > 0 && (
-                        <p className="mt-1 text-xs text-paper-dim">{o.items.join(', ')}</p>
+                        <p className="mt-1 text-xs text-paper-dim">{localizedItems(o)}</p>
                       )}
                     </div>
                   ))}
@@ -1085,7 +1111,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                     <div key={d.id} className="rounded-2xl border border-ink-line bg-ink-soft p-4">
                       <div className="flex items-center justify-between gap-3">
                         <p className="font-display text-sm font-semibold">{d.number}</p>
-                        <span className="text-xs text-paper-dim">{d.kind}</span>
+                        <span className="text-xs text-paper-dim">{d.kind === 'invoice' ? t.invoice : d.kind === 'act' ? t.act : t.receipt}</span>
                       </div>
                       <p className="mt-1 text-sm text-paper-dim">
                         {money(d.amount)} ·{' '}
@@ -1111,7 +1137,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                 <div key={task.id} className="flex items-start justify-between gap-4 p-4">
                   <div>
                     <p className="text-sm text-paper">{task.request_text}</p>
-                    <p className="mt-1 text-xs text-paper-dim">{task.project_title || t.noProject} · {date(task.created_at)} · {task.status}</p>
+                    <p className="mt-1 text-xs text-paper-dim">{task.project_title || t.noProject} · {date(task.created_at)} · {jobStatusLabel(task.status)}</p>
                   </div>
                   <span className="whitespace-nowrap text-sm font-semibold text-acid">−{task.st_credits} {t.credAbbr}</span>
                 </div>
@@ -1133,7 +1159,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                   <p className="font-display font-semibold">{p.title || p.domain || t.project}</p>
                   <p className="mt-1 text-sm text-paper-dim">{p.domain || '—'}</p>
                   <p className="mt-2 text-xs text-paper-dim">
-                    {localizeTitle(p.package_title, lang) || t.noPackageShort} · {t.remainingCredits(p.credits_left)} · {t.until} {date(p.period_end)}
+                    {(lang === 'en' && p.package_title_en ? p.package_title_en : localizeTitle(p.package_title, lang)) || t.noPackageShort} · {t.remainingCredits(p.credits_left)} · {t.until} {date(p.period_end)}
                   </p>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <p className="text-xs text-paper-dim">{t.autoRenewStatus}: {p.auto_renew ? t.on : t.off}</p>
@@ -1172,7 +1198,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                     <p className="mt-1 text-xs font-medium text-acid">{paymentInfo(o.payment)}</p>
                   )}
                   {o.items.length > 0 && (
-                    <p className="mt-1 text-sm text-paper-dim">{o.items.join(', ')}</p>
+                    <p className="mt-1 text-sm text-paper-dim">{localizedItems(o)}</p>
                   )}
                   {o.receipt_id && (o.status === 'paid' || o.status === 'fulfilled') && (
                     <button

@@ -248,24 +248,60 @@ async function bootstrap(db: Db, user: AuthUser): Promise<CabinetBootstrap> {
 }
 
 // Позиции заказа (названия оплаченных услуг) и id чека (квитанции) по каждому заказу.
-async function orderExtras(db: Db, orderIds: string[]): Promise<{ items: Map<string, string[]>; receipt: Map<string, string> }> {
+// items — исторические снимки из order_items (источник правды, по-русски);
+// items_en — параллельный массив актуальных английских названий пакета/услуги
+// (packages.title_en / catalog_items.title_en) для /en/cabinet. null — перевода нет,
+// клиент возьмёт локализацию из снимка (например, «Докупка N кредитов»).
+async function orderExtras(
+  db: Db,
+  orderIds: string[],
+): Promise<{ items: Map<string, string[]>; itemsEn: Map<string, (string | null)[]>; receipt: Map<string, string> }> {
   const items = new Map<string, string[]>()
+  const itemsEn = new Map<string, (string | null)[]>()
   const receipt = new Map<string, string>()
-  if (!orderIds.length) return { items, receipt }
+  if (!orderIds.length) return { items, itemsEn, receipt }
   const [{ data: itemRows }, { data: receiptRows }] = await Promise.all([
-    db.from('order_items').select('order_id, title').in('order_id', orderIds),
+    db.from('order_items').select('order_id, title, package_id, catalog_item_id').in('order_id', orderIds),
     db.from('billing_documents').select('id, order_id').eq('kind', 'receipt').in('order_id', orderIds),
   ])
-  for (const r of ((itemRows ?? []) as { order_id: string; title: string | null }[])) {
+  const rows = (itemRows ?? []) as {
+    order_id: string
+    title: string | null
+    package_id: string | null
+    catalog_item_id: string | null
+  }[]
+  const packageIds = Array.from(new Set(rows.map((r) => r.package_id).filter((id): id is string => !!id)))
+  const catalogIds = Array.from(new Set(rows.map((r) => r.catalog_item_id).filter((id): id is string => !!id)))
+  const { data: pkgRows } = packageIds.length
+    ? await db.from('packages').select('id, title_en').in('id', packageIds)
+    : { data: [] as { id: string; title_en: string | null }[] }
+  const { data: catRows } = catalogIds.length
+    ? await db.from('catalog_items').select('id, title_en').in('id', catalogIds)
+    : { data: [] as { id: string; title_en: string | null }[] }
+  const packageEn = new Map(
+    ((pkgRows ?? []) as { id: string; title_en: string | null }[]).map((p) => [p.id, p.title_en]),
+  )
+  const catalogEn = new Map(
+    ((catRows ?? []) as { id: string; title_en: string | null }[]).map((c) => [c.id, c.title_en]),
+  )
+  for (const r of rows) {
     if (!r.title) continue
+    const titleEn = r.package_id
+      ? packageEn.get(r.package_id) ?? null
+      : r.catalog_item_id
+        ? catalogEn.get(r.catalog_item_id) ?? null
+        : null
     const arr = items.get(r.order_id) || []
     arr.push(r.title)
     items.set(r.order_id, arr)
+    const arrEn = itemsEn.get(r.order_id) || []
+    arrEn.push(titleEn)
+    itemsEn.set(r.order_id, arrEn)
   }
   for (const r of ((receiptRows ?? []) as { id: string; order_id: string }[])) {
     if (!receipt.has(r.order_id)) receipt.set(r.order_id, r.id)
   }
-  return { items, receipt }
+  return { items, itemsEn, receipt }
 }
 
 async function loadProfile(db: Db, userId: string): Promise<CabinetProfile | null> {
@@ -321,10 +357,10 @@ async function summary(db: Db, profile: CabinetProfile): Promise<CabinetSummary>
     ] as string[]),
   )
   const { data: packagesRaw } = packageIds.length
-    ? await db.from('packages').select('id, code, title').in('id', packageIds)
-    : { data: [] as { id: string; code: string; title: string }[] }
+    ? await db.from('packages').select('id, code, title, title_en').in('id', packageIds)
+    : { data: [] as { id: string; code: string; title: string; title_en: string | null }[] }
   const packages = new Map(
-    ((packagesRaw ?? []) as { id: string; code: string; title: string }[]).map((p) => [p.id, p]),
+    ((packagesRaw ?? []) as { id: string; code: string; title: string; title_en: string | null }[]).map((p) => [p.id, p]),
   )
 
   const projectItems: CabinetProject[] = projects.map((p) => {
@@ -338,6 +374,7 @@ async function summary(db: Db, profile: CabinetProfile): Promise<CabinetSummary>
       public_url: p.public_url,
       package_code: pkg?.code ?? null,
       package_title: pkg?.title ?? null,
+      package_title_en: pkg?.title_en ?? null,
       period_end: period?.period_end ?? null,
       credits_left: Math.max(0, Number(period?.credits_limit ?? 0) - Number(period?.credits_used ?? 0)),
     }
@@ -409,7 +446,7 @@ async function summary(db: Db, profile: CabinetProfile): Promise<CabinetSummary>
   }
   const projectTitleById = new Map(projects.map((p) => [p.id, p.title]))
   const payments = await paymentSummaryByOrder(db, orderIds)
-  const { items: orderItems, receipt: receiptByOrder } = await orderExtras(db, orderIds)
+  const { items: orderItems, itemsEn: orderItemsEn, receipt: receiptByOrder } = await orderExtras(db, orderIds)
   const orders: CabinetOrder[] = orderRows.map((o) => ({
     id: o.id,
     number: o.number,
@@ -422,6 +459,7 @@ async function summary(db: Db, profile: CabinetProfile): Promise<CabinetSummary>
     project_title: o.project_id ? projectTitleById.get(o.project_id) ?? null : null,
     documents_count: docCounts.get(o.id) || 0,
     items: orderItems.get(o.id) ?? [],
+    items_en: orderItemsEn.get(o.id) ?? [],
     receipt_id: receiptByOrder.get(o.id) ?? null,
     payment: payments.get(o.id) ?? null,
   }))
@@ -499,7 +537,7 @@ type CartRow = {
 }
 
 type CartView = {
-  items: (CartRow & { amount: number; project_title: string | null })[]
+  items: (CartRow & { amount: number; project_title: string | null; title_en: string | null })[]
   total: number
   currency: string
 }
@@ -516,11 +554,23 @@ async function cartView(db: Db, clientId: string): Promise<CartView> {
     ? await db.from('client_projects').select('id, title').in('id', projectIds)
     : { data: [] as { id: string; title: string | null }[] }
   const titles = new Map(((projects ?? []) as { id: string; title: string | null }[]).map((p) => [p.id, p.title]))
+  // Английские названия позиций для /en/cabinet: тариф из crm.packages, услуга из crm.catalog_items.
+  const packageIds = Array.from(new Set(rows.map((r) => r.package_id).filter((id): id is string => !!id)))
+  const catalogIds = Array.from(new Set(rows.map((r) => r.catalog_item_id).filter((id): id is string => !!id)))
+  const [{ data: pkgRows }, { data: catRows }] = await Promise.all([
+    packageIds.length ? db.from('packages').select('id, title_en').in('id', packageIds) : Promise.resolve({ data: [] }),
+    catalogIds.length ? db.from('catalog_items').select('id, title_en').in('id', catalogIds) : Promise.resolve({ data: [] }),
+  ])
+  const titleEn = new Map<string, string | null>([
+    ...((pkgRows ?? []) as { id: string; title_en: string | null }[]).map((p) => [p.id, p.title_en] as [string, string | null]),
+    ...((catRows ?? []) as { id: string; title_en: string | null }[]).map((c) => [c.id, c.title_en] as [string, string | null]),
+  ])
   const items = rows.map((r) => ({
     ...r,
     unit_price: Number(r.unit_price),
     amount: Number(r.unit_price) * Number(r.quantity),
     project_title: r.project_id ? titles.get(r.project_id) ?? null : null,
+    title_en: (r.kind === 'package' && r.package_id ? titleEn.get(r.package_id) : r.kind === 'service' && r.catalog_item_id ? titleEn.get(r.catalog_item_id) : null) ?? null,
   }))
   return { items, total: items.reduce((s, i) => s + i.amount, 0), currency: items[0]?.currency || 'BYN' }
 }
@@ -890,8 +940,8 @@ export default async function handler(req: Request) {
         : { data: [] as { project_id: string; period_end: string; credits_limit: number | null; credits_used: number | null; status: string; package_id: string | null }[] }
       const periodRows = (periods ?? []) as { project_id: string; period_end: string; credits_limit: number | null; credits_used: number | null; status: string; package_id: string | null }[]
       const packageIds = Array.from(new Set([...projects.map((p) => p.package_id), ...periodRows.map((p) => p.package_id)].filter((id): id is string => !!id)))
-      const { data: pkgs } = packageIds.length ? await db.from('packages').select('id, code, title').in('id', packageIds) : { data: [] as { id: string; code: string; title: string }[] }
-      const pkgMap = new Map(((pkgs ?? []) as { id: string; code: string; title: string }[]).map((p) => [p.id, p]))
+      const { data: pkgs } = packageIds.length ? await db.from('packages').select('id, code, title, title_en').in('id', packageIds) : { data: [] as { id: string; code: string; title: string; title_en: string | null }[] }
+      const pkgMap = new Map(((pkgs ?? []) as { id: string; code: string; title: string; title_en: string | null }[]).map((p) => [p.id, p]))
       const periodMap = new Map(periodRows.map((p) => [p.project_id, p]))
       return json({
         items: projects.map((p) => {
@@ -901,6 +951,7 @@ export default async function handler(req: Request) {
             ...p,
             package_code: pkg?.code ?? null,
             package_title: pkg?.title ?? null,
+            package_title_en: pkg?.title_en ?? null,
             period_end: period?.period_end ?? null,
             credits_left: Math.max(0, Number(period?.credits_limit ?? 0) - Number(period?.credits_used ?? 0)),
             credits_limit: Number(period?.credits_limit ?? 0),
@@ -923,7 +974,7 @@ export default async function handler(req: Request) {
       const rows = (data ?? []) as { id: string; number: string; kind: string; status: string; amount: number; currency: string; payer_type: string; created_at: string; expires_at: string; project_id: string | null }[]
       const ids = rows.map((o) => o.id)
       const pays = await paymentSummaryByOrder(db, ids)
-      const { items: orderItems, receipt: receiptByOrder } = await orderExtras(db, ids)
+      const { items: orderItems, itemsEn: orderItemsEn, receipt: receiptByOrder } = await orderExtras(db, ids)
       const { data: docs } = ids.length ? await db.from('billing_documents').select('order_id').in('order_id', ids) : { data: [] as { order_id: string | null }[] }
       const counts = new Map<string, number>()
       for (const d of (docs ?? []) as { order_id: string | null }[]) if (d.order_id) counts.set(d.order_id, (counts.get(d.order_id) || 0) + 1)
@@ -937,6 +988,7 @@ export default async function handler(req: Request) {
           project_title: o.project_id ? titles.get(o.project_id) ?? null : null,
           documents_count: counts.get(o.id) || 0,
           items: orderItems.get(o.id) ?? [],
+          items_en: orderItemsEn.get(o.id) ?? [],
           receipt_id: receiptByOrder.get(o.id) ?? null,
           payment: pays.get(o.id) ?? null,
         })),

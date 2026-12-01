@@ -4,7 +4,7 @@ import { motion } from 'framer-motion'
 import { X, ArrowUpRight, Check, Plus, Play, CheckCircle2 } from 'lucide-react'
 import Mascot from '../sale-agent/Mascot'
 import type { CatalogItem, CatalogCopy, CartLine } from './catalog'
-import { cartLineFor, defaultPackage, formatPrice, packageLimits, packageShort, pkgLabel } from './catalog'
+import { cartLineFor, defaultPackage, formatPrice, itemLoc, packageLimits, packageShort, pkgLabel } from './catalog'
 import { localePath, useLang, useUi } from '../../lib/i18n'
 
 export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDiscuss }: {
@@ -17,6 +17,8 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
 }) {
   const lang = useLang()
   const t = useUi()
+  // Тексты товара на текущем языке (фолбэк — русский).
+  const it = itemLoc(item, lang)
   const [active, setActive] = useState(0)
   const [pkgCode, setPkgCode] = useState(() => defaultPackage(item)?.code ?? '')
   const [sent, setSent] = useState(false)
@@ -52,8 +54,8 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
         body: JSON.stringify({
           name: fName.trim().slice(0, 120),
           contact: fContact.trim().slice(0, 200),
-          interest: item.title,
-          message: 'Заказ из каталога: ' + item.title,
+          interest: it.title,
+          message: (lang === 'en' ? 'Catalog order: ' : 'Заказ из каталога: ') + it.title,
           consent: true,
           lang,
           pageUrl: typeof location !== 'undefined' ? location.href : undefined,
@@ -87,7 +89,7 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
           {showVideo ? (
             <video src={video as string} controls playsInline className="h-full w-full object-contain" />
           ) : (
-            <img src={src} alt={item.title} className="h-full w-full object-cover" />
+            <img src={src} alt={it.title} className="h-full w-full object-cover" />
           )}
         </div>
         {(images.length > 1 || !!video) && (
@@ -124,7 +126,7 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
             <span className={'rounded-full px-2.5 py-1 text-[11px] font-semibold ' + (item.kind === 'product' ? 'bg-acid/15 text-acid' : 'bg-ink-line/40 text-paper-dim')}>
               {item.kind === 'product' ? copy.products : copy.services}
             </span>
-            <h2 className="mt-3 font-display text-2xl font-bold leading-tight sm:text-3xl">{item.title}</h2>
+            <h2 className="mt-3 font-display text-2xl font-bold leading-tight sm:text-3xl">{it.title}</h2>
             {pkg ? (
               pkg.price > 0 ? (
                 <p className="mt-3 font-display text-2xl font-bold text-acid">
@@ -139,7 +141,7 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
             ) : (
               <p className="mt-3 text-sm text-paper-dim">{copy.onRequest}</p>
             )}
-            {item.description && <p className="mt-3 text-paper-dim">{item.description}</p>}
+            {it.description && <p className="mt-3 text-paper-dim">{it.description}</p>}
 
             {item.packages.length > 0 && (
               <div className="mt-5">
@@ -151,12 +153,12 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
                       <button key={p.code} type="button" role="radio" aria-checked={on} onClick={() => setPkgCode(p.code)} data-cursor-hover
                         className={'flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ' + (on ? 'border-acid bg-acid/10' : 'border-ink-line hover:border-paper-dim')}>
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold text-paper">{pkgLabel(p, item.title)}</span>
+                          <span className="block text-sm font-semibold text-paper">{pkgLabel(p, it.title, lang)}</span>
                           <span className="mt-0.5 block text-xs text-paper-dim">{packageShort(p, lang)}</span>
                         </span>
                         <span className="shrink-0 text-right">
                           <span className="block font-display text-sm font-bold text-acid">{p.price > 0 ? formatPrice(p.price, p.currency, lang) : copy.free}</span>
-                          <span className="block text-[11px] text-paper-dim">{p.price > 0 ? copy.perMonth : p.description || ''}</span>
+                          <span className="block text-[11px] text-paper-dim">{p.price > 0 ? copy.perMonth : (lang === 'en' && p.description_en ? p.description_en : p.description) || ''}</span>
                         </span>
                       </button>
                     )
@@ -195,11 +197,11 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
               </button>
             </div>
 
-            {item.advantages.length > 0 && (
+            {it.advantages.length > 0 && (
               <div className="mt-6 border-t border-ink-line pt-5">
                 <h3 className="text-xs font-semibold tracking-[0.2em] text-paper-dim uppercase">{copy.advantages}</h3>
                 <ul className="mt-3 space-y-2.5">
-                  {item.advantages.map((a, i) => (
+                  {it.advantages.map((a, i) => (
                     <li key={i} className="flex gap-2.5 text-sm">
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-acid" />
                       <span><span className="font-semibold text-paper">{a.title}</span>{a.text ? ' — ' + a.text : ''}</span>
@@ -211,22 +213,22 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
           </div>
         </div>
 
-        {(item.details || item.how_it_works.length > 0 || item.for_whom.length > 0 || item.cta_title) && (
+        {(it.details || it.how_it_works.length > 0 || it.for_whom.length > 0 || it.ctaTitle) && (
           <div className="border-t border-ink-line p-5 sm:p-7">
-            {item.details && (
+            {it.details && (
               <div className="prose-invert">
                 <h3 className="text-xs font-semibold tracking-[0.2em] text-paper-dim uppercase">{copy.details}</h3>
                 <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-paper-dim">
-                  {item.details.split(/\n\s*\n/).map((p, i) => (<p key={i}>{p}</p>))}
+                  {it.details.split(/\n\s*\n/).map((p, i) => (<p key={i}>{p}</p>))}
                 </div>
               </div>
             )}
 
-            {item.how_it_works.length > 0 && (
+            {it.how_it_works.length > 0 && (
               <div className="mt-7">
                 <h3 className="text-xs font-semibold tracking-[0.2em] text-paper-dim uppercase">{copy.howItWorks}</h3>
                 <ol className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {item.how_it_works.map((s, i) => (
+                  {it.how_it_works.map((s, i) => (
                     <li key={i} className="flex gap-3 rounded-2xl border border-ink-line bg-ink p-4">
                       <span className="font-display text-lg font-bold text-acid">{s.step || String(i + 1).padStart(2, '0')}</span>
                       <span className="text-sm"><span className="font-semibold text-paper">{s.title}</span>{s.text && <span className="block mt-1 text-paper-dim">{s.text}</span>}</span>
@@ -236,21 +238,21 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
               </div>
             )}
 
-            {item.for_whom.length > 0 && (
+            {it.for_whom.length > 0 && (
               <div className="mt-7">
                 <h3 className="text-xs font-semibold tracking-[0.2em] text-paper-dim uppercase">{copy.forWhom}</h3>
                 <ul className="mt-3 flex flex-wrap gap-2">
-                  {item.for_whom.map((w, i) => (
+                  {it.for_whom.map((w, i) => (
                     <li key={i} className="rounded-full border border-ink-line px-3.5 py-1.5 text-sm text-paper-dim">{w}</li>
                   ))}
                 </ul>
               </div>
             )}
 
-            {(item.cta_title || item.cta_text) && (
+            {(it.ctaTitle || it.ctaText) && (
               <div className="mt-8 rounded-2xl border border-acid/30 bg-acid/5 p-6">
-                {item.cta_title && <h3 className="font-display text-xl font-bold">{item.cta_title}</h3>}
-                {item.cta_text && <p className="mt-2 text-sm text-paper-dim">{item.cta_text}</p>}
+                {it.ctaTitle && <h3 className="font-display text-xl font-bold">{it.ctaTitle}</h3>}
+                {it.ctaText && <p className="mt-2 text-sm text-paper-dim">{it.ctaText}</p>}
                 {sent ? (
                   <div className="mt-5 flex items-center gap-2 rounded-xl border border-acid/40 bg-acid/10 px-4 py-3 text-sm font-semibold text-acid">
                     <CheckCircle2 className="h-5 w-5" />

@@ -31,6 +31,8 @@ export type CabinetProject = {
   public_url: string | null
   package_code: string | null
   package_title: string | null
+  /** Английское название пакета для /en/cabinet (fallback — package_title). */
+  package_title_en?: string | null
   period_end: string | null
   credits_left: number
 }
@@ -57,6 +59,8 @@ export type CabinetOrder = {
   project_title: string | null
   documents_count: number
   items: string[]
+  /** Английские названия позиций (параллельный items массив; null — перевода нет). */
+  items_en?: (string | null)[]
   receipt_id: string | null
   payment: {
     id: string

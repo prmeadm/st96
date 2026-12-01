@@ -1,7 +1,7 @@
 import { ArrowUpRight, Plus, Check } from 'lucide-react'
 import Mascot from '../sale-agent/Mascot'
 import type { CatalogItem, CatalogCopy } from './catalog'
-import { defaultPackage, formatPrice } from './catalog'
+import { defaultPackage, formatPrice, itemLoc } from './catalog'
 import type { Lang } from '../../lib/i18n'
 
 export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAdd }: {
@@ -13,6 +13,7 @@ export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAd
   onAdd: () => void
 }) {
   const pkg = defaultPackage(item)
+  const t = itemLoc(item, lang)
   const media = () => {
     if (item.mascot) {
       return (
@@ -40,7 +41,7 @@ export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAd
       )
     }
     if (src) {
-      return <img src={src} alt={item.title} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+      return <img src={src} alt={t.title} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
     }
     return (
       <div className="flex aspect-[4/3] w-full items-center justify-center bg-ink-soft font-display text-sm text-paper-dim">ST96</div>
@@ -55,8 +56,8 @@ export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAd
             {item.kind === 'product' ? copy.products : copy.services}
           </span>
         </div>
-        <h3 className="mt-3 font-display text-lg font-semibold leading-snug text-paper transition-colors group-hover:text-acid">{item.title}</h3>
-        {item.description && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-paper-dim">{item.description}</p>}
+        <h3 className="mt-3 font-display text-lg font-semibold leading-snug text-paper transition-colors group-hover:text-acid">{t.title}</h3>
+        {t.description && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-paper-dim">{t.description}</p>}
         <div className="mt-4 flex items-end justify-between gap-3 pt-1">
           <p className="font-display text-xl font-bold">
             {pkg ? (

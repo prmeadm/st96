@@ -11,7 +11,9 @@ type CatalogItem = {
   kind: 'service' | 'product'
   slug: string
   title: string
+  title_en: string | null
   description: string | null
+  description_en: string | null
   price: number | null
   currency: string
   buttons: CatalogButton[]
@@ -76,14 +78,16 @@ export default function CatalogSection({ page }: { page: string }) {
             <StaggerItem key={item.id}>
               <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-ink-line bg-ink-soft">
                 {item.media_type === 'photo' && item.media_url && (
-                  <img src={item.media_url} alt={item.title} className="aspect-video w-full object-cover" loading="lazy" />
+                  <img src={item.media_url} alt={lang === 'en' && item.title_en ? item.title_en : item.title} className="aspect-video w-full object-cover" loading="lazy" />
                 )}
                 {item.media_type === 'video' && item.media_url && (
                   <video src={item.media_url} controls playsInline className="aspect-video w-full object-cover" />
                 )}
                 <div className="flex flex-1 flex-col p-6">
-                  <h3 className="font-display text-lg font-semibold leading-snug sm:text-xl">{item.title}</h3>
-                  {item.description && <p className="mt-2 text-sm text-paper-dim">{item.description}</p>}
+                  <h3 className="font-display text-lg font-semibold leading-snug sm:text-xl">{lang === 'en' && item.title_en ? item.title_en : item.title}</h3>
+                  {(lang === 'en' && item.description_en ? item.description_en : item.description) && (
+                    <p className="mt-2 text-sm text-paper-dim">{lang === 'en' && item.description_en ? item.description_en : item.description}</p>
+                  )}
                   {item.price != null && (
                     <p className="mt-4 font-display text-2xl font-bold">
                       {item.price.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')} <span className="text-sm font-normal text-paper-dim">{t.currency}</span>
