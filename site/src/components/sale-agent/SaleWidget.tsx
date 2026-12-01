@@ -6,6 +6,7 @@ import { trackLead } from '../../lib/analytics'
 import { isInternal } from '../../lib/internal'
 import { readAdIdentifiers, readAttribution } from '../../lib/attribution'
 import { POLICY_PATH, POLICY_VERSION } from '../../../../crm/shared/data/privacy'
+import { documentsBlock, type DocFacts } from '../../../../crm/shared/cabinet/docText'
 import Mascot from './Mascot'
 
 type Msg = { role: 'user' | 'assistant' | 'system'; content: string }
@@ -250,17 +251,28 @@ export default function SaleWidget() {
   const [flash, setFlash] = useState<string | null>(null)
   const flashRef = useRef<number | null>(null)
   const accountRef = useRef<string>('')
+  const docsRef = useRef<DocFacts[]>([])
 
+  // Один раз за сессию подтягиваем кабинет: сводку и документы (только для авторизованных).
   useEffect(() => {
     if (!open || accountRef.current) return
     let alive = true
-    void (async () => {
+    const load = async (action: string) => {
       try {
-        const res = await fetch('/api/sale-agent?action=context')
-        const data = (await res.json().catch(() => ({}))) as { authorized?: boolean; text?: string }
-        if (alive && data.authorized && typeof data.text === 'string') accountRef.current = data.text.slice(0, 700)
+        const res = await fetch('/api/sale-agent?action=' + action)
+        return (await res.json().catch(() => ({}))) as Record<string, unknown>
       } catch {
-        /* гость без сессии — это нормально */
+        return {}
+      }
+    }
+    void (async () => {
+      const [ctx, docs] = await Promise.all([load('context'), load('documents')])
+      if (!alive) return
+      if (ctx.authorized && typeof ctx.text === 'string') accountRef.current = ctx.text.slice(0, 700)
+      if (docs.authorized && Array.isArray(docs.docs)) {
+        docsRef.current = (docs.docs as (DocFacts & { text?: string })[])
+          .filter((d) => !!d && typeof d.text === 'string')
+          .slice(0, 40)
       }
     })()
     return () => {
@@ -395,7 +407,9 @@ export default function SaleWidget() {
     setSlow(false)
     const slowTimer = window.setTimeout(() => setSlow(true), 6000)
     try {
-      const data = await askAgent({ messages: next, page: pathname, lang, tone, account: accountRef.current || undefined })
+      const docsCtx = documentsBlock(text, docsRef.current, { k: 2, maxChars: 1200 })
+      const account = [accountRef.current, docsCtx].filter(Boolean).join('\n\n')
+      const data = await askAgent({ messages: next, page: pathname, lang, tone, account: account || undefined })
       if (!data.reply) {
         setErr(data.error?.message || t.error)
       } else {

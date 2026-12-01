@@ -285,11 +285,59 @@ async function accountContext(req: Request): Promise<{ authorized: boolean; text
   }
 }
 
+export type AgentDoc = {
+  id: string
+  kind: string
+  number: string
+  status?: string
+  amount?: number
+  currency?: string
+  issued_at?: string | null
+  text: string
+}
+
+// Документы кабинета для агента: тот же прокси через cookie-сессию, отдаём только
+// человекочитаемый текст и реквизиты документа (без ссылок на файлы и storage-путей).
+async function accountDocuments(req: Request): Promise<{ authorized: boolean; docs: AgentDoc[] }> {
+  try {
+    const cookie = req.headers.get('cookie') || ''
+    if (!cookie) return { authorized: false, docs: [] }
+    const res = await fetch(new URL('/api/cabinet?action=documents_for_agent', req.url).toString(), {
+      headers: { cookie },
+      cache: 'no-store',
+    })
+    if (!res.ok) return { authorized: false, docs: [] }
+    const data = (await res.json().catch(() => null)) as { items?: unknown } | null
+    const items = Array.isArray(data?.items) ? (data?.items as unknown[]) : []
+    const docs: AgentDoc[] = []
+    for (const raw of items) {
+      if (!raw || typeof raw !== 'object') continue
+      const d = raw as Record<string, unknown>
+      if (typeof d.number !== 'string' || typeof d.text !== 'string') continue
+      docs.push({
+        id: String(d.id || ''),
+        kind: String(d.kind || ''),
+        number: d.number,
+        status: typeof d.status === 'string' ? d.status : undefined,
+        amount: typeof d.amount === 'number' ? d.amount : undefined,
+        currency: typeof d.currency === 'string' ? d.currency : undefined,
+        issued_at: typeof d.issued_at === 'string' ? d.issued_at : null,
+        text: d.text.slice(0, 600),
+      })
+      if (docs.length >= 40) break
+    }
+    return { authorized: true, docs }
+  } catch {
+    return { authorized: false, docs: [] }
+  }
+}
+
 export default async function handler(req: Request): Promise<Response> {
   const url0 = new URL(req.url)
   if (req.method === 'GET') {
     // контекст кабинета — чтение, разрешаем коротким GET из виджета
     if ((url0.searchParams.get('action') || '') === 'context') return json(await accountContext(req))
+    if ((url0.searchParams.get('action') || '') === 'documents') return json(await accountDocuments(req))
     return json({ ok: true, name: 'ST96 Sale AI-agent' })
   }
   if (req.method !== 'POST') return json({ error: { code: 'method_not_allowed' } }, 405)
@@ -310,6 +358,7 @@ export default async function handler(req: Request): Promise<Response> {
       chips: ['Что вы делаете?', 'Сколько стоит?', 'Сроки', 'Связаться'],
     })
   if (action === 'context') return json(await accountContext(req))
+  if (action === 'documents') return json(await accountDocuments(req))
   if (action === 'event' || action === 'lead') return json({ ok: true })
   if (action !== 'chat') return json({ error: { code: 'bad_action' } }, 400)
 
@@ -327,7 +376,8 @@ export default async function handler(req: Request): Promise<Response> {
 
   const tone = typeof body.tone === 'string' && TONES[body.tone] ? body.tone : 'friendly'
   const page = typeof body.page === 'string' ? body.page.slice(0, 120) : '/'
-  const account = typeof body.account === 'string' ? body.account.slice(0, 700) : ''
+  // сводка кабинета (≤700) + релевантные документы (≤1200) — общий предел 2600 как в Rust-ядре
+  const account = typeof body.account === 'string' ? body.account.slice(0, 2600) : ''
   const core = await agentCore(req, tail, tone, page, account)
   if (core) return json({ reply: core.reply, chips: core.chips, actions: core.actions })
 

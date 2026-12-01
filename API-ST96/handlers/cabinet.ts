@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { readSession } from '../../crm/server/authSession.js'
+import { renderDocumentText, type DocFacts, type DocKind } from '../../crm/shared/cabinet/docText'
 import type {
   CabinetBootstrap,
   CabinetDocument,
@@ -946,6 +947,65 @@ export default async function handler(req: Request) {
         })),
         total: count ?? rows.length,
       })
+    }
+
+    // Документы для AI-агента: те же данные, что в PDF, но текстом (без файлов и id-ов storage).
+    if (action === 'documents_for_agent') {
+      const profile = await loadProfile(db, user.id)
+      if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
+      const { data } = await db
+        .from('billing_documents')
+        .select('id, kind, number, status, amount, currency, issued_at, order_id, meta')
+        .eq('client_id', profile.client_id)
+        .neq('status', 'void')
+        .order('created_at', { ascending: false })
+        .limit(60)
+      const rows = (data ?? []) as {
+        id: string
+        kind: DocKind
+        number: string
+        status: string
+        amount: number
+        currency: string
+        issued_at: string | null
+        order_id: string | null
+        meta: Record<string, unknown> | null
+      }[]
+      const orderIds = Array.from(new Set(rows.map((d) => d.order_id).filter((id): id is string => !!id)))
+      const empty = { data: [] as unknown[] }
+      const [ordersRes, itemsRes] = orderIds.length
+        ? await Promise.all([
+            db.from('orders').select('id, number, expires_at').in('id', orderIds),
+            db.from('order_items').select('order_id, title, quantity, amount').in('order_id', orderIds),
+          ])
+        : [empty, empty]
+      const orders = new Map(
+        ((ordersRes.data ?? []) as { id: string; number: string; expires_at: string | null }[]).map((o) => [o.id, o]),
+      )
+      const items = new Map<string, { title: string; quantity: number; amount: number }[]>()
+      for (const i of (itemsRes.data ?? []) as { order_id: string; title: string; quantity: number; amount: number }[]) {
+        const list = items.get(i.order_id) ?? []
+        list.push({ title: String(i.title || '').slice(0, 120), quantity: Number(i.quantity) || 1, amount: Number(i.amount) || 0 })
+        items.set(i.order_id, list)
+      }
+      const mapped = rows.map((d) => {
+        const order = d.order_id ? orders.get(d.order_id) : undefined
+        const facts: DocFacts = {
+          id: d.id,
+          kind: d.kind,
+          number: d.number,
+          status: d.status,
+          amount: Number(d.amount),
+          currency: d.currency || 'BYN',
+          issued_at: d.issued_at,
+          order_number: order?.number ?? null,
+          expires_at: order?.expires_at ?? null,
+          items: d.order_id ? items.get(d.order_id) ?? [] : [],
+          legacy: !!d.meta?.legacy,
+        }
+        return { ...facts, text: renderDocumentText(facts) }
+      })
+      return json({ items: mapped, total: mapped.length })
     }
 
     if (action === 'document_url') {
