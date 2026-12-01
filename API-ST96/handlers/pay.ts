@@ -85,7 +85,8 @@ export default async function handler(req: Request) {
         // Уже есть готовая ссылка — отдаём её (повторный клик по «Оплатить» не плодит заказы в банке).
         if (existing.form_url) return json({ id: existing.id, url: existing.form_url, status: existing.status })
         // Прошлая попытка не дала ссылку (упала/отменена) — освобождаем ключ, чтобы клиент мог повторить.
-        await db.from('payments').update({ idempotency_key: null }).eq('id', existing.id)
+        const clearRes = await db.from('payments').update({ idempotency_key: null }).eq('id', existing.id)
+        if (clearRes.error) return json({ error: 'retry_failed', message: 'Не удалось освободить предыдущий платёж, попробуйте ещё раз' }, 500)
       }
     }
 

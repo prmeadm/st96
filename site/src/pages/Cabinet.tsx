@@ -617,7 +617,8 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       setSummary(sum)
       // Физлицо платит сразу: регистрируем платёж в банке и уводим на платёжную страницу.
       // Юрлицо — по счёту (без онлайн-оплаты). Если не успел — кнопка «Оплатить» в заявке.
-      if (payer === 'individual' && data.order.amount > 0) {
+      // Банк принимает от 1 BYN (MIN_MINOR в pay.ts) — меньшие суммы в онлайн-оплату не уводим.
+      if (payer === 'individual' && data.order.amount >= 1) {
         await startPayment(data.order)
       }
     } catch (e) {
@@ -1149,7 +1150,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                   <p className="mt-1 text-sm text-paper-dim">
                     {money(o.amount)} · {o.payer_type === 'legal' ? t.legalShort : t.individualShort} · {t.documentsCount}: {o.documents_count}
                   </p>
-                  {o.amount > 0 && o.status !== 'canceled' && o.status !== 'paid' && (
+                  {o.amount >= 1 && o.status !== 'canceled' && o.status !== 'paid' && (
                     <button
                       type="button"
                       className="mt-3 inline-flex items-center gap-2 rounded-full bg-acid px-4 py-2 text-sm font-semibold text-ink transition hover:bg-acid-hover disabled:opacity-60"
