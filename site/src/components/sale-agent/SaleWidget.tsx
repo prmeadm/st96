@@ -744,6 +744,7 @@ export default function SaleWidget() {
         new Set([
           lang === 'ru' ? 'Что у меня в кабинете?' : 'What is in my account?',
           lang === 'ru' ? 'Мои счета' : 'My invoices',
+          lang === 'ru' ? 'Как оплатить счёт' : 'How to pay an invoice',
           ...chips,
         ]),
       ).slice(0, 4)
