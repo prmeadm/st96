@@ -179,6 +179,7 @@ export default function SaleWidget() {
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const [slow, setSlow] = useState(false)
   const [chips, setChips] = useState<string[]>(t.chips)
   const [err, setErr] = useState<string | null>(null)
   const [stream, setStream] = useState<{ text: string; shown: number } | null>(null)
@@ -373,6 +374,8 @@ export default function SaleWidget() {
     const next: Msg[] = [...msgs.filter((m) => m.role !== 'system'), { role: 'user', content: text }]
     setMsgs(next)
     setBusy(true)
+    setSlow(false)
+    const slowTimer = window.setTimeout(() => setSlow(true), 6000)
     try {
       const data = await askAgent({ messages: next, page: pathname, lang, tone })
       if (!data.reply) {
@@ -387,6 +390,8 @@ export default function SaleWidget() {
     } catch {
       setErr(t.error)
     } finally {
+      window.clearTimeout(slowTimer)
+      setSlow(false)
       setBusy(false)
     }
   }
@@ -673,7 +678,7 @@ export default function SaleWidget() {
             <span className="st96-sa-dot h-1.5 w-1.5 rounded-full bg-acid" />
             <span className="st96-sa-dot st96-sa-dot2 h-1.5 w-1.5 rounded-full bg-acid" />
             <span className="st96-sa-dot st96-sa-dot3 h-1.5 w-1.5 rounded-full bg-acid" />
-            <span className="ml-1 text-[11px]">{t.thinking}…</span>
+            <span className="ml-1 text-[11px]">{slow ? (lang === "ru" ? "собираю ответ, ещё пара секунд" : "still writing, a few more seconds") : t.thinking + "…"}</span>
           </div>
         )}
         {err && <div className="st96-sa-in mr-auto max-w-[92%] rounded-2xl border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 text-[11px] text-red-300">{err}</div>}
