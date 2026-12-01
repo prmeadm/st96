@@ -2,7 +2,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { readSession } from '../../crm/server/authSession.js'
-import { paymentSummaryByOrder } from '../../crm/server/paymentSummary.js'
+import { paymentSummaryByOrder, type PaymentSummary } from '../../crm/server/paymentSummary.js'
 import { notifyOrderCreated } from '../../crm/server/notifyAdmins.js'
 import { renderDocumentText, type DocFacts, type DocKind } from '../../crm/shared/cabinet/docText'
 import type {
@@ -38,6 +38,30 @@ const adminDb = (): Db | null => {
 }
 
 type AuthUser = { id: string; email?: string; user_metadata?: Record<string, unknown> }
+
+// Страховка от рассинхронизации: банк подтвердил оплату, а заказ остался в pending_payment
+// (например, старый деплой без автоподтверждения или сбой confirmOrderPaid). Кабинет не должен
+// показывать «Ждёт оплаты» и кнопку «Оплатить» у оплаченной заявки — подтягиваем статус заказа.
+async function reconcilePaidOrders<T extends { id: string; status: string }>(
+  db: Db,
+  rows: T[],
+  payments: Map<string, PaymentSummary>,
+): Promise<void> {
+  const toFix = rows.filter((o) => o.status === 'pending_payment' && payments.get(o.id)?.status === 'paid')
+  if (!toFix.length) return
+  await Promise.all(
+    toFix.map(async (o) => {
+      const paidAt = payments.get(o.id)?.paid_at ?? new Date().toISOString()
+      const { error } = await db
+        .from('orders')
+        .update({ status: 'paid', paid_at: paidAt })
+        .eq('id', o.id)
+        .eq('status', 'pending_payment')
+      // Если параллельный запрос уже перевёл заказ — не перетираем и показываем актуальный статус.
+      if (!error) o.status = 'paid'
+    }),
+  )
+}
 
 async function getUser(req: Request): Promise<AuthUser | null> {
   // 1) новая cookie-сессия: браузер не видит Supabase (supabase.co, anon-ключ, sb- токен).
@@ -446,6 +470,7 @@ async function summary(db: Db, profile: CabinetProfile): Promise<CabinetSummary>
   }
   const projectTitleById = new Map(projects.map((p) => [p.id, p.title]))
   const payments = await paymentSummaryByOrder(db, orderIds)
+  await reconcilePaidOrders(db, orderRows, payments)
   const { items: orderItems, itemsEn: orderItemsEn, receipt: receiptByOrder } = await orderExtras(db, orderIds)
   const orders: CabinetOrder[] = orderRows.map((o) => ({
     id: o.id,
@@ -974,6 +999,7 @@ export default async function handler(req: Request) {
       const rows = (data ?? []) as { id: string; number: string; kind: string; status: string; amount: number; currency: string; payer_type: string; created_at: string; expires_at: string; project_id: string | null }[]
       const ids = rows.map((o) => o.id)
       const pays = await paymentSummaryByOrder(db, ids)
+      await reconcilePaidOrders(db, rows, pays)
       const { items: orderItems, itemsEn: orderItemsEn, receipt: receiptByOrder } = await orderExtras(db, ids)
       const { data: docs } = ids.length ? await db.from('billing_documents').select('order_id').in('order_id', ids) : { data: [] as { order_id: string | null }[] }
       const counts = new Map<string, number>()

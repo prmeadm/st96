@@ -143,6 +143,9 @@ const T = {
     disable: 'Выключить',
     myRequests: 'Мои заявки',
     requestsEmpty: 'Заявок пока нет.',
+    paidStatus: 'Оплачено',
+    activationPending: 'Ожидает активации',
+    activationHint: 'Заявка оплачена. Активируется администратором в ближайшее рабочее время.',
     documentsCount: 'документов',
     payNow: 'Оплатить',
     payStarting: 'Готовим оплату…',
@@ -258,6 +261,9 @@ const T = {
     disable: 'Disable',
     myRequests: 'My requests',
     requestsEmpty: 'No requests yet.',
+    paidStatus: 'Paid',
+    activationPending: 'Awaiting activation',
+    activationHint: 'Payment received. It is activated by an administrator during the next business hours.',
     documentsCount: 'documents',
     payNow: 'Pay now',
     payStarting: 'Preparing payment…',
@@ -327,7 +333,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const date = (s: string | null) => fmtDate(s, locale)
   const orderStatusLabel = (status: string) =>
     (lang === 'ru'
-      ? { pending_payment: 'Ждёт оплаты', paid: 'Оплачен', fulfilled: 'Выполнен', cancelled: 'Отменён', expired: 'Истёк' }
+      ? { pending_payment: 'Ждёт оплаты', paid: 'Оплачено', fulfilled: 'Выполнен', cancelled: 'Отменён', expired: 'Истёк' }
       : { pending_payment: 'Awaiting payment', paid: 'Paid', fulfilled: 'Fulfilled', cancelled: 'Cancelled', expired: 'Expired' })[status] ?? status
   // Статусы задач поддержки (crm.support_jobs.status) — коды в БД, подписи на языке страницы.
   const jobStatusLabel = (status: string) =>
@@ -343,6 +349,32 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     p && p.status === 'paid'
       ? (lang === 'ru' ? 'Оплачено картой' : 'Paid by card') + ' · ' + money(p.amount_minor / 100) + ' · ' + date(p.paid_at)
       : null
+  // Заявка оплачена, но активация ещё не выполнена: показываем «Оплачено · Ожидает активации»
+  // с подсказкой. Проверка payment.status — страховка, если заказ ещё не перевели в paid на сервере.
+  const isOrderPaid = (o: { status: string; payment: PaymentRef | null }) =>
+    o.status === 'paid' || o.status === 'fulfilled' || o.payment?.status === 'paid'
+  const orderStatusNode = (o: { status: string; payment: PaymentRef | null }) => {
+    const awaitingActivation = o.status === 'paid' || (o.status === 'pending_payment' && o.payment?.status === 'paid')
+    if (!awaitingActivation) return <span className="text-xs text-paper-dim">{orderStatusLabel(o.status)}</span>
+    return (
+      <span
+        tabIndex={0}
+        title={t.activationHint}
+        className="group relative inline-flex cursor-help items-center rounded text-xs text-paper-dim focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid"
+      >
+        <span>
+          {t.paidStatus} ·{' '}
+          <span className="border-b border-dotted border-paper-dim/60 pb-px">{t.activationPending}</span>
+        </span>
+        <span
+          role="tooltip"
+          className="pointer-events-none absolute right-0 top-full z-30 mt-2 w-[min(260px,calc(100vw-2rem))] rounded-xl border border-ink-line bg-ink-soft px-3 py-2 text-left text-xs font-normal leading-relaxed text-paper opacity-0 shadow-2xl transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 max-sm:hidden"
+        >
+          {t.activationHint}
+        </span>
+      </span>
+    )
+  }
   const [session, setSession] = useState<AuthUser | null>(null)
   const [sessionReady, setSessionReady] = useState(false)
   const navigate = useNavigate()
@@ -1085,7 +1117,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                     <div key={o.id} className="rounded-2xl border border-ink-line bg-ink-soft p-4">
                       <div className="flex items-center justify-between gap-3">
                         <p className="font-display text-sm font-semibold">{o.number}</p>
-                        <span className="text-xs text-paper-dim">{orderStatusLabel(o.status)}</span>
+                        {orderStatusNode(o)}
                       </div>
                       <p className="mt-1 text-sm text-paper-dim">
                         {money(o.amount)} · {o.payer_type === 'legal' ? t.legalShort : t.individualShort}
@@ -1189,7 +1221,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                 <div key={o.id} className="rounded-2xl border border-ink-line bg-ink-soft p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-display text-sm font-semibold">{o.number}</p>
-                    <span className="text-xs text-paper-dim">{orderStatusLabel(o.status)} · {date(o.created_at)}</span>
+                    <span className="text-right text-xs text-paper-dim">{orderStatusNode(o)} · {date(o.created_at)}</span>
                   </div>
                   <p className="mt-1 text-sm text-paper-dim">
                     {money(o.amount)} · {o.payer_type === 'legal' ? t.legalShort : t.individualShort} · {t.documentsCount}: {o.documents_count}
@@ -1209,7 +1241,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                       {lang === 'ru' ? 'Скачать чек' : 'Download receipt'}
                     </button>
                   )}
-                  {o.amount >= 1 && o.status === 'pending_payment' && o.payer_type === 'individual' && (
+                  {o.amount >= 1 && !isOrderPaid(o) && o.status === 'pending_payment' && o.payer_type === 'individual' && (
                     <button
                       type="button"
                       className="mt-3 inline-flex items-center gap-2 rounded-full bg-acid px-4 py-2 text-sm font-semibold text-ink transition hover:bg-acid-hover disabled:opacity-60"
