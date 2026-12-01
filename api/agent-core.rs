@@ -281,6 +281,8 @@ async fn handler(req: Request) -> Result<Value, Error> {
     };
 
     let account = clean(&input.account, 700);
+    // страница приходит из браузера: режем так же, как TS-прокси (иначе прямой POST раздувает промпт)
+    let page: String = input.page.chars().take(120).collect();
     let mut msgs: Vec<InMsg> = input
         .messages
         .into_iter()
@@ -303,7 +305,7 @@ async fn handler(req: Request) -> Result<Value, Error> {
     let url = format!("{}/chat/completions", base.trim_end_matches('/'));
 
     let mut wire: Vec<Value> = Vec::with_capacity(msgs.len() + 1);
-    wire.push(json!({ "role": "system", "content": system_prompt(&input.tone, &input.page, &account) }));
+    wire.push(json!({ "role": "system", "content": system_prompt(&input.tone, &page, &account) }));
     for m in &msgs {
         let role = if m.role == "assistant" { "assistant" } else { "user" };
         let content: String = m.content.chars().take(MAX_CHARS).collect();
