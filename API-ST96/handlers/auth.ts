@@ -102,9 +102,10 @@ export default async function handler(req: Request) {
 
   if (req.method !== 'POST') return json({ error: { code: 'method_not_allowed', message: 'Method not allowed' } }, 405)
 
-  let body: Record<string, unknown>
+  let body: Record<string, unknown> = {}
   try {
-    body = (await req.json()) as Record<string, unknown>
+    const raw = await req.text()
+    if (raw) body = JSON.parse(raw) as Record<string, unknown>
   } catch {
     return json({ error: { code: 'invalid_json', message: 'Invalid JSON' } }, 400)
   }
