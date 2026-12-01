@@ -5,17 +5,28 @@ import { dbSchema } from '../../crm/server/env.js'
 export const config = { runtime: 'edge' }
 
 type CatalogButton = { label: string; action: 'cart' | 'discuss' | 'link'; href?: string }
-type CatalogItem = {
+type Advantage = { title: string; text: string }
+type HowStep = { step: string; title: string; text: string }
+export type CatalogItem = {
   id: string
   kind: 'service' | 'product'
   slug: string
   title: string
   description: string | null
+  details: string | null
   price: number | null
   currency: string
   buttons: CatalogButton[]
   media_type: 'photo' | 'video' | null
   media_url: string | null
+  gallery: string[]
+  video_url: string | null
+  advantages: Advantage[]
+  how_it_works: HowStep[]
+  for_whom: string[]
+  cta_title: string | null
+  cta_text: string | null
+  mascot: boolean
   page: string
   sort: number
 }
@@ -30,16 +41,42 @@ export default async function handler(req: Request) {
     const params = new URL(req.url).searchParams
     const page = params.get('page') ?? ''
     const kind = params.get('kind') ?? ''
+    const search = (params.get('search') ?? '').trim()
     const db = createClient(url, key, { db: { schema: dbSchema() }, auth: { persistSession: false, autoRefreshToken: false } })
-    let q = db.from('catalog_items').select('id, kind, slug, title, description, price, currency, buttons, media_type, media_url, page, sort').eq('active', true).order('sort', { ascending: true }).order('created_at', { ascending: true })
+    let q = db.from('catalog_items')
+      .select('id, kind, slug, title, description, details, price, currency, buttons, media_type, media_url, gallery, video_url, advantages, how_it_works, for_whom, cta_title, cta_text, mascot, page, sort')
+      .eq('active', true)
+      .order('sort', { ascending: true })
+      .order('created_at', { ascending: true })
     if (page) q = q.eq('page', page)
     if (kind === 'service' || kind === 'product') q = q.eq('kind', kind)
+    if (search) q = q.or(`title.ilike.%${search}%,description.ilike.%${search}%,slug.ilike.%${search}%`)
     const { data } = await q
     const rows = ((data ?? []) as Record<string, unknown>[]).map((r) => normalize(r))
     return json({ items: rows }, 200)
   } catch {
     return json({ items: [] }, 200)
   }
+}
+
+function strArray(r: unknown): string[] {
+  if (!Array.isArray(r)) return []
+  return r.filter((x): x is string => typeof x === 'string' && !!x)
+}
+
+function objArray<T extends { title?: unknown; text?: unknown; step?: unknown }>(r: unknown): T[] {
+  if (!Array.isArray(r)) return []
+  const out: T[] = []
+  for (const x of r) {
+    if (typeof x !== 'object' || x === null) continue
+    const o = x as Record<string, unknown>
+    out.push({
+      ...(typeof o.title === 'string' ? { title: o.title } : {}),
+      ...(typeof o.text === 'string' ? { text: o.text } : {}),
+      ...(typeof o.step === 'string' ? { step: o.step } : {}),
+    } as T)
+  }
+  return out
 }
 
 function normalize(r: Record<string, unknown>): CatalogItem {
@@ -61,11 +98,20 @@ function normalize(r: Record<string, unknown>): CatalogItem {
     slug: String(r.slug ?? ''),
     title: String(r.title ?? ''),
     description: typeof r.description === 'string' ? r.description : null,
+    details: typeof r.details === 'string' ? r.details : null,
     price: r.price == null ? null : Number(r.price),
     currency: typeof r.currency === 'string' && r.currency ? r.currency : 'BYN',
     buttons,
     media_type: r.media_type === 'photo' || r.media_type === 'video' ? r.media_type : null,
     media_url: typeof r.media_url === 'string' ? r.media_url : null,
+    gallery: strArray(r.gallery),
+    video_url: typeof r.video_url === 'string' ? r.video_url : null,
+    advantages: objArray<Advantage>(r.advantages),
+    how_it_works: objArray<HowStep>(r.how_it_works),
+    for_whom: strArray(r.for_whom),
+    cta_title: typeof r.cta_title === 'string' ? r.cta_title : null,
+    cta_text: typeof r.cta_text === 'string' ? r.cta_text : null,
+    mascot: r.mascot === true,
     page: String(r.page ?? ''),
     sort: Number(r.sort ?? 0),
   }

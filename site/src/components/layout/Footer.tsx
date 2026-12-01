@@ -67,6 +67,11 @@ export default function Footer() {
                   </Link>
                 </li>
                 <li>
+                  <Link to={localePath(lang, '/catalog')} className="text-paper-dim transition-colors hover:text-paper" data-cursor-hover>
+                    {t.catalogNav}
+                  </Link>
+                </li>
+                <li>
                   <a
                     href="#lead"
                     onClick={goToLead}

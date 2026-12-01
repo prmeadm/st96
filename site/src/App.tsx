@@ -6,6 +6,7 @@ import Layout from './components/layout/Layout'
 import CustomCursor from './components/ui/CustomCursor'
 import Home from './pages/Home'
 import ServicePage from './pages/ServicePage'
+import CatalogPage from './pages/CatalogPage'
 import PrivacyRoute from './pages/PrivacyRoute'
 import Cabinet from './pages/Cabinet'
 import Auth from './pages/Auth'
@@ -50,6 +51,8 @@ function App() {
           <Route path="/en/succes" element={<Succes lang="en" />} />
           <Route path="/cabinet" element={<Cabinet />} />
           <Route path="/en/cabinet" element={<Cabinet lang="en" />} />
+          <Route path="/catalog" element={<CatalogPage />} />
+          <Route path="/en/catalog" element={<CatalogPage />} />
           <Route path="/en/:slug" element={<ServicePage />} />
           <Route path="/:slug" element={<ServicePage />} />
         </Routes>
