@@ -38,7 +38,7 @@ export default function CatalogPage() {
     const needle = q.trim().toLowerCase()
     return list.filter((it) =>
       (!kind || it.kind === kind)
-      && (!needle || (it.title + ' ' + (it.description ?? '') + ' ' + it.slug).toLowerCase().includes(needle)),
+      && (!needle || [it.title, it.title_en, it.description, it.description_en, it.slug].filter(Boolean).join(' ').toLowerCase().includes(needle)),
     )
   }, [items, kind, q])
 

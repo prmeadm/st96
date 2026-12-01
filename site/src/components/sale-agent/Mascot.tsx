@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useLang } from '../../lib/i18n'
 
 export type MascotMood = 'idle' | 'typing' | 'agree' | 'error' | 'speaking'
 export type MascotTheme = 'acid' | 'ink'
@@ -194,6 +195,8 @@ export default function Mascot({
   const [gaze, setGaze] = useState({ x: 0, y: 0 })
   const [hover, setHover] = useState(false)
   const [pop, setPop] = useState(false)
+  // Подпись для скринридеров на языке страницы (EN-страницы без кириллицы).
+  const lang = useLang()
 
   useEffect(() => {
     if (!interactive || typeof window === 'undefined') return
@@ -230,7 +233,7 @@ export default function Mascot({
       viewBox="0 0 320 320"
       className={'m96-root ' + (hover ? 'm96-hover ' : '') + (pop ? 'm96-pop ' : '') + className}
       role="img"
-      aria-label="AI-агент ST96"
+      aria-label={lang === 'en' ? 'ST96 AI agent' : 'AI-агент ST96'}
       onPointerEnter={() => interactive && setHover(true)}
       onPointerLeave={() => {
         if (!interactive) return

@@ -94,7 +94,12 @@ async function fetchRows(db: any, select: string, page: string, kind: string, se
       .order('created_at', { ascending: true })
     if (page) q = q.eq('page', page)
     if (kind === 'service' || kind === 'product') q = q.eq('kind', kind)
-    if (search) q = q.or(`title.ilike.%${search}%,description.ilike.%${search}%,slug.ilike.%${search}%`)
+    if (search) {
+      // Поиск по обоим языкам: на /en/catalog клиент ищет «store», а поле называется description_en.
+      const parts = [`title.ilike.%${search}%`, `description.ilike.%${search}%`, `slug.ilike.%${search}%`]
+      if (sel.includes('title_en')) parts.push(`title_en.ilike.%${search}%`, `description_en.ilike.%${search}%`)
+      q = q.or(parts.join(','))
+    }
     return q
   }
   const { data } = await run(select)

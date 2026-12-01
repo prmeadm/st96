@@ -340,6 +340,12 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     (lang === 'ru'
       ? { out_of_scope: 'вне задачи', failed: 'ошибка', awaiting_confirmation: 'ждёт подтверждения', deployed: 'выполнено', clarify: 'уточнение', thanks: 'без доработок', awaiting_payment: 'ждёт оплаты' }
       : { out_of_scope: 'out of scope', failed: 'failed', awaiting_confirmation: 'awaiting confirmation', deployed: 'deployed', clarify: 'needs clarification', thanks: 'no action needed', awaiting_payment: 'awaiting payment' })[status] ?? status
+  // Номера документов: префиксы СЧ/АКТ/ЧЕК/АРХ — часть русской нумерации, на EN показываем
+  // транслит (INV/ACT/RCPT/ARC). БД и PDF не меняются: в счёте/акте остаётся исходный номер.
+  const docNo = (n: string) =>
+    lang === 'en'
+      ? n.replace(/^СЧ-/, 'INV-').replace(/^АКТ-/, 'ACT-').replace(/^ЧЕК-/, 'RCPT-').replace(/^АРХ-/, 'ARC-')
+      : n
   // Позиции заказа: для EN — актуальные английские названия из БД, иначе снимок/карта.
   const localizedItems = (o: OrderItem) => {
     if (lang !== 'en' || !o.items?.length) return o.items.join(', ')
@@ -1142,7 +1148,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                   {summary.documents_recent.map((d) => (
                     <div key={d.id} className="rounded-2xl border border-ink-line bg-ink-soft p-4">
                       <div className="flex items-center justify-between gap-3">
-                        <p className="font-display text-sm font-semibold">{d.number}</p>
+                        <p className="font-display text-sm font-semibold">{docNo(d.number)}</p>
                         <span className="text-xs text-paper-dim">{d.kind === 'invoice' ? t.invoice : d.kind === 'act' ? t.act : t.receipt}</span>
                       </div>
                       <p className="mt-1 text-sm text-paper-dim">
@@ -1269,7 +1275,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
               {docsList.map((d) => (
                 <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink-line bg-ink-soft p-4">
                   <div>
-                    <p className="font-display text-sm font-semibold">{d.number}</p>
+                    <p className="font-display text-sm font-semibold">{docNo(d.number)}</p>
                     <p className="mt-1 text-xs text-paper-dim">
                       {d.kind === 'invoice' ? t.invoice : d.kind === 'act' ? t.act : t.receipt} · {money(d.amount)} ·{' '}
                       {d.status === 'issued' ? t.ready : d.status === 'void' ? t.voided : t.preparing}
