@@ -48,12 +48,23 @@ fn normalize_page(page: &str) -> &str {
     if p.is_empty() { "/" } else { p }
 }
 
+/// Якоря, реально существующие на странице (см. ServicePage.tsx: блоки рендерятся условно).
+const PAGE_ANCHORS: &[(&str, &[&str])] = &[
+    ("/", &["#services", "#catalog", "#process", "#lead"]),
+    ("/producing", &["#offers", "#process", "#catalog", "#lead"]),
+    ("/ai", &["#ai-solutions", "#process", "#catalog", "#lead"]),
+    ("/support", &["#pricing", "#process", "#catalog", "#lead"]),
+    ("/promotion", &["#process", "#catalog", "#lead"]),
+    ("/production", &["#process", "#catalog", "#lead"]),
+];
+
 fn anchors_list(page: &str) -> &'static [&'static str] {
-    if normalize_page(page) == "/" {
-        &["#services", "#catalog", "#process", "#lead"]
-    } else {
-        &["#pricing", "#offers", "#ai-solutions", "#process", "#catalog", "#lead"]
-    }
+    let p = normalize_page(page);
+    PAGE_ANCHORS
+        .iter()
+        .find(|(slug, _)| *slug == p)
+        .map(|(_, list)| *list)
+        .unwrap_or(&[])
 }
 
 fn anchors_for(page: &str) -> String {
@@ -160,12 +171,10 @@ fn ensure_price_actions(mut actions: Vec<Value>, page: &str, last_user: &str) ->
         }
         return actions;
     }
-    if here == "/" {
-        if actions.len() + 2 <= MAX_ACTIONS {
-            actions.push(json!({ "type": "navigate", "path": "/support" }));
-            actions.push(json!({ "type": "highlight", "target": "#pricing" }));
-        }
-    } else if here == "/support" && actions.len() < MAX_ACTIONS {
+    if anchors_list(page).contains(&"#pricing") && actions.len() < MAX_ACTIONS {
+        actions.push(json!({ "type": "highlight", "target": "#pricing" }));
+    } else if here != "/support" && actions.len() + 2 <= MAX_ACTIONS {
+        actions.push(json!({ "type": "navigate", "path": "/support" }));
         actions.push(json!({ "type": "highlight", "target": "#pricing" }));
     }
     actions

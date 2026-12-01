@@ -247,39 +247,47 @@ export default function SaleWidget() {
 
   function runActions(list: Act[]) {
     // если агент сначала ведёт на другую страницу — якорные действия ждём её отрисовки
-    const navDelay = list.some((x) => x && x.type === 'navigate') ? 1100 : 300
+    const navDelay = list.some((x) => x && x.type === 'navigate') ? 900 : 250
     for (const a of list.slice(0, 3)) {
       if (!a || typeof a !== 'object') continue
       if (a.type === 'navigate' && typeof a.path === 'string' && a.path !== pathname) {
         note(t.actOpen + ' ' + a.path)
         navigate(a.path)
-      } else if (a.type === 'scroll' && typeof a.target === 'string') {
-        note(t.actOpen + ' ' + a.target)
-        setTimeout(() => {
-          try {
-            document.querySelector(a.target as string)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          } catch {
-            /* ignore */
-          }
-        }, navDelay)
-      } else if (a.type === 'highlight' && typeof a.target === 'string') {
-        note(t.actOpen + ' ' + a.target)
-        setTimeout(() => {
-          try {
-            const el = document.querySelector(a.target as string)
-            el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-            el?.classList.add('st96-sa-hl')
-            window.setTimeout(() => el?.classList.remove('st96-sa-hl'), 2600)
-          } catch {
-            /* ignore */
-          }
-        }, navDelay)
+      } else if ((a.type === 'scroll' || a.type === 'highlight') && typeof a.target === 'string') {
+        const target = a.target
+        const mode = a.type
+        note(t.actOpen + ' ' + target)
+        // ждём, пока блок появится: после перехода страница может дорисовываться
+        whenAnchor(target, navDelay, (el) => {
+          el.scrollIntoView({ behavior: 'smooth', block: mode === 'highlight' ? 'center' : 'start' })
+          if (mode !== 'highlight') return
+          el.classList.add('st96-sa-hl')
+          window.setTimeout(() => el.classList.remove('st96-sa-hl'), 2600)
+        })
       } else if (a.type === 'lead') {
         if (typeof a.name === 'string' && a.name) setFName(a.name.slice(0, 120))
         if (typeof a.contact === 'string' && a.contact) setFContact(a.contact.slice(0, 200))
         setView('lead')
       }
     }
+  }
+
+  function whenAnchor(target: string, delay: number, run: (el: Element) => void) {
+    const started = Date.now()
+    const tick = () => {
+      let el: Element | null = null
+      try {
+        el = document.querySelector(target)
+      } catch {
+        el = null
+      }
+      if (el) {
+        run(el)
+        return
+      }
+      if (Date.now() - started < 3200) window.setTimeout(tick, 150)
+    }
+    window.setTimeout(tick, delay)
   }
 
   function speak(text: string) {

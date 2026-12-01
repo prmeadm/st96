@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ensurePriceActions, parseActions } from '../../API-ST96/handlers/sale-agent'
+import { ensurePriceActions, PAGE_ANCHORS, parseActions } from '../../API-ST96/handlers/sale-agent'
 
 test('actions: navigate только из белого списка', () => {
   assert.deepEqual(parseActions([{ type: 'navigate', path: '/support' }], '/'), [{ type: 'navigate', path: '/support' }])
@@ -62,4 +62,45 @@ test('ensurePriceActions: не трогает, если действие ест�
   assert.deepEqual(ensurePriceActions(nav, '/', 'сколько стоит?'), nav)
   assert.deepEqual(ensurePriceActions([], '/', 'привет'), [])
   assert.deepEqual(ensurePriceActions([], '/privacy', 'что тут?'), [])
+})
+
+test('actions: кросс-сервисные якоря ведут на нужную услугу', () => {
+  assert.deepEqual(parseActions([{ type: 'highlight', target: '#pricing' }], '/producing'), [
+    { type: 'navigate', path: '/support' },
+    { type: 'highlight', target: '#pricing' },
+  ])
+  assert.deepEqual(parseActions([{ type: 'highlight', target: '#offers' }], '/support'), [
+    { type: 'navigate', path: '/producing' },
+    { type: 'highlight', target: '#offers' },
+  ])
+  assert.deepEqual(parseActions([{ type: 'highlight', target: '#ai-solutions' }], '/producing'), [
+    { type: 'navigate', path: '/ai' },
+    { type: 'highlight', target: '#ai-solutions' },
+  ])
+  assert.deepEqual(parseActions([{ type: 'highlight', target: '#pricing' }], '/promotion'), [
+    { type: 'navigate', path: '/support' },
+    { type: 'highlight', target: '#pricing' },
+  ])
+})
+
+test('ensurePriceActions: со страниц без блока цен ведёт на /support', () => {
+  assert.deepEqual(ensurePriceActions([], '/producing', 'сколько стоит?'), [
+    { type: 'navigate', path: '/support' },
+    { type: 'highlight', target: '#pricing' },
+  ])
+  assert.deepEqual(ensurePriceActions([], '/offer', 'покажи цены'), [
+    { type: 'navigate', path: '/support' },
+    { type: 'highlight', target: '#pricing' },
+  ])
+})
+
+test('карта якорей в Rust-ядре совпадает с TS', async () => {
+  const fs = await import('node:fs/promises')
+  const src = await fs.readFile(new URL('../../api/agent-core.rs', import.meta.url), 'utf8')
+  const block = src.slice(src.indexOf('const PAGE_ANCHORS'), src.indexOf('fn anchors_list'))
+  const rust: Record<string, string[]> = {}
+  for (const m of block.matchAll(/"([^"]+)", &\[([^\]]*)\]/g)) {
+    rust[m[1]] = [...m[2].matchAll(/"(#[^"]+)"/g)].map((x) => x[1])
+  }
+  assert.deepEqual(rust, PAGE_ANCHORS)
 })

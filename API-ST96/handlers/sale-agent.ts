@@ -43,10 +43,17 @@ const TONES: Record<string, string> = {
 }
 
 /** Якоря, реально существующие на текущей странице (иначе агент «подсвечивает» пустоту). */
+export const PAGE_ANCHORS: Record<string, string[]> = {
+  '/': ['#services', '#catalog', '#process', '#lead'],
+  '/producing': ['#offers', '#process', '#catalog', '#lead'],
+  '/ai': ['#ai-solutions', '#process', '#catalog', '#lead'],
+  '/support': ['#pricing', '#process', '#catalog', '#lead'],
+  '/promotion': ['#process', '#catalog', '#lead'],
+  '/production': ['#process', '#catalog', '#lead'],
+}
+
 function anchorsFor(page: string): string[] {
-  const p = page.replace(/^\/en(?=\/|$)/, '') || '/'
-  if (p === '/') return ['#services', '#catalog', '#process', '#lead']
-  return ['#pricing', '#offers', '#ai-solutions', '#process', '#catalog', '#lead']
+  return PAGE_ANCHORS[normalizePage(page)] ?? []
 }
 
 /** Куда вести, если нужного блока на текущей странице нет. */
@@ -109,12 +116,10 @@ export function ensurePriceActions(actions: Act[], page: string, lastUser: strin
     }
     return out
   }
-  if (here === '/') {
-    if (out.length + 2 <= 3) {
-      out.push({ type: 'navigate', path: '/support' })
-      out.push({ type: 'highlight', target: '#pricing' })
-    }
-  } else if (here === '/support' && out.length < 3) {
+  if ((PAGE_ANCHORS[here] ?? []).includes('#pricing') && out.length < 3) {
+    out.push({ type: 'highlight', target: '#pricing' })
+  } else if (here !== '/support' && out.length + 2 <= 3) {
+    out.push({ type: 'navigate', path: '/support' })
     out.push({ type: 'highlight', target: '#pricing' })
   }
   return out
