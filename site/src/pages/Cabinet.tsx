@@ -330,6 +330,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const [ordersList, setOrdersList] = useState<OrderItem[]>([])
   const [docsList, setDocsList] = useState<DocItem[]>([])
   const pollRef = useRef<number | null>(null)
+  const payHandledRef = useRef(false)
   const addRef = useRef(false)
 
   const load = useCallback(async (_s: AuthUser) => {
@@ -413,12 +414,14 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   }, [summary])
 
   // Вернулись с платёжной страницы банка: спрашиваем у сервера статус (он перепроверяет его в банке).
+  // summary перезагружается опросом: без этой защиты эффект перезапускался бы и сбрасывал баннер в «проверяем».
   useEffect(() => {
-    if (!summary) return
+    if (!summary || payHandledRef.current) return
     const params = new URLSearchParams(window.location.search)
     const payId = params.get('payment')
     if (!payId) return
     const failed = params.get('payment_failed') === '1'
+    payHandledRef.current = true
     let alive = true
     setPayNotice('checking')
     void (async () => {
