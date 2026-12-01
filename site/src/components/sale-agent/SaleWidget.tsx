@@ -336,6 +336,34 @@ export default function SaleWidget() {
     }
   }
 
+  // Быстрый путь — Rust-ядро напрямую (один хоп вместо двух). Если edge-обёртка
+  // не успевает, пробуем следующий эндпоинт: диалог не должен молчать.
+  async function askAgent(body: { messages: Msg[]; page: string; lang: string; tone: string }) {
+    type CoreAnswer = { reply?: string; chips?: string[]; actions?: Act[]; error?: { code?: string; message?: string } }
+    const urls = ['/api/agent-core', '/api/sale-agent?action=chat']
+    const failed: CoreAnswer[] = []
+    for (const url of urls) {
+      const ctrl = new AbortController()
+      const timer = window.setTimeout(() => ctrl.abort(), 24000)
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: ctrl.signal,
+        })
+        const data = (await res.json().catch(() => ({}))) as CoreAnswer
+        if (res.ok && typeof data.reply === 'string' && data.reply) return data
+        failed.push(data)
+      } catch {
+        /* пробуем следующий эндпоинт */
+      } finally {
+        window.clearTimeout(timer)
+      }
+    }
+    return failed.find((x) => x.error) ?? ({} as CoreAnswer)
+  }
+
   async function send(raw: string) {
     const text = raw.trim()
     if (!text || busy) return
@@ -346,13 +374,8 @@ export default function SaleWidget() {
     setMsgs(next)
     setBusy(true)
     try {
-      const res = await fetch('/api/sale-agent?action=chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: next, page: pathname, lang, tone }),
-      })
-      const data = (await res.json().catch(() => ({}))) as { reply?: string; chips?: string[]; actions?: Act[]; error?: { code?: string; message?: string } }
-      if (!res.ok || !data.reply) {
+      const data = await askAgent({ messages: next, page: pathname, lang, tone })
+      if (!data.reply) {
         setErr(data.error?.message || t.error)
       } else {
         setMsgs((m) => [...m, { role: 'assistant', content: data.reply as string }])
