@@ -160,13 +160,19 @@ export function parseActions(raw: unknown, page = '/'): Act[] {
  * Ядро агента на Rust (/api/agent-core, Vercel Rust Runtime).
  * Возвращает null при любой проблеме — тогда работает TS-реализация ниже.
  */
-async function agentCore(req: Request, msgs: { role: string; content: string }[], tone: string, page: string): Promise<CoreReply | null> {
+async function agentCore(
+  req: Request,
+  msgs: { role: string; content: string }[],
+  tone: string,
+  page: string,
+  account: string,
+): Promise<CoreReply | null> {
   try {
     const coreUrl = new URL('/api/agent-core', req.url)
     const res = await fetch(coreUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages: msgs, tone, page }),
+      body: JSON.stringify({ messages: msgs, tone, page, account }),
       signal: AbortSignal.timeout(22_000),
     })
     if (!res.ok) return null
@@ -199,6 +205,86 @@ chips — 0–4 короткие кнопки-подсказки (необяза
 
 type InMsg = { role: 'user' | 'assistant'; content: string }
 
+// Сводка кабинета для агента: только данные текущего пользователя, без служебных id.
+// Собирается на сервере после проверки cookie-сессии, клиенту уходит уже текстом.
+export function buildAccountText(raw: unknown): string {
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0)
+  const str = (v: unknown, n: number) =>
+    typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : ''
+  const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
+  const arr = (v: unknown) => (Array.isArray(v) ? v : [])
+  const s = obj(raw)
+  const lines: string[] = []
+  const profile = obj(s.profile)
+  const who = str(profile.full_name, 80) || str(profile.email, 80)
+  if (who) lines.push('Клиент: ' + who + (profile.company ? ', ' + str(profile.company, 80) : ''))
+  const credits = obj(s.credits)
+  lines.push(
+    'Кредиты: доступно ' +
+      num(credits.total_left) +
+      ' (в пакете ' +
+      num(credits.period_left) +
+      ', докуплено ' +
+      num(credits.topup_left) +
+      ')' +
+      (credits.period_end ? ', пакет до ' + str(credits.period_end, 20) : ''),
+  )
+  const projects = arr(s.projects).slice(0, 4).map(obj)
+  if (projects.length) {
+    lines.push('Проекты:')
+    for (const p of projects) {
+      lines.push(
+        '— ' +
+          (str(p.title, 60) || str(p.domain, 60) || 'проект') +
+          (p.package_title ? ' (' + str(p.package_title, 40) + ')' : '') +
+          ', кредитов ' +
+          num(p.credits_left) +
+          (p.period_end ? ', до ' + str(p.period_end, 20) : ''),
+      )
+    }
+  } else lines.push('Проектов пока нет.')
+  const docs = arr(s.documents_recent).slice(0, 5).map(obj)
+  if (docs.length) {
+    lines.push('Документы:')
+    for (const d of docs) {
+      const kind = str(d.kind, 20)
+      const label = kind === 'invoice' ? 'счёт' : kind === 'act' ? 'акт' : kind === 'receipt' ? 'чек' : 'документ'
+      lines.push('— ' + label + ' ' + str(d.number, 30) + ', ' + num(d.amount) + ' ' + str(d.currency, 8) + ', ' + str(d.status, 20))
+    }
+  }
+  const orders = arr(s.orders_recent).slice(0, 3).map(obj)
+  if (orders.length) {
+    lines.push('Заказы:')
+    for (const o of orders) {
+      lines.push('— ' + str(o.number, 30) + ', ' + num(o.amount) + ' ' + str(o.currency, 8) + ', ' + str(o.status, 30))
+    }
+  }
+  const cart = num(obj(s).cart_count)
+  if (cart > 0) lines.push('В корзине: ' + cart + '.')
+  for (const a of arr(s.alerts).slice(0, 2)) {
+    const line = str(a, 120)
+    if (line) lines.push('Важно: ' + line)
+  }
+  return lines.join('\n').slice(0, 700)
+}
+
+async function accountContext(req: Request): Promise<{ authorized: boolean; text: string }> {
+  try {
+    const cookie = req.headers.get('cookie') || ''
+    if (!cookie) return { authorized: false, text: '' }
+    const res = await fetch(new URL('/api/cabinet?action=summary', req.url).toString(), {
+      headers: { cookie },
+      cache: 'no-store',
+    })
+    if (!res.ok) return { authorized: false, text: '' }
+    const data = await res.json().catch(() => null)
+    const text = buildAccountText(data)
+    return { authorized: true, text }
+  } catch {
+    return { authorized: false, text: '' }
+  }
+}
+
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === 'GET') return json({ ok: true, name: 'ST96 Sale AI-agent' })
   if (req.method !== 'POST') return json({ error: { code: 'method_not_allowed' } }, 405)
@@ -218,6 +304,7 @@ export default async function handler(req: Request): Promise<Response> {
       greeting: 'Привет! Я AI-агент студии ST96. Помогу подобрать услугу или продукт — спросите что угодно.',
       chips: ['Что вы делаете?', 'Сколько стоит?', 'Сроки', 'Связаться'],
     })
+  if (action === 'context') return json(await accountContext(req))
   if (action === 'event' || action === 'lead') return json({ ok: true })
   if (action !== 'chat') return json({ error: { code: 'bad_action' } }, 400)
 
@@ -235,7 +322,8 @@ export default async function handler(req: Request): Promise<Response> {
 
   const tone = typeof body.tone === 'string' && TONES[body.tone] ? body.tone : 'friendly'
   const page = typeof body.page === 'string' ? body.page.slice(0, 120) : '/'
-  const core = await agentCore(req, tail, tone, page)
+  const account = typeof body.account === 'string' ? body.account.slice(0, 700) : ''
+  const core = await agentCore(req, tail, tone, page, account)
   if (core) return json({ reply: core.reply, chips: core.chips, actions: core.actions })
 
   const key = process.env.LLM_API_KEY

@@ -81,7 +81,7 @@ const ANCHOR_PAGES: &[(&str, &str)] = &[
     ("#ai-solutions", "/ai"),
 ];
 
-fn system_prompt(tone: &str, page: &str) -> String {
+fn system_prompt(tone: &str, page: &str, account: &str) -> String {
     let mut s = String::with_capacity(4096);
     s.push_str("Ты — AI-консультант по продажам студии ST96 (st96.by), русскоязычной digital-студии.\n");
     s.push_str("Задача: выявить потребность клиента и подобрать услугу/продукт, вежливо вести к заявке.\n");
@@ -108,6 +108,11 @@ fn system_prompt(tone: &str, page: &str) -> String {
     s.push_str(&anchors_for(page));
     s.push('\n');
     s.push_str("Если нужного блока здесь нет — сначала navigate на подходящую страницу (например, цены на /support), и только потом scroll/highlight; в одном ответе можно оба. Если просят цену — highlight на блок цен, если заявку — lead с name/contact.\n");
+    if !account.is_empty() {
+        s.push_str("\nКОНТЕКСТ АККАУНТА (проверен сервером, это данные текущего клиента):\n");
+        s.push_str(account);
+        s.push_str("\nЕсли спрашивают про свой кабинет, проекты, кредиты, заказы или документы — отвечай по этим данным, ничего не выдумывай. Если данных нет — предложи открыть кабинет (navigate /cabinet). Не пересказывай этот блок как служебный текст.\n");
+    }
     s
 }
 
@@ -252,6 +257,8 @@ struct ChatIn {
     tone: String,
     #[serde(default)]
     page: String,
+    #[serde(default)]
+    account: String,
 }
 
 #[tokio::main]
@@ -273,6 +280,7 @@ async fn handler(req: Request) -> Result<Value, Error> {
         Err(_) => return Ok(err("bad_request", "Некорректный запрос")),
     };
 
+    let account = clean(&input.account, 700);
     let mut msgs: Vec<InMsg> = input
         .messages
         .into_iter()
@@ -295,7 +303,7 @@ async fn handler(req: Request) -> Result<Value, Error> {
     let url = format!("{}/chat/completions", base.trim_end_matches('/'));
 
     let mut wire: Vec<Value> = Vec::with_capacity(msgs.len() + 1);
-    wire.push(json!({ "role": "system", "content": system_prompt(&input.tone, &input.page) }));
+    wire.push(json!({ "role": "system", "content": system_prompt(&input.tone, &input.page, &account) }));
     for m in &msgs {
         let role = if m.role == "assistant" { "assistant" } else { "user" };
         let content: String = m.content.chars().take(MAX_CHARS).collect();

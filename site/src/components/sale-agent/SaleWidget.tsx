@@ -249,6 +249,24 @@ export default function SaleWidget() {
   )
   const [flash, setFlash] = useState<string | null>(null)
   const flashRef = useRef<number | null>(null)
+  const accountRef = useRef<string>('')
+
+  useEffect(() => {
+    if (!open || accountRef.current) return
+    let alive = true
+    void (async () => {
+      try {
+        const res = await fetch('/api/sale-agent?action=context')
+        const data = (await res.json().catch(() => ({}))) as { authorized?: boolean; text?: string }
+        if (alive && data.authorized && typeof data.text === 'string') accountRef.current = data.text.slice(0, 700)
+      } catch {
+        /* гость без сессии — это нормально */
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [open])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -339,7 +357,7 @@ export default function SaleWidget() {
 
   // Быстрый путь — Rust-ядро напрямую (один хоп вместо двух). Если edge-обёртка
   // не успевает, пробуем следующий эндпоинт: диалог не должен молчать.
-  async function askAgent(body: { messages: Msg[]; page: string; lang: string; tone: string }) {
+  async function askAgent(body: { messages: Msg[]; page: string; lang: string; tone: string; account?: string }) {
     type CoreAnswer = { reply?: string; chips?: string[]; actions?: Act[]; error?: { code?: string; message?: string } }
     const urls = ['/api/agent-core', '/api/sale-agent?action=chat']
     const failed: CoreAnswer[] = []
@@ -377,7 +395,7 @@ export default function SaleWidget() {
     setSlow(false)
     const slowTimer = window.setTimeout(() => setSlow(true), 6000)
     try {
-      const data = await askAgent({ messages: next, page: pathname, lang, tone })
+      const data = await askAgent({ messages: next, page: pathname, lang, tone, account: accountRef.current || undefined })
       if (!data.reply) {
         setErr(data.error?.message || t.error)
       } else {
