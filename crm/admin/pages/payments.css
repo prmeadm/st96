@@ -19,6 +19,7 @@
 .pay-row .v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .pay-row .v.muted { color: var(--mute); }
 .pay-row .acts { display: flex; gap: 6px; justify-content: flex-end; }
+.pay-seg button:disabled { opacity: 0.45; cursor: not-allowed; }
 .pay-copy { border: 1px solid var(--line-strong); background: var(--card); border-radius: 9px; padding: 5px 10px; font-size: var(--fs-xs); color: var(--ink); }
 .pay-copy:hover { background: var(--bg); }
 .pay-copy.done { border-color: var(--green); color: var(--green); }

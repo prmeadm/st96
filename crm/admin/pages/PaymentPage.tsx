@@ -65,7 +65,9 @@ export default function PaymentPage() {
   const [flash, setFlash] = useState('')
   const [showPwd, setShowPwd] = useState(false)
   const [live, setLive] = useState<Cfg>({})
-  const [liveForm, setLiveForm] = useState(true)
+  const [liveForm, setLiveForm] = useState(false)
+  // Список доступов и форма редактирования — не одновременно: карточка не должна дублировать данные
+  const [testForm, setTestForm] = useState(false)
 
   const load = useCallback(async () => {
     const r = await callApi<Data>('/api/admin-payments', {})
@@ -192,16 +194,25 @@ export default function PaymentPage() {
             )
           })}
         </ul>
-        <div className="pay-form">
-          {TEST_FIELDS.map(([k, label]) => (
-            <label key={k}>
-              {label}
-              <input value={data.test[k] || ''} onChange={(e) => editTest(k, e.target.value)} autoComplete="off" spellCheck={false} />
-            </label>
-          ))}
-        </div>
+        {testForm && (
+          <div className="pay-form">
+            {TEST_FIELDS.map(([k, label]) => (
+              <label key={k}>
+                {label}
+                <input value={data.test[k] || ''} onChange={(e) => editTest(k, e.target.value)} autoComplete="off" spellCheck={false} />
+              </label>
+            ))}
+          </div>
+        )}
         <div className="pay-actions">
-          <button type="button" className="btn primary" onClick={() => void saveTest()} disabled={busy === 'save_test'}>{busy === 'save_test' ? 'Сохраняю…' : 'Сохранить тестовые доступы'}</button>
+          {testForm ? (
+            <>
+              <button type="button" className="btn primary" onClick={() => void saveTest()} disabled={busy === 'save_test'}>{busy === 'save_test' ? 'Сохраняю…' : 'Сохранить тестовые доступы'}</button>
+              <button type="button" className="btn" onClick={() => { setTestForm(false); void load() }}>Отмена</button>
+            </>
+          ) : (
+            <button type="button" className="btn" onClick={() => setTestForm(true)}>Изменить тестовые доступы</button>
+          )}
         </div>
         <div className="pay-hint">Тестовые доступы не являются секретом: это демонстрационный контур банка.</div>
       </section>
