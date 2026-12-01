@@ -49,6 +49,22 @@ function anchorsFor(page: string): string[] {
   return ['#pricing', '#offers', '#ai-solutions', '#process', '#catalog', '#lead']
 }
 
+/** Куда вести, если нужного блока на текущей странице нет. */
+const ANCHOR_PAGES: Record<string, string> = {
+  '#services': '/',
+  '#catalog': '/',
+  '#process': '/',
+  '#lead': '/',
+  '#pricing': '/support',
+  '#offers': '/producing',
+  '#ai-solutions': '/ai',
+}
+
+function normalizePage(page: string): string {
+  const p = page.replace(/^\/en(?=\/|$)/, '') || '/'
+  return p === '' ? '/' : p
+}
+
 function actionsRule(page: string): string {
   return `
 
@@ -72,15 +88,27 @@ function clean(v: string, max: number): string {
     .slice(0, max)
 }
 
-export function parseActions(raw: unknown): Act[] {
+export function parseActions(raw: unknown, page = '/'): Act[] {
   const out: Act[] = []
   if (!Array.isArray(raw)) return out
+  const here = normalizePage(page)
+  const avail = new Set(anchorsFor(page))
   for (const a of raw) {
     if (!a || typeof a !== 'object') continue
     const o = a as { type?: unknown; path?: unknown; target?: unknown; name?: unknown; contact?: unknown }
     if (o.type === 'navigate' && typeof o.path === 'string' && ALLOWED_PATHS.has(o.path)) out.push({ type: 'navigate', path: o.path })
-    else if ((o.type === 'scroll' || o.type === 'highlight') && typeof o.target === 'string' && ANCHOR.test(o.target))
-      out.push({ type: o.type, target: o.target })
+    else if ((o.type === 'scroll' || o.type === 'highlight') && typeof o.target === 'string' && ANCHOR.test(o.target)) {
+      if (avail.has(o.target)) {
+        out.push({ type: o.type, target: o.target })
+      } else {
+        // блока на этой странице нет — ведём туда, где он есть, и подсвечиваем уже там
+        const dest = ANCHOR_PAGES[o.target]
+        if (dest && dest !== here) {
+          if (out.length <= 1) out.push({ type: 'navigate', path: dest })
+          out.push({ type: o.type, target: o.target })
+        }
+      }
+    }
     else if (o.type === 'lead') {
       const name = typeof o.name === 'string' ? clean(o.name, 120) : ''
       const contact = typeof o.contact === 'string' ? clean(o.contact, 200) : ''
@@ -108,7 +136,7 @@ async function agentCore(req: Request, msgs: { role: string; content: string }[]
     const data = (await res.json().catch(() => null)) as { reply?: unknown; chips?: unknown; actions?: unknown } | null
     if (!data || typeof data.reply !== 'string' || !data.reply.trim()) return null
     const chips = Array.isArray(data.chips) ? data.chips.filter((c): c is string => typeof c === 'string').slice(0, 4) : []
-    return { reply: data.reply.trim().slice(0, 1500), chips, actions: parseActions(data.actions) }
+    return { reply: data.reply.trim().slice(0, 1500), chips, actions: parseActions(data.actions, page) }
   } catch {
     return null
   }
@@ -192,7 +220,7 @@ export default async function handler(req: Request): Promise<Response> {
     const chips = Array.isArray(data.chips)
       ? data.chips.filter((c): c is string => typeof c === 'string').slice(0, 4)
       : []
-    return json({ reply, chips, actions: parseActions(data.actions) })
+    return json({ reply, chips, actions: parseActions(data.actions, page) })
   } catch (e) {
     // Клиенту — только нейтральный текст; детали провайдера/модели не раскрываем.
     console.error('sale-agent LLM error:', e instanceof Error ? e.message : String(e))

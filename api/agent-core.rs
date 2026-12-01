@@ -43,15 +43,32 @@ fn tone_line(tone: &str) -> &'static str {
     }
 }
 
-fn anchors_for(page: &str) -> &'static str {
+fn normalize_page(page: &str) -> &str {
     let p = page.strip_prefix("/en").unwrap_or(page);
-    let p = if p.is_empty() { "/" } else { p };
-    if p == "/" {
-        "#services, #catalog, #process, #lead"
+    if p.is_empty() { "/" } else { p }
+}
+
+fn anchors_list(page: &str) -> &'static [&'static str] {
+    if normalize_page(page) == "/" {
+        &["#services", "#catalog", "#process", "#lead"]
     } else {
-        "#pricing, #offers, #ai-solutions, #process, #catalog, #lead"
+        &["#pricing", "#offers", "#ai-solutions", "#process", "#catalog", "#lead"]
     }
 }
+
+fn anchors_for(page: &str) -> String {
+    anchors_list(page).join(", ")
+}
+
+const ANCHOR_PAGES: &[(&str, &str)] = &[
+    ("#services", "/"),
+    ("#catalog", "/"),
+    ("#process", "/"),
+    ("#lead", "/"),
+    ("#pricing", "/support"),
+    ("#offers", "/producing"),
+    ("#ai-solutions", "/ai"),
+];
 
 fn system_prompt(tone: &str, page: &str) -> String {
     let mut s = String::with_capacity(4096);
@@ -111,55 +128,59 @@ fn valid_anchor(t: &str) -> bool {
         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-fn parse_actions(v: &Value) -> Vec<Value> {
+fn parse_actions(v: &Value, page: &str) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     let Some(arr) = v.get("actions").and_then(|a| a.as_array()) else {
         return out;
     };
+    let here = normalize_page(page);
+
     for a in arr {
+        if out.len() >= MAX_ACTIONS {
+            break;
+        }
         let kind = a.get("type").and_then(|x| x.as_str()).unwrap_or("");
-        let item = match kind {
+        match kind {
             "navigate" => {
                 let p = a.get("path").and_then(|x| x.as_str()).unwrap_or("");
                 if allowed_path(p) {
-                    Some(json!({ "type": "navigate", "path": p }))
-                } else {
-                    None
+                    out.push(json!({ "type": "navigate", "path": p }));
                 }
             }
             "scroll" | "highlight" => {
                 let t = a.get("target").and_then(|x| x.as_str()).unwrap_or("");
-                if valid_anchor(t) {
-                    Some(json!({ "type": kind, "target": t }))
-                } else {
-                    None
+                if !valid_anchor(t) {
+                    continue;
+                }
+                if anchors_list(page).contains(&t) {
+                    out.push(json!({ "type": kind, "target": t }));
+                } else if let Some(dest) = ANCHOR_PAGES.iter().find(|(x, _)| *x == t).map(|(_, d)| *d) {
+                    if dest != here && out.len() + 2 <= MAX_ACTIONS {
+                        out.push(json!({ "type": "navigate", "path": dest }));
+                        out.push(json!({ "type": kind, "target": t }));
+                    }
                 }
             }
             "lead" => {
-                let mut v = json!({ "type": "lead" });
+                let mut item = json!({ "type": "lead" });
                 if let Some(name) = a.get("name").and_then(|x| x.as_str()) {
                     let n = clean(name, 120);
                     if !n.is_empty() {
-                        v["name"] = json!(n);
+                        item["name"] = json!(n);
                     }
                 }
                 if let Some(contact) = a.get("contact").and_then(|x| x.as_str()) {
                     let c = clean(contact, 200);
                     if !c.is_empty() {
-                        v["contact"] = json!(c);
+                        item["contact"] = json!(c);
                     }
                 }
-                Some(v)
+                out.push(item);
             }
-            _ => None,
-        };
-        if let Some(x) = item {
-            out.push(x);
-        }
-        if out.len() >= MAX_ACTIONS {
-            break;
+            _ => {}
         }
     }
+    out.truncate(MAX_ACTIONS);
     out
 }
 
@@ -289,7 +310,7 @@ async fn handler(req: Request) -> Result<Value, Error> {
                 .collect()
         })
         .unwrap_or_default();
-    let actions = parse_actions(&parsed);
+    let actions = parse_actions(&parsed, &input.page);
 
     Ok(json!({ "reply": reply, "chips": chips, "actions": actions }))
 }
