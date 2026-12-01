@@ -74,7 +74,7 @@ export function renderDocumentText(d: DocFacts): string {
     parts.push('Назначение: оплата услуг ST96')
   }
   if (d.legacy) parts.push('Файл загружен из прежней системы: содержимое хранится только в PDF в кабинете.')
-  return parts.join('. ').slice(0, 600)
+  return parts.join('. ').trim().slice(0, 600)
 }
 
 const KIND_WORDS: [DocKind, RegExp][] = [

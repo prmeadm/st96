@@ -970,7 +970,8 @@ export default async function handler(req: Request) {
         .from('billing_documents')
         .select('id, kind, number, status, amount, currency, issued_at, order_id, meta')
         .eq('client_id', profile.client_id)
-        .neq('status', 'void')
+        // только реально выставленные: черновик и аннулированный клиенту как документ не показываем
+        .eq('status', 'issued')
         .order('created_at', { ascending: false })
         .limit(60)
       const rows = (data ?? []) as {
