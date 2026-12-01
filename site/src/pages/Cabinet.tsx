@@ -131,6 +131,9 @@ const T = {
     myRequests: 'Мои заявки',
     requestsEmpty: 'Заявок пока нет.',
     documentsCount: 'документов',
+    payNow: 'Оплатить',
+    payStarting: 'Готовим оплату…',
+    payUnavailable: 'Онлайн-оплата пока не подключена — напишите нам, и мы пришлём счёт.',
     documentsNote: 'Счета, акты и чеки. Ссылка на файл действует 60 секунд.',
     invoice: 'Счёт',
     act: 'Акт',
@@ -243,6 +246,9 @@ const T = {
     myRequests: 'My requests',
     requestsEmpty: 'No requests yet.',
     documentsCount: 'documents',
+    payNow: 'Pay now',
+    payStarting: 'Preparing payment…',
+    payUnavailable: 'Online payment is not connected yet — contact us and we will send an invoice.',
     documentsNote: 'Invoices, acts and receipts. The file link is valid for 60 seconds.',
     invoice: 'Invoice',
     act: 'Act',
@@ -324,6 +330,27 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const [orderResult, setOrderResult] = useState<OrderResult | null>(null)
   const [pendingAdd, setPendingAdd] = useState<{ kind: string; value: string } | null>(null)
   const [payNotice, setPayNotice] = useState<'checking' | 'paid' | 'pending' | 'failed' | null>(null)
+  const [payBusyId, setPayBusyId] = useState<string | null>(null)
+
+  // Кнопка «Оплатить»: сервер регистрирует платёж в банке и отдаёт ссылку на платёжную страницу.
+  const startPayment = async (o: OrderItem) => {
+    setPayBusyId(o.id)
+    setError(null)
+    try {
+      const res = await fetch('/api/pay?action=start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: o.amount, orderId: o.id, description: 'Оплата по заявке ' + o.number }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
+      if (!res.ok || !data.url) throw new Error(data.error === 'provider_not_configured' ? 'pay_unavailable' : data.error || 'payment_failed')
+      window.location.href = data.url
+    } catch (e) {
+      const code = e instanceof Error ? e.message : 'payment_failed'
+      setError(code === 'pay_unavailable' ? t.payUnavailable : code)
+      setPayBusyId(null)
+    }
+  }
   const [tab, setTab] = useState<Tab>('overview')
   const [tasks, setTasks] = useState<TaskItem[]>([])
   const [projectsList, setProjectsList] = useState<ProjectItem[]>([])
@@ -1117,6 +1144,16 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                   <p className="mt-1 text-sm text-paper-dim">
                     {money(o.amount)} · {o.payer_type === 'legal' ? t.legalShort : t.individualShort} · {t.documentsCount}: {o.documents_count}
                   </p>
+                  {o.amount > 0 && o.status !== 'canceled' && o.status !== 'paid' && (
+                    <button
+                      type="button"
+                      className="mt-3 inline-flex items-center gap-2 rounded-full bg-acid px-4 py-2 text-sm font-semibold text-ink transition hover:bg-acid-hover disabled:opacity-60"
+                      onClick={() => void startPayment(o)}
+                      disabled={payBusyId === o.id}
+                    >
+                      {payBusyId === o.id ? t.payStarting : t.payNow}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
