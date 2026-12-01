@@ -771,7 +771,20 @@ async function telegramLoginStatus(db: Db, req: Request) {
 export default async function handler(req: Request) {
   const url = new URL(req.url)
   const action = url.searchParams.get('action') || 'bootstrap'
-  const readActions = new Set(['bootstrap', 'summary', 'profile', 'tasks', 'projects', 'orders', 'order', 'documents', 'document_url', 'cart', 'telegram_status'])
+  const readActions = new Set([
+    'bootstrap',
+    'summary',
+    'profile',
+    'tasks',
+    'projects',
+    'orders',
+    'order',
+    'documents',
+    'documents_for_agent',
+    'document_url',
+    'cart',
+    'telegram_status',
+  ])
   if (readActions.has(action)) {
     if (req.method !== 'GET' && req.method !== 'POST') return json({ error: { code: 'method_not_allowed', message: 'Method not allowed' } }, 405)
   } else if (req.method !== 'POST') {

@@ -182,6 +182,7 @@ export default function SaleWidget() {
   const [busy, setBusy] = useState(false)
   const [slow, setSlow] = useState(false)
   const [chips, setChips] = useState<string[]>(t.chips)
+  const [inCabinet, setInCabinet] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [stream, setStream] = useState<{ text: string; shown: number } | null>(null)
   const [settings, setSettings] = useState(false)
@@ -268,7 +269,10 @@ export default function SaleWidget() {
     void (async () => {
       const [ctx, docs] = await Promise.all([load('context'), load('documents')])
       if (!alive) return
-      if (ctx.authorized && typeof ctx.text === 'string') accountRef.current = ctx.text.slice(0, 700)
+      if (ctx.authorized && typeof ctx.text === 'string') {
+        accountRef.current = ctx.text.slice(0, 700)
+        setInCabinet(true)
+      }
       if (docs.authorized && Array.isArray(docs.docs)) {
         docsRef.current = (docs.docs as (DocFacts & { text?: string })[])
           .filter((d) => !!d && typeof d.text === 'string')
@@ -718,10 +722,21 @@ export default function SaleWidget() {
     )
   }
 
+  // Авторизованному клиенту первыми показываем чипсы про его кабинет.
+  const visibleChips = inCabinet
+    ? Array.from(
+        new Set([
+          lang === 'ru' ? 'Что у меня в кабинете?' : 'What is in my account?',
+          lang === 'ru' ? 'Мои счета' : 'My invoices',
+          ...chips,
+        ]),
+      ).slice(0, 4)
+    : chips
+
   function chipsRow(compact: boolean) {
     return (
       <div className={"st96-sa-no-sb flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto " + (compact ? "px-2.5 pb-1" : "flex-wrap px-3 pb-2")}>
-        {chips.map((c) => (
+        {visibleChips.map((c) => (
           <button key={c} type="button" onClick={() => void send(c)} disabled={busy} className={chip + " st96-sa-pop " + chipOff}>
             {c}
           </button>

@@ -303,7 +303,9 @@ async function accountDocuments(req: Request): Promise<{ authorized: boolean; do
     const cookie = req.headers.get('cookie') || ''
     if (!cookie) return { authorized: false, docs: [] }
     const res = await fetch(new URL('/api/cabinet?action=documents_for_agent', req.url).toString(), {
-      headers: { cookie },
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: '{}',
       cache: 'no-store',
     })
     if (!res.ok) return { authorized: false, docs: [] }
