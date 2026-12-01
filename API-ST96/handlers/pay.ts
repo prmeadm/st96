@@ -46,7 +46,8 @@ export default async function handler(req: Request) {
     const sp = new URL(req.url).searchParams
     const id = sp.get('id') || ''
     const failed = sp.get('failed') === '1'
-    return Response.redirect(new URL((failed ? '/cabinet' : '/succes') + '?payment=' + encodeURIComponent(id), new URL(req.url).origin).toString(), 303)
+    const target = '/cabinet?payment=' + encodeURIComponent(id) + (failed ? '&payment_failed=1' : '')
+    return Response.redirect(new URL(target, new URL(req.url).origin).toString(), 303)
   }
 
   const session = await readSession(req)

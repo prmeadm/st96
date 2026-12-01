@@ -323,6 +323,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const checkoutKeyRef = useRef('cab-' + Date.now() + '-' + Math.random().toString(16).slice(2))
   const [orderResult, setOrderResult] = useState<OrderResult | null>(null)
   const [pendingAdd, setPendingAdd] = useState<{ kind: string; value: string } | null>(null)
+  const [payNotice, setPayNotice] = useState<'checking' | 'paid' | 'pending' | 'failed' | null>(null)
   const [tab, setTab] = useState<Tab>('overview')
   const [tasks, setTasks] = useState<TaskItem[]>([])
   const [projectsList, setProjectsList] = useState<ProjectItem[]>([])
@@ -409,6 +410,46 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     return () => window.removeEventListener('hashchange', onHash)
     // openTab намеренно не в зависимостях: эффект должен срабатывать на появление сводки и на hashchange
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summary])
+
+  // Вернулись с платёжной страницы банка: спрашиваем у сервера статус (он перепроверяет его в банке).
+  useEffect(() => {
+    if (!summary) return
+    const params = new URLSearchParams(window.location.search)
+    const payId = params.get('payment')
+    if (!payId) return
+    const failed = params.get('payment_failed') === '1'
+    let alive = true
+    setPayNotice('checking')
+    void (async () => {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const res = await fetch('/api/pay?action=status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: payId }),
+          })
+          const data = (await res.json().catch(() => ({}))) as { status?: string }
+          if (!alive) return
+          if (data.status === 'paid') {
+            setPayNotice('paid')
+            break
+          }
+          if (data.status === 'failed') {
+            setPayNotice('failed')
+            break
+          }
+        } catch {
+          /* сеть моргнула — попробуем ещё раз */
+        }
+        await new Promise((r) => window.setTimeout(r, 2000))
+      }
+      if (alive) setPayNotice((prev) => (prev === 'paid' || prev === 'failed' ? prev : failed ? 'failed' : 'pending'))
+    })()
+    window.history.replaceState({}, '', window.location.pathname)
+    return () => {
+      alive = false
+    }
   }, [summary])
 
   useEffect(() => {
@@ -651,6 +692,41 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
 
       {busy && <p className="mt-8 text-sm text-paper-dim">{t.loading}</p>}
       {error && <p className="mt-8 text-sm text-[#ff8a3d]">{t.loadError}: {error}</p>}
+
+      {payNotice && (
+        <div
+          role="status"
+          className={
+            'mt-6 flex items-start gap-3 rounded-2xl border p-4 text-sm ' +
+            (payNotice === 'paid'
+              ? 'border-acid/50 bg-acid/10 text-paper'
+              : payNotice === 'failed'
+                ? 'border-[#ff8a3d]/50 bg-[#ff8a3d]/10 text-paper'
+                : 'border-ink-line bg-ink-soft text-paper-dim')
+          }
+        >
+          <span aria-hidden="true" className="mt-0.5">
+            {payNotice === 'paid' ? '✓' : payNotice === 'failed' ? '!' : '…'}
+          </span>
+          <span>
+            {payNotice === 'paid'
+              ? lang === 'ru'
+                ? 'Оплата подтверждена банком. Счёт и акт появятся в разделе «Документы», пакет активируем в ближайшее время.'
+                : 'The bank confirmed the payment. The invoice and act will appear under Documents; we will activate the package shortly.'
+              : payNotice === 'failed'
+                ? lang === 'ru'
+                  ? 'Платёж не прошёл. Деньги не списаны — попробуйте ещё раз или напишите нам.'
+                  : 'The payment did not go through. No money was taken — try again or contact us.'
+                : payNotice === 'checking'
+                  ? lang === 'ru'
+                    ? 'Проверяем оплату в банке…'
+                    : 'Checking the payment with the bank…'
+                  : lang === 'ru'
+                    ? 'Платёж принят, но банк ещё не подтвердил его. Статус обновится автоматически — обновите страницу через минуту.'
+                    : 'Payment received, but the bank has not confirmed it yet. The status will update automatically — refresh in a minute.'}
+          </span>
+        </div>
+      )}
 
       {summary && (
         <div className="mt-8 lg:grid lg:grid-cols-[216px_minmax(0,1fr)] lg:items-start lg:gap-10">
