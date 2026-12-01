@@ -333,14 +333,14 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const [payBusyId, setPayBusyId] = useState<string | null>(null)
 
   // Кнопка «Оплатить»: сервер регистрирует платёж в банке и отдаёт ссылку на платёжную страницу.
-  const startPayment = async (o: OrderItem) => {
+  const startPayment = async (o: { id: string; amount: number; number: string }) => {
     setPayBusyId(o.id)
     setError(null)
     try {
       const res = await fetch('/api/pay?action=start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: o.amount, orderId: o.id, description: 'Оплата по заявке ' + o.number }),
+        body: JSON.stringify({ amount: o.amount, orderId: o.id, description: 'Оплата по заявке ' + o.number, idempotencyKey: 'order-' + o.id }),
       })
       const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
       if (!res.ok || !data.url) throw new Error(data.error === 'provider_not_configured' ? 'pay_unavailable' : data.error || 'payment_failed')
@@ -615,6 +615,11 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       setCart({ items: [], total: 0, currency: 'BYN' })
       const sum = await api<CabinetSummary>('summary')
       setSummary(sum)
+      // Физлицо платит сразу: регистрируем платёж в банке и уводим на платёжную страницу.
+      // Юрлицо — по счёту (без онлайн-оплаты). Если не успел — кнопка «Оплатить» в заявке.
+      if (payer === 'individual' && data.order.amount > 0) {
+        await startPayment(data.order)
+      }
     } catch (e) {
       const code = e instanceof Error ? e.message : 'checkout_failed'
       if (code === 'price_changed') {

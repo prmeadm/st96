@@ -81,7 +81,12 @@ export default async function handler(req: Request) {
         .select('id, status, form_url, amount_minor')
         .eq('idempotency_key', idem)
         .maybeSingle()
-      if (existing?.form_url) return json({ id: existing.id, url: existing.form_url, status: existing.status })
+      if (existing) {
+        // Уже есть готовая ссылка — отдаём её (повторный клик по «Оплатить» не плодит заказы в банке).
+        if (existing.form_url) return json({ id: existing.id, url: existing.form_url, status: existing.status })
+        // Прошлая попытка не дала ссылку (упала/отменена) — освобождаем ключ, чтобы клиент мог повторить.
+        await db.from('payments').update({ idempotency_key: null }).eq('id', existing.id)
+      }
     }
 
     const orderId = typeof body.orderId === 'string' ? body.orderId : null
