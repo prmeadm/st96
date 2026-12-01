@@ -12,26 +12,72 @@ const json = (d: unknown, s = 200) =>
 const MAX_MSGS = 16
 const MAX_CHARS = 2000
 
-type CoreReply = { reply: string; chips: string[] }
+type Act = { type: 'navigate'; path: string } | { type: 'scroll'; target: string } | { type: 'lead' }
+type CoreReply = { reply: string; chips: string[]; actions: Act[] }
+
+const SERVICE_SLUGS = ['producing', 'promotion', 'production', 'ai', 'support']
+const ALLOWED_PATHS = new Set<string>([
+  '/',
+  '/offer',
+  '/privacy',
+  '/auth',
+  '/cabinet',
+  '/en',
+  '/en/offer',
+  '/en/privacy',
+  '/en/auth',
+  '/en/cabinet',
+  ...SERVICE_SLUGS.map((s) => '/' + s),
+  ...SERVICE_SLUGS.map((s) => '/en/' + s),
+])
+
+const TONES: Record<string, string> = {
+  friendly: 'Тон общения: дружелюбный и тёплый, на «вы», без панибратства.',
+  expert: 'Тон общения: спокойный эксперт, по делу, с фактами и цифрами.',
+  concise: 'Тон общения: предельно кратко — 1–2 предложения, без вступлений.',
+  sales: 'Тон общения: энергичный продающий, подчёркивай выгоду и веди к заявке.',
+}
+
+const ACTIONS_RULE = `
+
+Ты умеешь действовать на сайте за пользователя: открывать страницы, прокручивать к блоку, открывать форму заявки. Делай это, когда просят «покажи», «открой», «перейди», «оставь заявку», или когда это явно помогает.
+Страницы: / (главная), /offer (оферта), /privacy (политика), /auth (вход), /cabinet (кабинет), услуги: /producing, /promotion, /production, /ai, /support (для EN — префикс /en).
+Формат ответа — СТРОГО валидный JSON:
+{"reply": "текст", "chips": ["вариант"], "actions": [{"type": "navigate", "path": "/support"}]}
+actions — 0–3 действия. Типы: navigate (path строго из списка страниц), scroll (target: "#id" блока), lead (открыть форму заявки, без полей).`
+
+function parseActions(raw: unknown): Act[] {
+  const out: Act[] = []
+  if (!Array.isArray(raw)) return out
+  for (const a of raw) {
+    if (!a || typeof a !== 'object') continue
+    const o = a as { type?: unknown; path?: unknown; target?: unknown }
+    if (o.type === 'navigate' && typeof o.path === 'string' && ALLOWED_PATHS.has(o.path)) out.push({ type: 'navigate', path: o.path })
+    else if (o.type === 'scroll' && typeof o.target === 'string' && /^#[a-z0-9-]{1,40}$/.test(o.target)) out.push({ type: 'scroll', target: o.target })
+    else if (o.type === 'lead') out.push({ type: 'lead' })
+    if (out.length >= 3) break
+  }
+  return out
+}
 
 /**
  * Ядро агента на Rust (/api/agent-core, Vercel Rust Runtime).
  * Возвращает null при любой проблеме — тогда работает TS-реализация ниже.
  */
-async function agentCore(req: Request, msgs: { role: string; content: string }[]): Promise<CoreReply | null> {
+async function agentCore(req: Request, msgs: { role: string; content: string }[], tone: string): Promise<CoreReply | null> {
   try {
     const coreUrl = new URL('/api/agent-core', req.url)
     const res = await fetch(coreUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages: msgs }),
+      body: JSON.stringify({ messages: msgs, tone }),
       signal: AbortSignal.timeout(22_000),
     })
     if (!res.ok) return null
-    const data = (await res.json().catch(() => null)) as { core?: string; reply?: unknown; chips?: unknown } | null
-    if (!data || data.core !== 'rust' || typeof data.reply !== 'string' || !data.reply.trim()) return null
+    const data = (await res.json().catch(() => null)) as { reply?: unknown; chips?: unknown; actions?: unknown } | null
+    if (!data || typeof data.reply !== 'string' || !data.reply.trim()) return null
     const chips = Array.isArray(data.chips) ? data.chips.filter((c): c is string => typeof c === 'string').slice(0, 4) : []
-    return { reply: data.reply.trim().slice(0, 1500), chips }
+    return { reply: data.reply.trim().slice(0, 1500), chips, actions: parseActions(data.actions) }
   } catch {
     return null
   }
@@ -91,8 +137,9 @@ export default async function handler(req: Request): Promise<Response> {
   const tail = msgs.slice(-MAX_MSGS)
   if (!tail.length) return json({ error: { code: 'empty', message: 'Пустое сообщение' } }, 422)
 
-  const core = await agentCore(req, tail)
-  if (core) return json({ reply: core.reply, chips: core.chips })
+  const tone = typeof body.tone === 'string' && TONES[body.tone] ? body.tone : 'friendly'
+  const core = await agentCore(req, tail, tone)
+  if (core) return json({ reply: core.reply, chips: core.chips, actions: core.actions })
 
   const key = process.env.LLM_API_KEY
   if (!key) return json({ error: { code: 'llm_unavailable', message: 'AI-агент временно недоступен' } }, 503)
@@ -106,14 +153,14 @@ export default async function handler(req: Request): Promise<Response> {
   })
 
   try {
-    const text = await llm({ system: SYSTEM, user: userText, feature: 'sale_agent' })
-    const data = parseJson<{ reply?: unknown; chips?: unknown }>(text)
+    const text = await llm({ system: SYSTEM + ACTIONS_RULE + '\n' + TONES[tone], user: userText, feature: 'sale_agent' })
+    const data = parseJson<{ reply?: unknown; chips?: unknown; actions?: unknown }>(text)
     const reply = typeof data.reply === 'string' ? data.reply.trim().slice(0, 1500) : ''
     if (!reply) throw new LlmError('пустой ответ модели')
     const chips = Array.isArray(data.chips)
       ? data.chips.filter((c): c is string => typeof c === 'string').slice(0, 4)
       : []
-    return json({ reply, chips })
+    return json({ reply, chips, actions: parseActions(data.actions) })
   } catch (e) {
     // Клиенту — только нейтральный текст; детали провайдера/модели не раскрываем.
     console.error('sale-agent LLM error:', e instanceof Error ? e.message : String(e))

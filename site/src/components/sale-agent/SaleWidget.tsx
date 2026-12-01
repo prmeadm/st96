@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useLang } from '../../lib/i18n'
 import { trackLead } from '../../lib/analytics'
 import { isInternal } from '../../lib/internal'
@@ -7,7 +7,8 @@ import { readAdIdentifiers, readAttribution } from '../../lib/attribution'
 import { POLICY_PATH, POLICY_VERSION } from '../../../../crm/shared/data/privacy'
 import Mascot from './Mascot'
 
-type Msg = { role: 'user' | 'assistant'; content: string }
+type Msg = { role: 'user' | 'assistant' | 'system'; content: string }
+type Act = { type: 'navigate' | 'scroll' | 'lead'; path?: string; target?: string }
 type SpeechRec = {
   lang: string
   interimResults: boolean
@@ -54,6 +55,11 @@ type Strings = {
   leadErr: string
   leadRequired: string
   back: string
+  toneTitle: string
+  tones: { key: string; label: string }[]
+  voiceOn: string
+  voiceOff: string
+  actOpen: string
 }
 
 const STR: Record<'ru' | 'en', Strings> = {
@@ -85,6 +91,16 @@ const STR: Record<'ru' | 'en', Strings> = {
     leadErr: 'Не удалось отправить. Попробуйте ещё раз.',
     leadRequired: 'Заполните имя и контакт.',
     back: '← Назад к чату',
+    toneTitle: 'Тон общения',
+    tones: [
+      { key: 'friendly', label: 'Дружелюбный' },
+      { key: 'expert', label: 'Эксперт' },
+      { key: 'concise', label: 'Кратко' },
+      { key: 'sales', label: 'Продающий' },
+    ],
+    voiceOn: 'Голос: вкл',
+    voiceOff: 'Голос: выкл',
+    actOpen: 'Открываю',
   },
   en: {
     name: 'ST96 AI agent',
@@ -114,6 +130,16 @@ const STR: Record<'ru' | 'en', Strings> = {
     leadErr: 'Could not send. Please try again.',
     leadRequired: 'Please fill in your name and contact.',
     back: '← Back to chat',
+    toneTitle: 'Tone',
+    tones: [
+      { key: 'friendly', label: 'Friendly' },
+      { key: 'expert', label: 'Expert' },
+      { key: 'concise', label: 'Concise' },
+      { key: 'sales', label: 'Sales' },
+    ],
+    voiceOn: 'Voice: on',
+    voiceOff: 'Voice: off',
+    actOpen: 'Opening',
   },
 }
 
@@ -138,6 +164,7 @@ export default function SaleWidget() {
   const lang = (useLang() === 'en' ? 'en' : 'ru') as 'ru' | 'en'
   const t = STR[lang]
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [input, setInput] = useState('')
@@ -146,6 +173,14 @@ export default function SaleWidget() {
   const [err, setErr] = useState<string | null>(null)
   const [stream, setStream] = useState<{ text: string; shown: number } | null>(null)
   const [settings, setSettings] = useState(false)
+  const [tone, setTone] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'friendly'
+    const v = window.localStorage.getItem('st96-sa-tone')
+    return v === 'expert' || v === 'concise' || v === 'sales' ? v : 'friendly'
+  })
+  const [voiceOn, setVoiceOn] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.localStorage.getItem('st96-sa-voice') === '1',
+  )
   const [listening, setListening] = useState(false)
   const [view, setView] = useState<'chat' | 'lead'>('chat')
   const [fName, setFName] = useState('')
@@ -172,6 +207,14 @@ export default function SaleWidget() {
   }, [lang])
 
   useEffect(() => {
+    if (typeof window !== 'undefined') window.localStorage.setItem('st96-sa-tone', tone)
+  }, [tone])
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') window.localStorage.setItem('st96-sa-voice', voiceOn ? '1' : '0')
+  }, [voiceOn])
+
+  useEffect(() => {
     if (!stream) return
     if (stream.shown >= stream.text.length) {
       setStream(null)
@@ -196,28 +239,68 @@ export default function SaleWidget() {
   const status = listening ? t.listening : busy ? t.thinking : speaking ? t.speaking : t.online
   const mood = speaking ? 'speaking' : busy ? 'typing' : listening ? 'agree' : 'idle'
 
+  function note(text: string) {
+    setMsgs((m) => [...m, { role: 'system', content: text }])
+  }
+
+  function runActions(list: Act[]) {
+    for (const a of list.slice(0, 3)) {
+      if (!a || typeof a !== 'object') continue
+      if (a.type === 'navigate' && typeof a.path === 'string' && a.path !== pathname) {
+        note(t.actOpen + ' ' + a.path)
+        navigate(a.path)
+      } else if (a.type === 'scroll' && typeof a.target === 'string') {
+        note(t.actOpen + ' ' + a.target)
+        setTimeout(() => {
+          try {
+            document.querySelector(a.target as string)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          } catch {
+            /* ignore */
+          }
+        }, 300)
+      } else if (a.type === 'lead') {
+        setView('lead')
+      }
+    }
+  }
+
+  function speak(text: string) {
+    if (!voiceOn || typeof window === 'undefined' || !('speechSynthesis' in window)) return
+    try {
+      const u = new SpeechSynthesisUtterance(text)
+      u.lang = lang === 'ru' ? 'ru-RU' : 'en-US'
+      u.rate = 1.03
+      window.speechSynthesis.cancel()
+      window.speechSynthesis.speak(u)
+    } catch {
+      /* ignore */
+    }
+  }
+
   async function send(raw: string) {
     const text = raw.trim()
     if (!text || busy) return
     setErr(null)
     setInput('')
     setSettings(false)
-    const next: Msg[] = [...msgs, { role: 'user', content: text }]
+    const next: Msg[] = [...msgs.filter((m) => m.role !== 'system'), { role: 'user', content: text }]
     setMsgs(next)
     setBusy(true)
     try {
       const res = await fetch('/api/sale-agent?action=chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: next, page: pathname, lang }),
+        body: JSON.stringify({ messages: next, page: pathname, lang, tone }),
       })
-      const data = (await res.json().catch(() => ({}))) as { reply?: string; chips?: string[]; error?: { code?: string; message?: string } }
+      const data = (await res.json().catch(() => ({}))) as { reply?: string; chips?: string[]; actions?: Act[]; error?: { code?: string; message?: string } }
       if (!res.ok || !data.reply) {
         setErr(data.error?.message || t.error)
       } else {
         setMsgs((m) => [...m, { role: 'assistant', content: data.reply as string }])
         setStream({ text: data.reply as string, shown: 0 })
         if (Array.isArray(data.chips) && data.chips.length) setChips(data.chips.slice(0, 4))
+        runActions(Array.isArray(data.actions) ? data.actions : [])
+        speak(data.reply as string)
       }
     } catch {
       setErr(t.error)
@@ -358,10 +441,26 @@ export default function SaleWidget() {
             </div>
 
             {settings && (
-              <div className="st96-sa-pop absolute top-full right-3 z-10 mt-1 w-52 overflow-hidden rounded-2xl border border-ink-line bg-ink shadow-2xl">
-                <button type="button" onClick={restart} className="block w-full px-3 py-2 text-left text-xs text-paper transition hover:bg-ink-line/60">{t.restart}</button>
-                <button type="button" onClick={() => { setSettings(false); setView('lead') }} className="block w-full border-t border-ink-line px-3 py-2 text-left text-xs text-acid transition hover:bg-ink-line/60">{t.leadOpen}</button>
-                <a href={POLICY_PATH} target="_blank" rel="noreferrer" className="block w-full border-t border-ink-line px-3 py-2 text-left text-xs text-paper-dim transition hover:bg-ink-line/60">{POLICY_PATH}</a>
+              <div className="st96-sa-pop absolute top-full right-3 z-10 mt-1 w-64 overflow-hidden rounded-2xl border border-ink-line bg-ink p-2 shadow-2xl">
+                <div className="px-1 pb-1 text-[10px] tracking-wide text-paper-dim uppercase">{t.toneTitle}</div>
+                <div className="flex flex-wrap gap-1 pb-2">
+                  {t.tones.map((o) => (
+                    <button
+                      key={o.key}
+                      type="button"
+                      onClick={() => setTone(o.key)}
+                      className={'rounded-full border px-2 py-0.5 text-[10px] transition ' + (tone === o.key ? 'border-acid bg-acid text-ink' : 'border-ink-line text-paper-dim hover:border-acid/60 hover:text-paper')}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" onClick={() => setVoiceOn((v) => !v)} className="block w-full border-t border-ink-line px-1 py-2 text-left text-xs text-paper transition hover:bg-ink-line/60">
+                  {voiceOn ? t.voiceOn : t.voiceOff}
+                </button>
+                <button type="button" onClick={restart} className="block w-full border-t border-ink-line px-1 py-2 text-left text-xs text-paper transition hover:bg-ink-line/60">{t.restart}</button>
+                <button type="button" onClick={() => { setSettings(false); setView('lead') }} className="block w-full border-t border-ink-line px-1 py-2 text-left text-xs text-acid transition hover:bg-ink-line/60">{t.leadOpen}</button>
+                <a href={POLICY_PATH} target="_blank" rel="noreferrer" className="block w-full border-t border-ink-line px-1 py-2 text-left text-xs text-paper-dim transition hover:bg-ink-line/60">{POLICY_PATH}</a>
               </div>
             )}
           </div>
@@ -408,6 +507,13 @@ export default function SaleWidget() {
                 {msgs.map((m, i) => {
                   const live = !!stream && i === msgs.length - 1 && m.role === 'assistant'
                   const body = live && stream ? m.content.slice(0, stream.shown) : m.content
+                  if (m.role === 'system') {
+                    return (
+                      <div key={i} className="st96-sa-in mr-auto text-[11px] text-acid">
+                        → {m.content}
+                      </div>
+                    )
+                  }
                   return m.role === 'user' ? (
                     <div key={i} className="st96-sa-in ml-auto max-w-[88%] rounded-2xl rounded-br-md bg-acid px-3 py-2 text-sm text-ink">
                       {m.content}
