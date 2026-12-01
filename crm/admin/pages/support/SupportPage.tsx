@@ -771,12 +771,13 @@ function OrdersTab() {
                   </div>
                 )}
                 <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                  {(o.status === 'pending_payment' || o.status === 'paid') && o.payer_type === 'legal' && (
+                  {(o.status === 'pending_payment' || o.status === 'paid') &&
+                    (o.payer_type === 'legal' || o.payment?.status === 'paid') && (
                     <button
                       type="button"
                       className="btn primary"
                       disabled={busy}
-                      onClick={() => { if (window.confirm('Подтвердить оплату ' + o.number + '? Оплата от юрлица поступила на расчётный счёт — активируем пакет/кредиты и создадим акт.')) void call('confirm_payment', { order_id: o.id }) }}
+                      onClick={() => { if (window.confirm('Подтвердить оплату ' + o.number + '? ' + (o.payer_type === 'legal' ? 'Оплата от юрлица поступила на расчётный счёт — активируем пакет/кредиты и создадим акт.' : 'Карточная оплата прошла — активируем пакет/кредиты и закроем заказ.'))) void call('confirm_payment', { order_id: o.id }) }}
                     >
                       {o.status === 'paid' ? 'Повторить подтверждение' : 'Подтвердить оплату'}
                     </button>
