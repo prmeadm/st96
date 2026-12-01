@@ -422,7 +422,6 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     if (!payId) return
     const failed = params.get('payment_failed') === '1'
     payHandledRef.current = true
-    let alive = true
     setPayNotice('checking')
     void (async () => {
       for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -433,7 +432,6 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
             body: JSON.stringify({ id: payId }),
           })
           const data = (await res.json().catch(() => ({}))) as { status?: string }
-          if (!alive) return
           if (data.status === 'paid') {
             setPayNotice('paid')
             break
@@ -447,12 +445,9 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
         }
         await new Promise((r) => window.setTimeout(r, 2000))
       }
-      if (alive) setPayNotice((prev) => (prev === 'paid' || prev === 'failed' ? prev : failed ? 'failed' : 'pending'))
+      setPayNotice((prev) => (prev === 'paid' || prev === 'failed' ? prev : failed ? 'failed' : 'pending'))
     })()
     window.history.replaceState({}, '', window.location.pathname)
-    return () => {
-      alive = false
-    }
   }, [summary])
 
   useEffect(() => {
