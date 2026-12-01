@@ -286,7 +286,12 @@ async function accountContext(req: Request): Promise<{ authorized: boolean; text
 }
 
 export default async function handler(req: Request): Promise<Response> {
-  if (req.method === 'GET') return json({ ok: true, name: 'ST96 Sale AI-agent' })
+  const url0 = new URL(req.url)
+  if (req.method === 'GET') {
+    // контекст кабинета — чтение, разрешаем коротким GET из виджета
+    if ((url0.searchParams.get('action') || '') === 'context') return json(await accountContext(req))
+    return json({ ok: true, name: 'ST96 Sale AI-agent' })
+  }
   if (req.method !== 'POST') return json({ error: { code: 'method_not_allowed' } }, 405)
 
   const url = new URL(req.url)
