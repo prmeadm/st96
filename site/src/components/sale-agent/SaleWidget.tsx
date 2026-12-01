@@ -164,6 +164,8 @@ const CSS = `
 .st96-sa-wave{animation:st96sa-wave .9s ease-in-out infinite;transform-origin:bottom}
 @keyframes st96sa-wave{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1.25)}}
 .st96-sa-no-sb{scrollbar-width:none;-ms-overflow-style:none}
+.st96-sa-gutter{scrollbar-gutter:stable both-edges}
+.st96-sa-tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .st96-sa-no-sb::-webkit-scrollbar{display:none}
 @media (prefers-reduced-motion:reduce){.st96-sa-in,.st96-sa-pop,.st96-sa-glow,.st96-sa-dot,.st96-sa-caret,.st96-sa-hl,.st96-sa-wave{animation:none!important}.st96-sa-sheet{transition:none}}
 `
@@ -440,9 +442,9 @@ export default function SaleWidget() {
   }
 
   const field =
-    "w-full rounded-xl border border-ink-line bg-ink px-3 py-2 text-sm text-paper outline-none placeholder:text-paper-dim focus:border-acid/60"
+    "w-full rounded-xl border border-ink-line bg-ink px-3 py-2 text-[16px] text-paper outline-none placeholder:text-paper-dim focus:border-acid/60 sm:text-sm"
   const iconBtn =
-    "grid h-8 w-8 shrink-0 place-items-center rounded-full border border-ink-line bg-ink/70 text-paper-dim transition hover:border-acid/60 hover:text-paper"
+    "st96-sa-tap relative grid h-8 w-8 shrink-0 place-items-center rounded-full border border-ink-line bg-ink/70 text-paper-dim transition hover:border-acid/60 hover:text-paper after:absolute after:-inset-1.5 after:content-['']"
   const chip = "shrink-0 rounded-full border px-2.5 py-1 text-[11px] transition disabled:opacity-40"
   const chipOn = "border-acid bg-acid text-ink"
   const chipOff = "border-ink-line text-paper-dim hover:border-acid/60 hover:text-paper"
@@ -583,7 +585,7 @@ export default function SaleWidget() {
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: -20 }}
         transition={{ duration: 0.2 }}
-        className="st96-sa-no-sb min-h-0 flex-1 overflow-y-auto px-3 py-2"
+        className="st96-sa-no-sb min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-2"
       >
         <div className="font-display text-sm font-semibold text-paper">{t.leadTitle}</div>
         <div className="mt-0.5 text-[11px] text-paper-dim">{t.leadHint}</div>
@@ -617,9 +619,9 @@ export default function SaleWidget() {
     return (
       <div
         ref={listRef}
-        className={"st96-sa-no-sb min-h-0 flex-1 space-y-1.5 overflow-y-auto " + (compact ? "px-2.5 py-1.5" : "p-3")}
+        className={"st96-sa-no-sb st96-sa-gutter min-h-0 flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto " + (compact ? "px-2.5 py-1.5" : "p-3")}
       >
-        <div className="st96-sa-in mr-auto max-w-[92%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-2.5 py-1.5 text-[13px] leading-snug text-paper">
+        <div className="st96-sa-in mr-auto max-w-[92%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-2.5 py-1.5 text-[13px] leading-snug text-paper [overflow-wrap:anywhere]">
           {t.greeting}
         </div>
         {msgs.map((m, i) => {
@@ -627,17 +629,17 @@ export default function SaleWidget() {
           const body = live && stream ? m.content.slice(0, stream.shown) : m.content
           if (m.role === "system") {
             return (
-              <div key={i} className="st96-sa-in mr-auto text-[11px] text-acid">
+              <div key={i} className="st96-sa-in mr-auto text-[11px] break-words text-acid [overflow-wrap:anywhere]">
                 → {m.content}
               </div>
             )
           }
           return m.role === "user" ? (
-            <div key={i} className="st96-sa-in ml-auto max-w-[88%] rounded-2xl rounded-br-md bg-acid px-2.5 py-1.5 text-[13px] leading-snug text-ink">
+            <div key={i} className="st96-sa-in ml-auto max-w-[88%] rounded-2xl rounded-br-md bg-acid px-2.5 py-1.5 text-[13px] leading-snug break-words text-ink [overflow-wrap:anywhere]">
               {m.content}
             </div>
           ) : (
-            <div key={i} className="st96-sa-in mr-auto max-w-[92%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-2.5 py-1.5 text-[13px] leading-snug whitespace-pre-wrap text-paper">
+            <div key={i} className="st96-sa-in mr-auto max-w-[92%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-2.5 py-1.5 text-[13px] leading-snug break-words whitespace-pre-wrap text-paper [overflow-wrap:anywhere]">
               {body}
               {live && <span className="st96-sa-caret ml-0.5 inline-block h-3 w-[5px] translate-y-0.5 bg-acid" />}
             </div>
@@ -658,7 +660,7 @@ export default function SaleWidget() {
 
   function chipsRow(compact: boolean) {
     return (
-      <div className={"st96-sa-no-sb flex shrink-0 items-center gap-1 overflow-x-auto " + (compact ? "px-2.5 pb-1" : "flex-wrap px-3 pb-2")}>
+      <div className={"st96-sa-no-sb flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto " + (compact ? "px-2.5 pb-1" : "flex-wrap px-3 pb-2")}>
         {chips.map((c) => (
           <button key={c} type="button" onClick={() => void send(c)} disabled={busy} className={chip + " st96-sa-pop " + chipOff}>
             {c}
@@ -686,7 +688,7 @@ export default function SaleWidget() {
               aria-label={t.voice}
               aria-pressed={listening}
               className={
-                "grid h-9 w-9 shrink-0 place-items-center rounded-full border transition " +
+                "st96-sa-tap relative grid h-9 w-9 shrink-0 place-items-center rounded-full border transition after:absolute after:-inset-1 after:content-[''] " +
                 (listening ? "border-acid bg-acid text-ink" : "border-ink-line bg-ink/70 text-paper-dim hover:border-acid/60 hover:text-paper")
               }
             >
@@ -705,7 +707,7 @@ export default function SaleWidget() {
                 placeholder={t.placeholder}
                 aria-label={t.placeholder}
                 maxLength={1000}
-                className="h-9 w-full rounded-full border border-ink-line bg-ink px-3 text-[13px] text-paper outline-none placeholder:text-paper-dim focus:border-acid/60"
+                className="h-10 w-full rounded-full border border-ink-line bg-ink px-3 text-[16px] text-paper outline-none placeholder:text-paper-dim focus:border-acid/60 sm:h-9 sm:text-[13px]"
               />
             </div>
             <div
@@ -723,7 +725,7 @@ export default function SaleWidget() {
               <span className="truncate text-[12px] text-acid">{t.listening}…</span>
             </div>
           </div>
-          <button type="submit" disabled={busy || !input.trim()} aria-label={t.send} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-acid text-ink transition disabled:opacity-40">
+          <button type="submit" disabled={busy || !input.trim()} aria-label={t.send} className="st96-sa-tap relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-acid text-ink transition after:absolute after:-inset-1 after:content-[''] disabled:opacity-40">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8">
               <path d="M2 8l12-6-4 6 4 6-12-6z" />
             </svg>
@@ -759,7 +761,7 @@ export default function SaleWidget() {
         aria-label={open ? t.close : t.open}
         aria-expanded={open}
         data-sa-launcher="1"
-        className="fixed right-1 bottom-2 z-[80] cursor-pointer border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-acid/70 focus-visible:ring-offset-4 focus-visible:ring-offset-ink sm:right-3 sm:bottom-2"
+        className="st96-sa-tap fixed right-1 bottom-2 z-[80] cursor-pointer border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-acid/70 focus-visible:ring-offset-4 focus-visible:ring-offset-ink sm:right-3 sm:bottom-2"
       >
         <span className="relative block">
           <span className="pointer-events-none absolute inset-x-4 bottom-4 h-10 rounded-full bg-acid/25 blur-2xl st96-sa-glow" />
@@ -795,11 +797,12 @@ export default function SaleWidget() {
         {open && narrow && (
           <motion.div
             key="sa-sheet"
+            data-sa-panel="sheet"
             initial={{ y: 44, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 44, opacity: 0 }}
             transition={{ type: "spring", stiffness: 480, damping: 36 }}
-            className={"st96-sa-sheet fixed inset-x-2 bottom-2 z-[80] flex flex-col overflow-hidden rounded-[22px] border border-ink-line bg-ink-soft/95 shadow-2xl backdrop-blur-xl sm:hidden " + (expanded ? "h-[68dvh]" : "h-[25dvh]")}
+            className={"st96-sa-sheet fixed inset-x-2 bottom-2 z-[80] flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden rounded-[22px] border border-ink-line bg-ink-soft/95 shadow-2xl backdrop-blur-xl sm:hidden " + (expanded ? "h-[74dvh]" : "h-[34dvh]")}
           >
             {header(true)}
             {settings ? settingsPanel() : view === "lead" ? leadPanel() : chatBody(true)}
@@ -810,6 +813,7 @@ export default function SaleWidget() {
         {open && !narrow && (
           <motion.div
             key="sa-panel"
+            data-sa-panel="panel"
             initial={{ opacity: 0, y: 18, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.985 }}
