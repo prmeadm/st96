@@ -1419,7 +1419,7 @@ export default async function handler(req: Request) {
             email: profile.email,
             company: profile.company,
             client_kind: payerType,
-            comment: 'Заказ ' + order.number + ' на ' + order.amount + ' ' + order.currency,
+            comment: 'Заказ ' + order.number + ' на ' + order.amount + ' ' + order.currency + (cart.items.length ? ' · ' + cart.items.map((i) => i.title).join(', ') : ''),
             raw_text: 'cabinet: ' + order.number,
           })
           .select('id')
