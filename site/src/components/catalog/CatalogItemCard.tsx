@@ -1,7 +1,7 @@
 import { ArrowUpRight, Plus, Check } from 'lucide-react'
 import Mascot from '../sale-agent/Mascot'
 import type { CatalogItem, CatalogCopy } from './catalog'
-import { formatPrice } from './catalog'
+import { defaultPackage, formatPrice } from './catalog'
 import type { Lang } from '../../lib/i18n'
 
 export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAdd }: {
@@ -12,6 +12,7 @@ export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAd
   onOpen: () => void
   onAdd: () => void
 }) {
+  const pkg = defaultPackage(item)
   const media = () => {
     if (item.mascot) {
       return (
@@ -58,7 +59,13 @@ export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAd
         {item.description && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-paper-dim">{item.description}</p>}
         <div className="mt-4 flex items-end justify-between gap-3 pt-1">
           <p className="font-display text-xl font-bold">
-            {item.price != null ? (
+            {pkg ? (
+              <>
+                <span className="mr-1 text-sm font-normal text-paper-dim">{copy.priceFrom}</span>
+                {formatPrice(pkg.price, pkg.currency, lang)}
+                <span className="text-sm font-normal text-paper-dim">{copy.perMonth}</span>
+              </>
+            ) : item.price != null ? (
               <>{formatPrice(item.price, item.currency, lang)}</>
             ) : (
               <span className="text-sm font-normal text-paper-dim">{copy.onRequest}</span>
@@ -71,11 +78,18 @@ export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAd
             {copy.details}
             <ArrowUpRight className="h-4 w-4 shrink-0" />
           </button>
-          <button type="button" onClick={(e) => { e.stopPropagation(); onAdd() }}
-            className={'inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid ' + (inCart ? 'bg-ink-line text-paper' : 'bg-acid-solid text-on-solid')}>
-            {inCart ? <Check className="h-4 w-4 shrink-0" /> : <Plus className="h-4 w-4 shrink-0" />}
-            {inCart ? copy.inCart : copy.addToCart}
-          </button>
+          {item.packages.length > 0 ? (
+            <button type="button" onClick={(e) => { e.stopPropagation(); onOpen() }}
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-acid-solid px-4 text-sm font-semibold text-on-solid transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid">
+              {copy.choosePlan}
+            </button>
+          ) : (
+            <button type="button" onClick={(e) => { e.stopPropagation(); onAdd() }}
+              className={'inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid ' + (inCart ? 'bg-ink-line text-paper' : 'bg-acid-solid text-on-solid')}>
+              {inCart ? <Check className="h-4 w-4 shrink-0" /> : <Plus className="h-4 w-4 shrink-0" />}
+              {inCart ? copy.inCart : copy.addToCart}
+            </button>
+          )}
         </div>
       </div>
     </article>

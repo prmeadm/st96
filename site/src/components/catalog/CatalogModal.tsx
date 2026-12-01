@@ -3,21 +3,22 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { X, ArrowUpRight, Check, Plus, Play, CheckCircle2 } from 'lucide-react'
 import Mascot from '../sale-agent/Mascot'
-import type { CatalogItem, CatalogCopy } from './catalog'
-import { formatPrice } from './catalog'
+import type { CatalogItem, CatalogCopy, CartLine } from './catalog'
+import { cartLineFor, defaultPackage, formatPrice, packageLimits, packageShort, pkgLabel } from './catalog'
 import { localePath, useLang, useUi } from '../../lib/i18n'
 
-export default function CatalogModal({ item, copy, inCart, onClose, onAdd, onDiscuss }: {
+export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDiscuss }: {
   item: CatalogItem
   copy: CatalogCopy
-  inCart: boolean
+  cartIds: string[]
   onClose: () => void
-  onAdd: () => void
+  onAdd: (line: CartLine) => void
   onDiscuss: () => void
 }) {
   const lang = useLang()
   const t = useUi()
   const [active, setActive] = useState(0)
+  const [pkgCode, setPkgCode] = useState(() => defaultPackage(item)?.code ?? '')
   const [sent, setSent] = useState(false)
   const [fName, setFName] = useState('')
   const [fContact, setFContact] = useState('')
@@ -27,6 +28,9 @@ export default function CatalogModal({ item, copy, inCart, onClose, onAdd, onDis
 
   const images = [item.media_type === 'photo' && item.media_url ? item.media_url : null, ...item.gallery].filter((x): x is string => !!x)
   const video = item.video_url || (item.media_type === 'video' && item.media_url ? item.media_url : null)
+  // Выбранный тариф: у товара без тарифов — null.
+  const pkg = item.packages.find((p) => p.code === pkgCode) ?? defaultPackage(item)
+  const inCartNow = cartIds.includes(pkg ? item.id + ':' + pkg.code : item.id)
 
   useEffect(() => {
     const prev = document.body.style.overflow
@@ -121,19 +125,70 @@ export default function CatalogModal({ item, copy, inCart, onClose, onAdd, onDis
               {item.kind === 'product' ? copy.products : copy.services}
             </span>
             <h2 className="mt-3 font-display text-2xl font-bold leading-tight sm:text-3xl">{item.title}</h2>
-            {item.price != null ? (
+            {pkg ? (
+              pkg.price > 0 ? (
+                <p className="mt-3 font-display text-2xl font-bold text-acid">
+                  {formatPrice(pkg.price, pkg.currency, lang)}
+                  <span className="text-sm font-normal text-paper-dim">{copy.perMonth}</span>
+                </p>
+              ) : (
+                <p className="mt-3 font-display text-2xl font-bold text-acid">{copy.free}</p>
+              )
+            ) : item.price != null ? (
               <p className="mt-3 font-display text-2xl font-bold text-acid">{formatPrice(item.price, item.currency, lang)}</p>
             ) : (
               <p className="mt-3 text-sm text-paper-dim">{copy.onRequest}</p>
             )}
             {item.description && <p className="mt-3 text-paper-dim">{item.description}</p>}
 
+            {item.packages.length > 0 && (
+              <div className="mt-5">
+                <p className="text-xs font-semibold tracking-[0.16em] text-paper-dim uppercase">{copy.plans}</p>
+                <div className="mt-2 space-y-2" role="radiogroup" aria-label={copy.plans}>
+                  {item.packages.map((p) => {
+                    const on = p.code === pkg?.code
+                    return (
+                      <button key={p.code} type="button" role="radio" aria-checked={on} onClick={() => setPkgCode(p.code)} data-cursor-hover
+                        className={'flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ' + (on ? 'border-acid bg-acid/10' : 'border-ink-line hover:border-paper-dim')}>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-paper">{pkgLabel(p, item.title)}</span>
+                          <span className="mt-0.5 block text-xs text-paper-dim">{packageShort(p, lang)}</span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className="block font-display text-sm font-bold text-acid">{p.price > 0 ? formatPrice(p.price, p.currency, lang) : copy.free}</span>
+                          <span className="block text-[11px] text-paper-dim">{p.price > 0 ? copy.perMonth : p.description || ''}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                {pkg && (
+                  <div className="mt-3 rounded-xl border border-ink-line bg-ink p-3.5">
+                    <p className="text-[11px] font-semibold tracking-[0.16em] text-paper-dim uppercase">{copy.includes}</p>
+                    <ul className="mt-2 flex flex-wrap gap-1.5">
+                      {packageLimits(pkg, lang).map((x) => (
+                        <li key={x} className="rounded-full border border-ink-line px-2.5 py-1 text-xs text-paper-dim">{x}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="mt-5 flex flex-wrap gap-2">
-              <button type="button" onClick={onAdd} data-cursor-hover
-                className={'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2.5 font-display text-sm font-semibold transition-opacity hover:opacity-90 ' + (inCart ? 'bg-ink-line text-paper' : 'bg-acid-solid text-on-solid')}>
-                {inCart ? <Check className="h-4 w-4 shrink-0" /> : <Plus className="h-4 w-4 shrink-0" />}
-                {inCart ? copy.inCart : copy.addToCart}
-              </button>
+              {pkg && pkg.price === 0 ? (
+                <button type="button" onClick={onDiscuss} data-cursor-hover
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-acid-solid px-5 py-2.5 font-display text-sm font-semibold text-on-solid transition-opacity hover:opacity-90">
+                  {copy.trialCta}
+                  <ArrowUpRight className="h-4 w-4 shrink-0" />
+                </button>
+              ) : (
+                <button type="button" onClick={() => onAdd(cartLineFor(item, pkg))} data-cursor-hover
+                  className={'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2.5 font-display text-sm font-semibold transition-opacity hover:opacity-90 ' + (inCartNow ? 'bg-ink-line text-paper' : 'bg-acid-solid text-on-solid')}>
+                  {inCartNow ? <Check className="h-4 w-4 shrink-0" /> : <Plus className="h-4 w-4 shrink-0" />}
+                  {inCartNow ? copy.inCart : copy.addToCart}
+                </button>
+              )}
               <button type="button" onClick={onDiscuss} data-cursor-hover className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-ink-line px-5 py-2.5 text-sm font-semibold text-paper transition-colors hover:border-paper-dim">
                 {copy.discuss}
                 <ArrowUpRight className="h-4 w-4 shrink-0" />

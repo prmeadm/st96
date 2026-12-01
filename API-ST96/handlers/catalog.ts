@@ -7,6 +7,16 @@ export const config = { runtime: 'edge' }
 type CatalogButton = { label: string; action: 'cart' | 'discuss' | 'link'; href?: string }
 type Advantage = { title: string; text: string }
 type HowStep = { step: string; title: string; text: string }
+/** Тариф (пакет) товара: код пакета в crm.packages + цена/лимиты для карточки. */
+export type CatalogPackage = {
+  code: string
+  title: string
+  description: string | null
+  price: number
+  currency: string
+  period: string | null
+  limits: Record<string, string | number>
+}
 export type CatalogItem = {
   id: string
   kind: 'service' | 'product'
@@ -29,10 +39,11 @@ export type CatalogItem = {
   mascot: boolean
   page: string
   sort: number
+  packages: CatalogPackage[]
 }
 
 // Поля карточки, добавленные миграцией 0038 (gallery/details/…).
-const RICH = 'id, kind, slug, title, description, details, price, currency, buttons, media_type, media_url, gallery, video_url, advantages, how_it_works, for_whom, cta_title, cta_text, mascot, page, sort'
+const RICH = 'id, kind, slug, title, description, details, price, currency, buttons, media_type, media_url, gallery, video_url, advantages, how_it_works, for_whom, cta_title, cta_text, mascot, page, sort, packages'
 // Поля до 0038 (0025): если миграция ещё не применена, каталог не должен ломаться.
 const BASE = 'id, kind, slug, title, description, price, currency, buttons, media_type, media_url, page, sort'
 
@@ -49,7 +60,9 @@ export default async function handler(req: Request) {
     const search = (params.get('search') ?? '').trim()
     const db = createClient(url, key, { db: { schema: dbSchema() }, auth: { persistSession: false, autoRefreshToken: false } })
     const data = await fetchRows(db, RICH, page, kind, search)
-    const rows = ((data ?? []) as Record<string, unknown>[]).map((r) => normalize(r))
+    const raw = (data ?? []) as Record<string, unknown>[]
+    await attachPackages(db, raw)
+    const rows = raw.map((r) => normalize(r))
     return json({ items: rows }, 200)
   } catch {
     return json({ items: [] }, 200)
@@ -74,6 +87,51 @@ async function fetchRows(db: any, select: string, page: string, kind: string, se
   // 0038 ещё не применена — откат на поля 0025.
   const { data: base } = await run(BASE)
   return base
+}
+
+/** Подтягивает тарифы (crm.packages) для карточек, у которых заданы коды пакетов. */
+async function attachPackages(db: any, rows: Record<string, unknown>[]) {
+  const codes = new Set<string>()
+  for (const r of rows) {
+    if (!Array.isArray(r.packages)) continue
+    for (const c of r.packages) if (typeof c === 'string' && c) codes.add(c)
+  }
+  if (!codes.size) return
+  const { data } = await db
+    .from('packages')
+    .select('code, title, description, price, currency, period, limits')
+    .in('code', Array.from(codes))
+    .eq('is_active', true)
+  const byCode = new Map<string, CatalogPackage>()
+  for (const p of ((data ?? []) as Record<string, unknown>[])) {
+    const code = String(p.code ?? '')
+    if (!code) continue
+    byCode.set(code, {
+      code,
+      title: String(p.title ?? ''),
+      description: typeof p.description === 'string' ? p.description : null,
+      price: Number(p.price ?? 0),
+      currency: typeof p.currency === 'string' && p.currency ? p.currency : 'BYN',
+      period: typeof p.period === 'string' ? p.period : null,
+      limits: plainLimits(p.limits),
+    })
+  }
+  for (const r of rows) {
+    const list = Array.isArray(r.packages) ? r.packages : []
+    r._packages = list
+      .map((c) => (typeof c === 'string' ? byCode.get(c) : undefined))
+      .filter((p): p is CatalogPackage => !!p)
+  }
+}
+
+function plainLimits(raw: unknown): Record<string, string | number> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {}
+  const out: Record<string, string | number> = {}
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v
+    else if (typeof v === 'string' && v) out[k] = v
+  }
+  return out
 }
 
 function strArray(r: unknown): string[] {
@@ -131,6 +189,7 @@ function normalize(r: Record<string, unknown>): CatalogItem {
     mascot: r.mascot === true,
     page: String(r.page ?? ''),
     sort: Number(r.sort ?? 0),
+    packages: Array.isArray(r._packages) ? (r._packages as CatalogPackage[]) : [],
   }
 }
 

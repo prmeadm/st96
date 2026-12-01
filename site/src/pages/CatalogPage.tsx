@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Search, ShoppingBag, SlidersHorizontal } from 'lucide-react'
 import { useSeo } from '../hooks/useSeo'
 import { localePath, useLang } from '../lib/i18n'
-import { catalogCopy, useCart, type CatalogItem, type CartLine } from '../components/catalog/catalog'
+import { cartLineFor, catalogCopy, inCartAny, useCart, type CatalogItem, type CartLine } from '../components/catalog/catalog'
 import CatalogItemCard from '../components/catalog/CatalogItemCard'
 import CatalogModal from '../components/catalog/CatalogModal'
 import CartDrawer from '../components/catalog/CartDrawer'
@@ -42,14 +42,20 @@ export default function CatalogPage() {
     )
   }, [items, kind, q])
 
-  const line = (it: CatalogItem): CartLine => ({ id: it.id, slug: it.slug, title: it.title, price: it.price, currency: it.currency })
   const discuss = () => navigate(localePath(lang, '/') + '#lead')
+  const addLine = (line: CartLine) => cart.addLine(line)
 
+  // В кабинет уходит первая позиция: тариф — как ?add=package:<code>, услуга — ?add=service:<slug>.
   const checkout = () => {
     const first = cart.lines[0]
     if (!first) return
     cart.clear()
-    navigate(localePath(lang, '/cabinet') + '?add=service:' + encodeURIComponent(first.slug) + '&title=' + encodeURIComponent(first.title))
+    const base = localePath(lang, '/cabinet')
+    if (first.kind === 'package' && first.code) {
+      navigate(base + '?add=package:' + encodeURIComponent(first.code))
+      return
+    }
+    navigate(base + '?add=service:' + encodeURIComponent(first.slug) + '&title=' + encodeURIComponent(first.title))
   }
 
   const kinds: { value: Kind; label: string }[] = [
@@ -102,8 +108,8 @@ export default function CatalogPage() {
           {filtered.length > 0 && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filtered.map((it) => (
-                <CatalogItemCard key={it.id} item={it} copy={copy} lang={lang} inCart={cart.has(it.id)}
-                  onOpen={() => setSelected(it)} onAdd={() => cart.add(line(it))} />
+                <CatalogItemCard key={it.id} item={it} copy={copy} lang={lang} inCart={inCartAny(cart.lines, it)}
+                  onOpen={() => setSelected(it)} onAdd={() => cart.add(cartLineFor(it))} />
               ))}
             </div>
           )}
@@ -111,8 +117,8 @@ export default function CatalogPage() {
       </section>
 
       {selected && (
-        <CatalogModal item={selected} copy={copy} inCart={cart.has(selected.id)}
-          onClose={() => setSelected(null)} onAdd={() => cart.add(line(selected))} onDiscuss={discuss} />
+        <CatalogModal item={selected} copy={copy} cartIds={cart.lines.map((l) => l.id)}
+          onClose={() => setSelected(null)} onAdd={addLine} onDiscuss={discuss} />
       )}
 
       <CartDrawer open={cartOpen} lines={cart.lines} copy={copy} lang={lang}

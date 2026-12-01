@@ -42,6 +42,7 @@ export default function CartDrawer({ open, lines, copy, lang, onClose, onRemove,
                     <li key={l.id} className="flex items-start gap-3 rounded-2xl border border-ink-line bg-ink p-4">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold leading-snug text-paper">{l.title}</p>
+                        {l.packageTitle && <p className="mt-0.5 text-xs text-paper-dim">{copy.plans}: {l.packageTitle}</p>}
                         <p className="mt-1 text-sm text-paper-dim">{l.price != null ? formatPrice(l.price, l.currency, lang) : copy.onRequest}</p>
                       </div>
                       <button type="button" onClick={() => onRemove(l.id)} aria-label={copy.remove} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-ink-line text-paper-dim transition-colors hover:border-pink hover:text-pink">
