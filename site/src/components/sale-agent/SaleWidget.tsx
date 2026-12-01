@@ -242,7 +242,7 @@ export default function SaleWidget() {
   const mood = speaking ? 'speaking' : busy ? 'typing' : listening ? 'agree' : 'idle'
 
   function note(text: string) {
-    setMsgs((m) => [...m, { role: 'system', content: text }])
+    setMsgs((m) => (m.length && m[m.length - 1].role === 'system' && m[m.length - 1].content === text ? m : [...m, { role: 'system', content: text }]))
   }
 
   function runActions(list: Act[]) {
