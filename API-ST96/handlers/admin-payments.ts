@@ -11,6 +11,21 @@ type Db = any
 const MODES = ['test', 'live'] as const
 type Mode = (typeof MODES)[number]
 
+/** Email администратора из уже проверенного токена — только для аудита «кто изменил». */
+function adminEmail(req: Request): string | null {
+  const raw = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
+  const part = raw.split('.')[1]
+  if (!part) return null
+  try {
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/')
+    const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : ''
+    const payload = JSON.parse(atob(b64 + pad)) as { email?: unknown }
+    return typeof payload.email === 'string' ? payload.email.slice(0, 120) : null
+  } catch {
+    return null
+  }
+}
+
 type Row = {
   provider: string
   mode: Mode
@@ -18,6 +33,7 @@ type Row = {
   live_config_enc: string | null
   live_configured: boolean
   live_updated_at: string | null
+  updated_by: string | null
   updated_at: string
 }
 
@@ -37,16 +53,17 @@ export default async function handler(req: Request) {
   const load = async (): Promise<Row | null> => {
     const { data } = await db
       .from('payment_settings')
-      .select('provider, mode, test_config, live_config_enc, live_configured, live_updated_at, updated_at')
+      .select('provider, mode, test_config, live_config_enc, live_configured, live_updated_at, updated_by, updated_at')
       .eq('id', true)
       .maybeSingle()
     return (data as Row | null) ?? null
   }
 
+  const actor = adminEmail(req)
   const save = async (patch: Record<string, unknown>) => {
     const { error } = await db
       .from('payment_settings')
-      .update({ ...patch, updated_at: new Date().toISOString() })
+      .update({ ...patch, updated_at: new Date().toISOString(), updated_by: actor })
       .eq('id', true)
     return error
   }
@@ -55,9 +72,8 @@ export default async function handler(req: Request) {
     const row = await load()
     if (!row) return json({ error: 'not_configured' }, 503)
     // Имена заполненных боевых полей (без значений) — их безопасно показать администратору.
-    const liveKeys = row.live_config_enc && secretConfigured
-      ? configKeys((await openConfig(row.live_config_enc, secret)) ?? {})
-      : []
+    const liveCfg = row.live_config_enc && secretConfigured ? await openConfig(row.live_config_enc, secret) : null
+    const liveKeys = liveCfg ? configKeys(liveCfg) : []
     return json({
       provider: row.provider,
       mode: row.mode,
@@ -65,6 +81,9 @@ export default async function handler(req: Request) {
       live: {
         configured: row.live_configured,
         updated_at: row.live_updated_at,
+        updated_by: row.updated_by ?? null,
+        // healthy=false: доступы сохранены, но текущим ключом не читаются (например, сменили секрет)
+        healthy: !!liveCfg,
         keys: liveKeys,
       },
       secretConfigured,
@@ -104,6 +123,9 @@ export default async function handler(req: Request) {
     if (mode === 'live') {
       const row = await load()
       if (!row?.live_configured || !secretConfigured) return json({ error: 'live_not_configured' }, 400)
+      // Защита от ротации PAYMENTS_SECRET: сохранённый блоб должен читаться текущим ключом.
+      const readable = row.live_config_enc ? await openConfig(row.live_config_enc, secret) : null
+      if (!readable) return json({ error: 'live_credentials_unreadable' }, 400)
     }
     const error = await save({ mode })
     if (error) return json({ error: 'save_failed' }, 500)

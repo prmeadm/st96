@@ -8,7 +8,7 @@ type Data = {
   provider: string
   mode: 'test' | 'live'
   test: Cfg
-  live: { configured: boolean; updated_at: string | null; keys: string[] }
+  live: { configured: boolean; updated_at: string | null; updated_by: string | null; healthy: boolean; keys: string[] }
   secretConfigured: boolean
 }
 
@@ -134,7 +134,7 @@ export default function PaymentPage() {
   if (err && !data) return <div className="wrap pay"><h1 className="h1">Оплата</h1><div className="err" role="alert">{err}</div></div>
   if (!data) return <div className="wrap pay"><h1 className="h1">Оплата</h1><div className="hint">Загружаю…</div></div>
 
-  const liveReady = data.live.configured && data.secretConfigured
+  const liveReady = data.live.configured && data.live.healthy && data.secretConfigured
   // Без сохранённых боевых доступов сразу показываем форму — «заменять» пока нечего.
   const showLiveForm = liveForm || !data.live.configured
 
@@ -158,7 +158,13 @@ export default function PaymentPage() {
             {data.mode === 'live' ? 'Боевой: реальные платежи' : 'Тестовый: платежи не списываются'}
           </span>
         </div>
-        {!liveReady && (
+        {data.live.configured && !data.live.healthy && (
+          <div className="pay-note bad" role="alert">
+            <Icon name="close" size={16} />
+            <span>Доступы сохранены, но не читаются текущим ключом шифрования (менялся PAYMENTS_SECRET). Введите их заново — иначе боевой режим не сработает.</span>
+          </div>
+        )}
+        {!liveReady && !data.live.configured && (
           <div className="pay-note warn">
             <Icon name="bolt" size={16} />
             <span>
@@ -227,7 +233,8 @@ export default function PaymentPage() {
           <div className="pay-note ok">
             <Icon name="check" size={16} />
             <span>
-              Настроено{data.live.updated_at ? ` ${new Date(data.live.updated_at).toLocaleString('ru-RU')}` : ''}. Заполнены поля: {data.live.keys.join(', ')}.
+              Настроено{data.live.updated_at ? ` ${new Date(data.live.updated_at).toLocaleString('ru-RU')}` : ''}
+              {data.live.updated_by ? `, ${data.live.updated_by}` : ''}. Заполнены поля: {data.live.keys.join(', ')}.
             </span>
           </div>
         )}
