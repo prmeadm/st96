@@ -2,6 +2,7 @@ export const config = { runtime: 'edge' }
 
 import { openAiCompatible, LlmError, parseJson } from '../../st96_leads_bot/Consalt-agent/llm.js'
 import { buildSaleKnowledge } from '../../crm/shared/data/saleAgentKnowledge.js'
+import type { DocFacts, DocKind } from '../../crm/shared/cabinet/docText'
 
 const json = (d: unknown, s = 200) =>
   new Response(JSON.stringify(d), {
@@ -285,20 +286,7 @@ async function accountContext(req: Request): Promise<{ authorized: boolean; text
   }
 }
 
-export type AgentDoc = {
-  id: string
-  kind: string
-  number: string
-  status?: string
-  amount?: number
-  currency?: string
-  issued_at?: string | null
-  order_number?: string | null
-  expires_at?: string | null
-  items?: { title: string; quantity: number; amount: number }[]
-  legacy?: boolean
-  text: string
-}
+export type AgentDoc = DocFacts & { text: string }
 
 // Прокси не должен терять поля, по которым виджет строит текст документа:
 // иначе из промпта молча выпадают позиции, заявка, срок действия и пометка legacy.
@@ -316,13 +304,15 @@ export function mapAgentDoc(raw: unknown): AgentDoc | null {
           amount: Number(i.amount) || 0,
         }))
     : []
+  const kindRaw = String(d.kind || '')
+  const kind: DocKind = kindRaw === 'act' || kindRaw === 'receipt' || kindRaw === 'invoice' ? kindRaw : 'invoice'
   return {
     id: String(d.id || ''),
-    kind: String(d.kind || ''),
+    kind,
     number: d.number,
-    status: typeof d.status === 'string' ? d.status : undefined,
-    amount: typeof d.amount === 'number' ? d.amount : undefined,
-    currency: typeof d.currency === 'string' ? d.currency : undefined,
+    status: typeof d.status === 'string' ? d.status : '',
+    amount: typeof d.amount === 'number' ? d.amount : 0,
+    currency: typeof d.currency === 'string' ? d.currency : 'BYN',
     issued_at: typeof d.issued_at === 'string' ? d.issued_at : null,
     order_number: typeof d.order_number === 'string' ? d.order_number.slice(0, 60) : null,
     expires_at: typeof d.expires_at === 'string' ? d.expires_at : null,
