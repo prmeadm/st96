@@ -281,7 +281,7 @@ export default function SaleWidget() {
         note(t.actOpen + ' ' + a.path)
         navigate(a.path)
         // агент ведёт пользователя по сайту — сворачиваемся, чтобы было видно страницу
-        showFlash(t.actOpen + ' ' + a.path)
+        showFlash(t.actOpen + ' ' + navLabel(a.path))
         setOpen(false)
       } else if ((a.type === 'scroll' || a.type === 'highlight') && typeof a.target === 'string') {
         const target = a.target
@@ -289,7 +289,8 @@ export default function SaleWidget() {
         note(t.actOpen + ' ' + target)
         // ждём, пока блок появится: после перехода страница может дорисовываться
         whenAnchor(target, navDelay, (el) => {
-          el.scrollIntoView({ behavior: 'smooth', block: mode === 'highlight' ? 'center' : 'start' })
+          const top = el.getBoundingClientRect().top + window.scrollY - (mode === 'highlight' ? 84 : 96)
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
           if (mode !== 'highlight') return
           el.classList.add('st96-sa-hl')
           window.setTimeout(() => el.classList.remove('st96-sa-hl'), 2600)
@@ -446,6 +447,33 @@ export default function SaleWidget() {
   const chipOn = "border-acid bg-acid text-ink"
   const chipOff = "border-ink-line text-paper-dim hover:border-acid/60 hover:text-paper"
   const expanded = view === "lead"
+  const NAV_LABELS: Record<"ru" | "en", Record<string, string>> = {
+    ru: {
+      "/": "главную",
+      "/support": "тарифы и поддержку",
+      "/producing": "продюсирование",
+      "/promotion": "коммерческий промоушн",
+      "/production": "продакшн",
+      "/ai": "AI-разработку",
+      "/cabinet": "кабинет",
+      "/offer": "оферту",
+      "/privacy": "политику",
+      "/auth": "вход",
+    },
+    en: {
+      "/": "the home page",
+      "/support": "pricing and support",
+      "/producing": "production",
+      "/promotion": "promotion",
+      "/production": "production",
+      "/ai": "AI development",
+      "/cabinet": "the dashboard",
+      "/offer": "the offer",
+      "/privacy": "the policy",
+      "/auth": "sign in",
+    },
+  }
+  const navLabel = (p: string) => NAV_LABELS[lang][p] || p
 
   function showFlash(text: string) {
     setFlash(text)
