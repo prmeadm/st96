@@ -42,15 +42,26 @@ const TONES: Record<string, string> = {
   sales: 'Тон общения: энергичный продающий, подчёркивай выгоду и веди к заявке.',
 }
 
-const ACTIONS_RULE = `
+/** Якоря, реально существующие на текущей странице (иначе агент «подсвечивает» пустоту). */
+function anchorsFor(page: string): string[] {
+  const p = page.replace(/^\/en(?=\/|$)/, '') || '/'
+  if (p === '/') return ['#services', '#catalog', '#process', '#lead']
+  return ['#pricing', '#offers', '#ai-solutions', '#process', '#catalog', '#lead']
+}
 
-Ты умеешь действовать на сайте за пользователя: открывать страницы, прокручивать к блоку, открывать форму заявки. Делай это, когда просят «покажи», «открой», «перейди», «оставь заявку», или когда это явно помогает.
+function actionsRule(page: string): string {
+  return `
+
+Ты умеешь действовать на сайте за пользователя: открывать страницы, прокручивать к блоку, подсвечивать блок, открывать форму заявки. Делай это, когда просят «покажи», «открой», «перейди», «оставь заявку», или когда это явно помогает.
 Страницы: / (главная), /offer (оферта), /privacy (политика), /auth (вход), /cabinet (кабинет), услуги: /producing, /promotion, /production, /ai, /support (для EN — префикс /en).
+Сейчас клиент на странице: ${page}
+На этой странице есть блоки: ${anchorsFor(page).join(', ')}
+Если нужного блока здесь нет — сначала navigate на подходящую страницу (например, цены на /support), и только потом scroll/highlight; в одном ответе можно оба действия.
 Формат ответа — СТРОГО валидный JSON:
 {"reply": "текст", "chips": ["вариант"], "actions": [{"type": "navigate", "path": "/support"}]}
 actions — 0–3 действия. Типы: navigate (path строго из списка страниц), scroll (target: "#id" блока), highlight (target: "#id" — подсветить блок), lead (открыть форму заявки; можно передать name и contact, если клиент их назвал).
-Доступные якоря блоков: #services, #process, #pricing, #offers, #catalog, #ai-solutions, #lead.
-Если просят показать цену — highlight на #pricing, если оставить заявку — lead и подставь name/contact из диалога.`
+Если просят цену — highlight на блок цен текущей страницы (или navigate на /support и там #pricing), если заявку — lead с name/contact из диалога.`
+}
 
 const ANCHOR = /^#[a-z0-9-]{1,40}$/
 
@@ -84,13 +95,13 @@ export function parseActions(raw: unknown): Act[] {
  * Ядро агента на Rust (/api/agent-core, Vercel Rust Runtime).
  * Возвращает null при любой проблеме — тогда работает TS-реализация ниже.
  */
-async function agentCore(req: Request, msgs: { role: string; content: string }[], tone: string): Promise<CoreReply | null> {
+async function agentCore(req: Request, msgs: { role: string; content: string }[], tone: string, page: string): Promise<CoreReply | null> {
   try {
     const coreUrl = new URL('/api/agent-core', req.url)
     const res = await fetch(coreUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages: msgs, tone }),
+      body: JSON.stringify({ messages: msgs, tone, page }),
       signal: AbortSignal.timeout(22_000),
     })
     if (!res.ok) return null
@@ -158,7 +169,8 @@ export default async function handler(req: Request): Promise<Response> {
   if (!tail.length) return json({ error: { code: 'empty', message: 'Пустое сообщение' } }, 422)
 
   const tone = typeof body.tone === 'string' && TONES[body.tone] ? body.tone : 'friendly'
-  const core = await agentCore(req, tail, tone)
+  const page = typeof body.page === 'string' ? body.page.slice(0, 120) : '/'
+  const core = await agentCore(req, tail, tone, page)
   if (core) return json({ reply: core.reply, chips: core.chips, actions: core.actions })
 
   const key = process.env.LLM_API_KEY
@@ -173,7 +185,7 @@ export default async function handler(req: Request): Promise<Response> {
   })
 
   try {
-    const text = await llm({ system: SYSTEM + ACTIONS_RULE + '\n' + TONES[tone], user: userText, feature: 'sale_agent' })
+    const text = await llm({ system: SYSTEM + actionsRule(page) + '\n' + TONES[tone], user: userText, feature: 'sale_agent' })
     const data = parseJson<{ reply?: unknown; chips?: unknown; actions?: unknown }>(text)
     const reply = typeof data.reply === 'string' ? data.reply.trim().slice(0, 1500) : ''
     if (!reply) throw new LlmError('пустой ответ модели')

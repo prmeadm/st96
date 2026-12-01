@@ -43,7 +43,17 @@ fn tone_line(tone: &str) -> &'static str {
     }
 }
 
-fn system_prompt(tone: &str) -> String {
+fn anchors_for(page: &str) -> &'static str {
+    let p = page.strip_prefix("/en").unwrap_or(page);
+    let p = if p.is_empty() { "/" } else { p };
+    if p == "/" {
+        "#services, #catalog, #process, #lead"
+    } else {
+        "#pricing, #offers, #ai-solutions, #process, #catalog, #lead"
+    }
+}
+
+fn system_prompt(tone: &str, page: &str) -> String {
     let mut s = String::with_capacity(4096);
     s.push_str("Ты — AI-консультант по продажам студии ST96 (st96.by), русскоязычной digital-студии.\n");
     s.push_str("Задача: выявить потребность клиента и подобрать услугу/продукт, вежливо вести к заявке.\n");
@@ -63,7 +73,13 @@ fn system_prompt(tone: &str) -> String {
     s.push_str("Формат ответа — СТРОГО валидный JSON:\n");
     s.push_str("{\"reply\": \"текст ответа\", \"chips\": [\"вариант\"], \"actions\": [{\"type\": \"navigate\", \"path\": \"/support\"}]}\n");
     s.push_str("chips — 0-4 короткие кнопки. actions — 0-3 действия: navigate (path строго из списка страниц), scroll (target: \"#id\" блока), highlight (target: \"#id\" — подсветить блок), lead (открыть форму заявки; можно передать name и contact, если клиент их назвал).\n");
-    s.push_str("Доступные якоря блоков: #services, #process, #pricing, #offers, #catalog, #ai-solutions, #lead. Если просят цену — highlight на #pricing, если заявку — lead с name/contact.\n");
+    s.push_str("Сейчас клиент на странице: ");
+    s.push_str(if page.is_empty() { "/" } else { page });
+    s.push('\n');
+    s.push_str("На этой странице есть блоки: ");
+    s.push_str(anchors_for(page));
+    s.push('\n');
+    s.push_str("Если нужного блока здесь нет — сначала navigate на подходящую страницу (например, цены на /support), и только потом scroll/highlight; в одном ответе можно оба. Если просят цену — highlight на блок цен, если заявку — lead с name/contact.\n");
     s
 }
 
@@ -161,6 +177,8 @@ struct ChatIn {
     messages: Vec<InMsg>,
     #[serde(default)]
     tone: String,
+    #[serde(default)]
+    page: String,
 }
 
 #[tokio::main]
@@ -204,7 +222,7 @@ async fn handler(req: Request) -> Result<Value, Error> {
     let url = format!("{}/chat/completions", base.trim_end_matches('/'));
 
     let mut wire: Vec<Value> = Vec::with_capacity(msgs.len() + 1);
-    wire.push(json!({ "role": "system", "content": system_prompt(&input.tone) }));
+    wire.push(json!({ "role": "system", "content": system_prompt(&input.tone, &input.page) }));
     for m in &msgs {
         let role = if m.role == "assistant" { "assistant" } else { "user" };
         let content: String = m.content.chars().take(MAX_CHARS).collect();

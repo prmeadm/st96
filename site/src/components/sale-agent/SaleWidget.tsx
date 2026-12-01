@@ -246,6 +246,8 @@ export default function SaleWidget() {
   }
 
   function runActions(list: Act[]) {
+    // если агент сначала ведёт на другую страницу — якорные действия ждём её отрисовки
+    const navDelay = list.some((x) => x && x.type === 'navigate') ? 1100 : 300
     for (const a of list.slice(0, 3)) {
       if (!a || typeof a !== 'object') continue
       if (a.type === 'navigate' && typeof a.path === 'string' && a.path !== pathname) {
@@ -259,7 +261,7 @@ export default function SaleWidget() {
           } catch {
             /* ignore */
           }
-        }, 300)
+        }, navDelay)
       } else if (a.type === 'highlight' && typeof a.target === 'string') {
         note(t.actOpen + ' ' + a.target)
         setTimeout(() => {
@@ -271,7 +273,7 @@ export default function SaleWidget() {
           } catch {
             /* ignore */
           }
-        }, 300)
+        }, navDelay)
       } else if (a.type === 'lead') {
         if (typeof a.name === 'string' && a.name) setFName(a.name.slice(0, 120))
         if (typeof a.contact === 'string' && a.contact) setFContact(a.contact.slice(0, 200))
