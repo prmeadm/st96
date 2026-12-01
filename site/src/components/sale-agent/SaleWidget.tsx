@@ -8,7 +8,7 @@ import { POLICY_PATH, POLICY_VERSION } from '../../../../crm/shared/data/privacy
 import Mascot from './Mascot'
 
 type Msg = { role: 'user' | 'assistant' | 'system'; content: string }
-type Act = { type: 'navigate' | 'scroll' | 'lead'; path?: string; target?: string }
+type Act = { type: 'navigate' | 'scroll' | 'highlight' | 'lead'; path?: string; target?: string; name?: string; contact?: string }
 type SpeechRec = {
   lang: string
   interimResults: boolean
@@ -157,7 +157,9 @@ const CSS = `
 .st96-sa-dot2{animation-delay:.16s}.st96-sa-dot3{animation-delay:.32s}
 .st96-sa-caret{animation:st96sa-caret .9s steps(2) infinite}
 @keyframes st96sa-caret{0%,100%{opacity:1}50%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.st96-sa-in,.st96-sa-pop,.st96-sa-glow,.st96-sa-dot,.st96-sa-caret{animation:none!important}}
+.st96-sa-hl{animation:st96sa-hl 2.6s ease-out;border-radius:18px}
+@keyframes st96sa-hl{0%{box-shadow:0 0 0 0 rgba(216,255,63,0)}18%{box-shadow:0 0 0 6px rgba(216,255,63,.42)}65%{box-shadow:0 0 0 12px rgba(216,255,63,0)}100%{box-shadow:0 0 0 0 rgba(216,255,63,0)}}
+@media (prefers-reduced-motion:reduce){.st96-sa-in,.st96-sa-pop,.st96-sa-glow,.st96-sa-dot,.st96-sa-caret,.st96-sa-hl{animation:none!important}}
 `
 
 export default function SaleWidget() {
@@ -258,7 +260,21 @@ export default function SaleWidget() {
             /* ignore */
           }
         }, 300)
+      } else if (a.type === 'highlight' && typeof a.target === 'string') {
+        note(t.actOpen + ' ' + a.target)
+        setTimeout(() => {
+          try {
+            const el = document.querySelector(a.target as string)
+            el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            el?.classList.add('st96-sa-hl')
+            window.setTimeout(() => el?.classList.remove('st96-sa-hl'), 2600)
+          } catch {
+            /* ignore */
+          }
+        }, 300)
       } else if (a.type === 'lead') {
+        if (typeof a.name === 'string' && a.name) setFName(a.name.slice(0, 120))
+        if (typeof a.contact === 'string' && a.contact) setFContact(a.contact.slice(0, 200))
         setView('lead')
       }
     }
@@ -298,7 +314,7 @@ export default function SaleWidget() {
       } else {
         setMsgs((m) => [...m, { role: 'assistant', content: data.reply as string }])
         setStream({ text: data.reply as string, shown: 0 })
-        if (Array.isArray(data.chips) && data.chips.length) setChips(data.chips.slice(0, 4))
+        if (Array.isArray(data.chips) && data.chips.length) setChips(data.chips.filter((c) => c !== t.leadOpen).slice(0, 4))
         runActions(Array.isArray(data.actions) ? data.actions : [])
         speak(data.reply as string)
       }

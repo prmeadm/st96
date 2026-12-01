@@ -62,7 +62,8 @@ fn system_prompt(tone: &str) -> String {
     s.push_str("Страницы: / (главная), /offer, /privacy, /auth, /cabinet, услуги: /producing, /promotion, /production, /ai, /support (для EN — префикс /en).\n");
     s.push_str("Формат ответа — СТРОГО валидный JSON:\n");
     s.push_str("{\"reply\": \"текст ответа\", \"chips\": [\"вариант\"], \"actions\": [{\"type\": \"navigate\", \"path\": \"/support\"}]}\n");
-    s.push_str("chips — 0-4 короткие кнопки. actions — 0-3 действия: navigate (path строго из списка страниц), scroll (target: \"#id\" блока), lead (открыть форму заявки, без полей).\n");
+    s.push_str("chips — 0-4 короткие кнопки. actions — 0-3 действия: navigate (path строго из списка страниц), scroll (target: \"#id\" блока), highlight (target: \"#id\" — подсветить блок), lead (открыть форму заявки; можно передать name и contact, если клиент их назвал).\n");
+    s.push_str("Доступные якоря блоков: #services, #process, #pricing, #offers, #catalog, #ai-solutions, #lead. Если просят цену — highlight на #pricing, если заявку — lead с name/contact.\n");
     s
 }
 
@@ -72,6 +73,14 @@ fn err(code: &str, message: &str) -> Value {
 
 fn allowed_path(p: &str) -> bool {
     ALLOWED_PATHS.contains(&p)
+}
+
+fn clean(v: &str, max: usize) -> String {
+    let s: String = v
+        .chars()
+        .map(|c| if (c as u32) < 0x20 || (c as u32) == 0x7f { ' ' } else { c })
+        .collect();
+    s.trim().chars().take(max).collect()
 }
 
 fn valid_anchor(t: &str) -> bool {
@@ -102,15 +111,30 @@ fn parse_actions(v: &Value) -> Vec<Value> {
                     None
                 }
             }
-            "scroll" => {
+            "scroll" | "highlight" => {
                 let t = a.get("target").and_then(|x| x.as_str()).unwrap_or("");
                 if valid_anchor(t) {
-                    Some(json!({ "type": "scroll", "target": t }))
+                    Some(json!({ "type": kind, "target": t }))
                 } else {
                     None
                 }
             }
-            "lead" => Some(json!({ "type": "lead" })),
+            "lead" => {
+                let mut v = json!({ "type": "lead" });
+                if let Some(name) = a.get("name").and_then(|x| x.as_str()) {
+                    let n = clean(name, 120);
+                    if !n.is_empty() {
+                        v["name"] = json!(n);
+                    }
+                }
+                if let Some(contact) = a.get("contact").and_then(|x| x.as_str()) {
+                    let c = clean(contact, 200);
+                    if !c.is_empty() {
+                        v["contact"] = json!(c);
+                    }
+                }
+                Some(v)
+            }
             _ => None,
         };
         if let Some(x) = item {

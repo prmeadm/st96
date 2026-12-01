@@ -12,7 +12,11 @@ const json = (d: unknown, s = 200) =>
 const MAX_MSGS = 16
 const MAX_CHARS = 2000
 
-type Act = { type: 'navigate'; path: string } | { type: 'scroll'; target: string } | { type: 'lead' }
+type Act =
+  | { type: 'navigate'; path: string }
+  | { type: 'scroll'; target: string }
+  | { type: 'highlight'; target: string }
+  | { type: 'lead'; name?: string; contact?: string }
 type CoreReply = { reply: string; chips: string[]; actions: Act[] }
 
 const SERVICE_SLUGS = ['producing', 'promotion', 'production', 'ai', 'support']
@@ -44,17 +48,33 @@ const ACTIONS_RULE = `
 Страницы: / (главная), /offer (оферта), /privacy (политика), /auth (вход), /cabinet (кабинет), услуги: /producing, /promotion, /production, /ai, /support (для EN — префикс /en).
 Формат ответа — СТРОГО валидный JSON:
 {"reply": "текст", "chips": ["вариант"], "actions": [{"type": "navigate", "path": "/support"}]}
-actions — 0–3 действия. Типы: navigate (path строго из списка страниц), scroll (target: "#id" блока), lead (открыть форму заявки, без полей).`
+actions — 0–3 действия. Типы: navigate (path строго из списка страниц), scroll (target: "#id" блока), highlight (target: "#id" — подсветить блок), lead (открыть форму заявки; можно передать name и contact, если клиент их назвал).
+Доступные якоря блоков: #services, #process, #pricing, #offers, #catalog, #ai-solutions, #lead.
+Если просят показать цену — highlight на #pricing, если оставить заявку — lead и подставь name/contact из диалога.`
 
-function parseActions(raw: unknown): Act[] {
+const ANCHOR = /^#[a-z0-9-]{1,40}$/
+
+function clean(v: string, max: number): string {
+  return v
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, max)
+}
+
+export function parseActions(raw: unknown): Act[] {
   const out: Act[] = []
   if (!Array.isArray(raw)) return out
   for (const a of raw) {
     if (!a || typeof a !== 'object') continue
-    const o = a as { type?: unknown; path?: unknown; target?: unknown }
+    const o = a as { type?: unknown; path?: unknown; target?: unknown; name?: unknown; contact?: unknown }
     if (o.type === 'navigate' && typeof o.path === 'string' && ALLOWED_PATHS.has(o.path)) out.push({ type: 'navigate', path: o.path })
-    else if (o.type === 'scroll' && typeof o.target === 'string' && /^#[a-z0-9-]{1,40}$/.test(o.target)) out.push({ type: 'scroll', target: o.target })
-    else if (o.type === 'lead') out.push({ type: 'lead' })
+    else if ((o.type === 'scroll' || o.type === 'highlight') && typeof o.target === 'string' && ANCHOR.test(o.target))
+      out.push({ type: o.type, target: o.target })
+    else if (o.type === 'lead') {
+      const name = typeof o.name === 'string' ? clean(o.name, 120) : ''
+      const contact = typeof o.contact === 'string' ? clean(o.contact, 200) : ''
+      out.push({ type: 'lead', ...(name ? { name } : {}), ...(contact ? { contact } : {}) })
+    }
     if (out.length >= 3) break
   }
   return out
