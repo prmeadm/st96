@@ -1,0 +1,167 @@
+/// <reference types="node" />
+import { createClient } from '@supabase/supabase-js'
+import { dbSchema } from '../../crm/server/env.js'
+import { readSession } from '../../crm/server/authSession.js'
+import { openConfig, sanitizeConfig } from '../../crm/server/paymentSecrets.js'
+import { mapBankStatus, paymentStatus, registerPayment, toMinor, type AcquiringConfig } from '../../crm/server/acquiring.js'
+
+export const config = { runtime: 'edge' }
+
+type Db = any
+
+const json = (d: unknown, s = 200) =>
+  new Response(JSON.stringify(d), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
+
+const MIN_MINOR = 100 // 1.00 BYN — меньше банк не принимает
+const MAX_MINOR = 1_000_000 // 10 000 BYN за один платёж
+
+/** Настройки эквайринга из админки: тестовый конфиг как есть, боевой — расшифровываем. */
+async function acquiringConfig(db: Db, secret: string): Promise<{ cfg: AcquiringConfig; mode: 'test' | 'live' } | null> {
+  const { data } = await db
+    .from('payment_settings')
+    .select('mode, test_config, live_config_enc')
+    .eq('id', true)
+    .maybeSingle()
+  if (!data) return null
+  const mode = data.mode === 'live' ? 'live' : 'test'
+  const raw = mode === 'live' ? await openConfig(data.live_config_enc, secret) : sanitizeConfig(data.test_config)
+  if (!raw) return null
+  const baseUrl = raw.api_base_url || ''
+  const userName = raw.api_login || ''
+  const password = raw.password || ''
+  if (!/^https:\/\/[a-z0-9.-]+/i.test(baseUrl) || !userName || !password) return null
+  return { cfg: { baseUrl, userName, password, mode }, mode }
+}
+
+export default async function handler(req: Request) {
+  const url = process.env.SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) return json({ error: 'Server not configured' }, 503)
+  const db: Db = createClient(url, key, { db: { schema: dbSchema() }, auth: { persistSession: false, autoRefreshToken: false } })
+  const action = new URL(req.url).searchParams.get('action') || 'start'
+  const secret = process.env.PAYMENTS_SECRET || ''
+
+  // Возврат с платёжной страницы: переадресуем до проверки сессии — она могла истечь, пока клиент платил.
+  if (action === 'return') {
+    const sp = new URL(req.url).searchParams
+    const id = sp.get('id') || ''
+    const failed = sp.get('failed') === '1'
+    return Response.redirect(new URL((failed ? '/cabinet' : '/succes') + '?payment=' + encodeURIComponent(id), new URL(req.url).origin).toString(), 303)
+  }
+
+  const session = await readSession(req)
+  if (!session) return json({ error: 'auth_required' }, 401)
+  const { data: account } = await db
+    .from('client_accounts')
+    .select('client_id')
+    .eq('user_id', session.user.id)
+    .maybeSingle()
+  const clientId = (account?.client_id as string | undefined) ?? null
+  if (!clientId) return json({ error: 'no_account' }, 403)
+
+  if (action === 'start') {
+    if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
+    let body: Record<string, unknown> = {}
+    try {
+      body = (await req.json()) as Record<string, unknown>
+    } catch {
+      /* пустое тело */
+    }
+    const amount = toMinor(body.amount)
+    if (!amount || amount < MIN_MINOR || amount > MAX_MINOR) return json({ error: 'bad_amount' }, 400)
+
+    const settings = await acquiringConfig(db, secret)
+    if (!settings) return json({ error: 'provider_not_configured' }, 503)
+
+    const idem = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.slice(0, 80) : null
+    if (idem) {
+      const { data: existing } = await db
+        .from('payments')
+        .select('id, status, form_url, amount_minor')
+        .eq('idempotency_key', idem)
+        .maybeSingle()
+      if (existing?.form_url) return json({ id: existing.id, url: existing.form_url, status: existing.status })
+    }
+
+    const orderId = typeof body.orderId === 'string' ? body.orderId : null
+    const description = typeof body.description === 'string' ? body.description.slice(0, 200) : 'Оплата услуг ST96'
+    const { data: created, error } = await db
+      .from('payments')
+      .insert({
+        client_id: clientId,
+        order_id: orderId,
+        provider: 'alfabank',
+        mode: settings.mode,
+        amount_minor: amount,
+        currency: 'BYN',
+        description,
+        status: 'created',
+        idempotency_key: idem,
+      })
+      .select('id')
+      .single()
+    if (error || !created) return json({ error: 'insert_failed' }, 500)
+
+    const origin = new URL(req.url).origin
+    const res = await registerPayment(settings.cfg, {
+      orderNumber: 'ST96-' + String(created.id).replace(/-/g, '').slice(0, 18),
+      amountMinor: amount,
+      currency: 'BYN',
+      returnUrl: origin + '/api/pay?action=return&id=' + created.id,
+      failUrl: origin + '/api/pay?action=return&id=' + created.id + '&failed=1',
+      description,
+    })
+    if (!res.ok) {
+      await db.from('payments').update({ status: 'failed', error_code: res.errorCode, error_message: res.errorMessage, updated_at: new Date().toISOString() }).eq('id', created.id)
+      return json({ error: 'bank_rejected', code: res.errorCode, message: res.errorMessage }, 502)
+    }
+    await db
+      .from('payments')
+      .update({ status: 'registered', md_order_id: res.mdOrder, form_url: res.formUrl, updated_at: new Date().toISOString() })
+      .eq('id', created.id)
+    return json({ id: created.id, url: res.formUrl, status: 'registered' })
+  }
+
+  if (action === 'status') {
+    if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
+    let body: Record<string, unknown> = {}
+    try {
+      body = (await req.json()) as Record<string, unknown>
+    } catch {
+      /* пустое тело */
+    }
+    const id = typeof body.id === 'string' ? body.id : ''
+    if (!id) return json({ error: 'bad_id' }, 400)
+    const { data: row } = await db
+      .from('payments')
+      .select('id, status, md_order_id, amount_minor')
+      .eq('id', id)
+      .eq('client_id', clientId)
+      .maybeSingle()
+    if (!row) return json({ error: 'not_found' }, 404)
+    if (!row.md_order_id || row.status === 'paid' || row.status === 'failed') {
+      return json({ id: row.id, status: row.status, amountMinor: row.amount_minor })
+    }
+    const settings = await acquiringConfig(db, secret)
+    if (!settings) return json({ error: 'provider_not_configured' }, 503)
+    const st = await paymentStatus(settings.cfg, row.md_order_id)
+    if (!st.ok) return json({ id: row.id, status: row.status, amountMinor: row.amount_minor })
+    const next = mapBankStatus(st.bankStatus)
+    const patch: Record<string, unknown> = { status: next, bank_status: st.bankStatus, updated_at: new Date().toISOString() }
+    if (next === 'paid') patch.paid_at = new Date().toISOString()
+    await db.from('payments').update(patch).eq('id', row.id)
+    return json({ id: row.id, status: next, amountMinor: st.amountMinor ?? row.amount_minor })
+  }
+
+  if (action === 'list') {
+    const { data } = await db
+      .from('payments')
+      .select('id, amount_minor, currency, status, description, created_at, paid_at, form_url')
+      .eq('client_id', clientId)
+      .order('created_at', { ascending: false })
+      .limit(20)
+    return json({ items: data ?? [] })
+  }
+
+  return json({ error: 'unknown_action' }, 400)
+}
