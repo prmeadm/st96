@@ -135,6 +135,8 @@ export default function PaymentPage() {
   if (!data) return <div className="wrap pay"><h1 className="h1">Оплата</h1><div className="hint">Загружаю…</div></div>
 
   const liveReady = data.live.configured && data.secretConfigured
+  // Без сохранённых боевых доступов сразу показываем форму — «заменять» пока нечего.
+  const showLiveForm = liveForm || !data.live.configured
 
   return (
     <div className="wrap pay">
@@ -230,7 +232,7 @@ export default function PaymentPage() {
           </div>
         )}
 
-        {liveForm ? (
+        {showLiveForm ? (
           <>
             <div className="pay-form">
               {LIVE_FIELDS.map(([k, label, ph]) => (
@@ -250,6 +252,7 @@ export default function PaymentPage() {
             <div className="pay-actions">
               <button type="button" className="btn primary" onClick={() => void saveLive()} disabled={busy === 'save_live'}>{busy === 'save_live' ? 'Шифрую и сохраняю…' : 'Сохранить боевые доступы'}</button>
               {data.live.configured && <button type="button" className="btn" onClick={() => setLiveForm(false)}>Отмена</button>}
+              {!data.live.configured && <span className="pay-hint">Пароль и логин выдаёт банк после подключения эквайринга.</span>}
             </div>
           </>
         ) : (
