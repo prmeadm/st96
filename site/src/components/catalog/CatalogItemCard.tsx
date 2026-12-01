@@ -22,7 +22,21 @@ export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAd
     }
     const src = item.media_url || item.gallery[0]
     if (item.media_type === 'video' && src) {
-      return <video src={src} muted playsInline preload="metadata" className="aspect-[4/3] w-full object-cover" />
+      const poster = item.gallery[0]
+      return (
+        <video
+          src={src}
+          poster={poster}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+          className="aspect-[4/3] w-full object-cover"
+          onMouseEnter={(e) => { e.currentTarget.play().catch(() => {}) }}
+          onMouseLeave={(e) => { const v = e.currentTarget; v.pause(); v.currentTime = 0 }}
+        />
+      )
     }
     if (src) {
       return <img src={src} alt={item.title} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
