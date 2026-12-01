@@ -293,7 +293,43 @@ export type AgentDoc = {
   amount?: number
   currency?: string
   issued_at?: string | null
+  order_number?: string | null
+  expires_at?: string | null
+  items?: { title: string; quantity: number; amount: number }[]
+  legacy?: boolean
   text: string
+}
+
+// Прокси не должен терять поля, по которым виджет строит текст документа:
+// иначе из промпта молча выпадают позиции, заявка, срок действия и пометка legacy.
+export function mapAgentDoc(raw: unknown): AgentDoc | null {
+  if (!raw || typeof raw !== 'object') return null
+  const d = raw as Record<string, unknown>
+  if (typeof d.number !== 'string' || typeof d.text !== 'string') return null
+  const items = Array.isArray(d.items)
+    ? d.items
+        .filter((i): i is Record<string, unknown> => !!i && typeof i === 'object')
+        .slice(0, 10)
+        .map((i) => ({
+          title: String(i.title ?? '').slice(0, 120),
+          quantity: Number(i.quantity) || 1,
+          amount: Number(i.amount) || 0,
+        }))
+    : []
+  return {
+    id: String(d.id || ''),
+    kind: String(d.kind || ''),
+    number: d.number,
+    status: typeof d.status === 'string' ? d.status : undefined,
+    amount: typeof d.amount === 'number' ? d.amount : undefined,
+    currency: typeof d.currency === 'string' ? d.currency : undefined,
+    issued_at: typeof d.issued_at === 'string' ? d.issued_at : null,
+    order_number: typeof d.order_number === 'string' ? d.order_number.slice(0, 60) : null,
+    expires_at: typeof d.expires_at === 'string' ? d.expires_at : null,
+    items,
+    legacy: d.legacy === true,
+    text: d.text.slice(0, 600),
+  }
 }
 
 // Документы кабинета для агента: тот же прокси через cookie-сессию, отдаём только
@@ -313,19 +349,9 @@ async function accountDocuments(req: Request): Promise<{ authorized: boolean; do
     const items = Array.isArray(data?.items) ? (data?.items as unknown[]) : []
     const docs: AgentDoc[] = []
     for (const raw of items) {
-      if (!raw || typeof raw !== 'object') continue
-      const d = raw as Record<string, unknown>
-      if (typeof d.number !== 'string' || typeof d.text !== 'string') continue
-      docs.push({
-        id: String(d.id || ''),
-        kind: String(d.kind || ''),
-        number: d.number,
-        status: typeof d.status === 'string' ? d.status : undefined,
-        amount: typeof d.amount === 'number' ? d.amount : undefined,
-        currency: typeof d.currency === 'string' ? d.currency : undefined,
-        issued_at: typeof d.issued_at === 'string' ? d.issued_at : null,
-        text: d.text.slice(0, 600),
-      })
+      const doc = mapAgentDoc(raw)
+      if (!doc) continue
+      docs.push(doc)
       if (docs.length >= 40) break
     }
     return { authorized: true, docs }

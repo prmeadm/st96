@@ -5,6 +5,8 @@
 export type DocKind = 'invoice' | 'act' | 'receipt'
 
 export type DocFacts = {
+  /** готовый текст документа, если сервер уже отрендерил его (приоритетнее повторного рендера) */
+  text?: string
   id: string
   kind: DocKind
   number: string
@@ -111,6 +113,13 @@ export function scoreDocument(query: string, d: DocFacts): number {
   return score
 }
 
+// Текст одного документа: если сервер уже отдал готовую строку — используем её
+// (единственный источник правды), иначе рендерим из фактов.
+export function docText(d: DocFacts): string {
+  const ready = typeof d.text === 'string' ? d.text.trim() : ''
+  return ready ? ready.slice(0, 600) : renderDocumentText(d)
+}
+
 // Отбор документов под конкретный запрос: не больше k штук и maxChars суммарного текста.
 // Пустой запрос — самые свежие (документы приходят отсортированными по дате убывания).
 export function pickRelevantDocuments(
@@ -129,7 +138,7 @@ export function pickRelevantDocuments(
   let used = 0
   for (const row of ranked) {
     if (out.length >= k) break
-    const len = renderDocumentText(row.d).length + 2
+    const len = docText(row.d).length + 2
     if (out.length && used + len > maxChars) continue
     out.push(row.d)
     used += len
@@ -141,6 +150,6 @@ export function pickRelevantDocuments(
 export function documentsBlock(query: string, docs: DocFacts[], opts: { k?: number; maxChars?: number } = {}): string {
   const picked = pickRelevantDocuments(query, docs, opts)
   if (!picked.length) return ''
-  const body = picked.map((d) => '— ' + renderDocumentText(d)).join('\n')
+  const body = picked.map((d) => '— ' + docText(d)).join('\n')
   return ('Документы клиента (по его запросу):\n' + body).slice(0, (opts.maxChars ?? 1200) + 200)
 }
