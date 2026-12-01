@@ -31,6 +31,11 @@ export type CatalogItem = {
   sort: number
 }
 
+// Поля карточки, добавленные миграцией 0038 (gallery/details/…).
+const RICH = 'id, kind, slug, title, description, details, price, currency, buttons, media_type, media_url, gallery, video_url, advantages, how_it_works, for_whom, cta_title, cta_text, mascot, page, sort'
+// Поля до 0038 (0025): если миграция ещё не применена, каталог не должен ломаться.
+const BASE = 'id, kind, slug, title, description, price, currency, buttons, media_type, media_url, page, sort'
+
 /** Каталог услуг и продуктов компании: публичный список для страниц сайта. */
 export default async function handler(req: Request) {
   if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405)
@@ -43,20 +48,32 @@ export default async function handler(req: Request) {
     const kind = params.get('kind') ?? ''
     const search = (params.get('search') ?? '').trim()
     const db = createClient(url, key, { db: { schema: dbSchema() }, auth: { persistSession: false, autoRefreshToken: false } })
+    const data = await fetchRows(db, RICH, page, kind, search)
+    const rows = ((data ?? []) as Record<string, unknown>[]).map((r) => normalize(r))
+    return json({ items: rows }, 200)
+  } catch {
+    return json({ items: [] }, 200)
+  }
+}
+
+// Тип клиента Supabase без generated-схемы — `any`, как и в остальном коде edge-обработчиков.
+async function fetchRows(db: any, select: string, page: string, kind: string, search: string) {
+  const run = (sel: string) => {
     let q = db.from('catalog_items')
-      .select('id, kind, slug, title, description, details, price, currency, buttons, media_type, media_url, gallery, video_url, advantages, how_it_works, for_whom, cta_title, cta_text, mascot, page, sort')
+      .select(sel)
       .eq('active', true)
       .order('sort', { ascending: true })
       .order('created_at', { ascending: true })
     if (page) q = q.eq('page', page)
     if (kind === 'service' || kind === 'product') q = q.eq('kind', kind)
     if (search) q = q.or(`title.ilike.%${search}%,description.ilike.%${search}%,slug.ilike.%${search}%`)
-    const { data } = await q
-    const rows = ((data ?? []) as Record<string, unknown>[]).map((r) => normalize(r))
-    return json({ items: rows }, 200)
-  } catch {
-    return json({ items: [] }, 200)
+    return q
   }
+  const { data } = await run(select)
+  if (data) return data
+  // 0038 ещё не применена — откат на поля 0025.
+  const { data: base } = await run(BASE)
+  return base
 }
 
 function strArray(r: unknown): string[] {
