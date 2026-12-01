@@ -98,8 +98,8 @@ const STR: Record<'ru' | 'en', Strings> = {
       { key: 'concise', label: 'Кратко' },
       { key: 'sales', label: 'Продающий' },
     ],
-    voiceOn: 'Голос: вкл',
-    voiceOff: 'Голос: выкл',
+    voiceOn: 'Озвучивать ответы',
+    voiceOff: 'Озвучивание: выкл',
     actOpen: 'Открываю',
   },
   en: {
@@ -137,8 +137,8 @@ const STR: Record<'ru' | 'en', Strings> = {
       { key: 'concise', label: 'Concise' },
       { key: 'sales', label: 'Sales' },
     ],
-    voiceOn: 'Voice: on',
-    voiceOff: 'Voice: off',
+    voiceOn: 'Speak replies',
+    voiceOff: 'Speaking: off',
     actOpen: 'Opening',
   },
 }
@@ -422,7 +422,7 @@ export default function SaleWidget() {
         aria-label={open ? t.close : t.open}
         aria-expanded={open}
         data-sa-launcher="1"
-        className="fixed right-0 bottom-0 z-[80] cursor-pointer border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-acid/70 focus-visible:ring-offset-4 focus-visible:ring-offset-ink sm:right-3 sm:bottom-2"
+        className="fixed right-1 bottom-2 z-[80] cursor-pointer border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-acid/70 focus-visible:ring-offset-4 focus-visible:ring-offset-ink sm:right-3 sm:bottom-2"
       >
         <span className="relative block">
           <span className="pointer-events-none absolute inset-x-4 bottom-4 h-10 rounded-full bg-acid/25 blur-2xl st96-sa-glow" />
@@ -431,13 +431,13 @@ export default function SaleWidget() {
             mood={mood}
             interactive
             sparkles
-            className="relative block h-[148px] w-[148px] drop-shadow-[0_26px_50px_rgba(0,0,0,0.7)] sm:h-[200px] sm:w-[200px]"
+            className="relative block h-[122px] w-[122px] drop-shadow-[0_26px_50px_rgba(0,0,0,0.7)] sm:h-[200px] sm:w-[200px]"
           />
         </span>
       </button>
 
       {open && (
-        <div className="st96-sa-in fixed right-3 bottom-[164px] z-[80] flex h-[min(600px,calc(100vh-240px))] w-[min(408px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[26px] border border-ink-line bg-ink-soft shadow-2xl sm:right-5 sm:bottom-[222px] sm:h-[min(660px,calc(100vh-300px))]">
+        <div className="st96-sa-in fixed right-3 bottom-[140px] z-[80] flex h-[min(600px,calc(100vh-210px))] w-[min(408px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[26px] border border-ink-line bg-ink-soft shadow-2xl sm:right-5 sm:bottom-[222px] sm:h-[min(660px,calc(100vh-300px))]">
           <div className="relative overflow-hidden border-b border-ink-line bg-ink px-4 pt-4 pb-3">
             <div className="st96-sa-glow pointer-events-none absolute -top-16 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-acid/25 blur-3xl" />
             <div className="relative flex items-start gap-3">
