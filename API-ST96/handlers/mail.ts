@@ -30,6 +30,9 @@ const subjectFor = (template: string, payload: Record<string, unknown>) => {
   if (template === 'docs_ready') return 'Документы по заявке ' + n + ' готовы — ST96'
   if (template === 'renewal_soon') return 'Пакет продлится автоматически — ST96'
   if (template === 'expired') return 'Заявка ' + n + ' отменена — ST96'
+  if (template === 'staff_invite') return 'Доступ в админ-панель ST96'
+  if (template === 'admin_order_created') return 'Новая заявка ' + n + ' — ST96'
+  if (template === 'admin_payment_received') return 'Поступила оплата по заявке ' + n + ' — ST96'
   return 'ST96 — уведомление'
 }
 
@@ -44,6 +47,9 @@ const textFor = (template: string, payload: Record<string, unknown>) => {
   if (template === 'docs_ready') return 'Акт и закрывающие документы по заявке ' + n + ' готовы в кабинете.\n\nST96'
   if (template === 'renewal_soon') return 'Пакет продлится автоматически, заявка и счёт уже в кабинете.\n\nST96'
   if (template === 'expired') return 'Заявка ' + n + ' отменена: срок оплаты истёк. Пакет не продлён, документы аннулированы.\n\nST96'
+  if (template === 'staff_invite') return 'Здравствуйте!\n\nВам выдан доступ в админ-панель ST96.\nЛогин: ' + (payload.email || '') + '\nПароль: ' + (payload.password || '') + '\nОткройте: ' + (payload.admin_url || 'https://st96.by/admin') + '\n\nST96'
+  if (template === 'admin_order_created') return 'Новая заявка ' + n + '.\nКлиент: ' + (payload.client || '—') + '\nУслуга: ' + (payload.service || '—') + '\nСумма: ' + amount + '\nПлательщик: ' + (payload.payer_type || '') + '\nДальше: ' + (payload.next_step || '') + '\nОткройте: ' + (payload.admin_url || 'https://st96.by/admin/support')
+  if (template === 'admin_payment_received') return 'Поступила оплата по заявке ' + n + '.\nКлиент: ' + (payload.client || '—') + '\nУслуга: ' + (payload.service || '—') + '\nСумма: ' + amount + '\nДальше: ' + (payload.next_step || '') + '\nОткройте: ' + (payload.admin_url || 'https://st96.by/admin/payments')
   return 'Откройте личный кабинет ST96: /cabinet'
 }
 

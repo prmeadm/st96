@@ -18,8 +18,10 @@ import AnalyticsPage from './pages/AnalyticsPage'
 import BookingPage from './pages/BookingPage'
 import CatalogPage from './pages/CatalogPage'
 import PaymentPage from './pages/PaymentPage'
+import StaffPage from './pages/StaffPage'
 import { Icon } from './ui/Icon'
 import { QuickNav } from './ui/QuickNav'
+import { NotificationsBell } from './ui/NotificationsBell'
 
 const RAIL_KEY = 'st96-admin-rail'
 const readMin = () => { try { return localStorage.getItem(RAIL_KEY) === 'min' } catch { return false } }
@@ -93,6 +95,7 @@ function Shell() {
         {item('/notes', 'notes', 'Заметки')}
         <div className="rail-gap" />
         {item('/settings', 'settings', 'Настройки')}
+        {item('/staff', 'staff', 'Права')}
         <button className="out" onClick={signOut} title={min ? 'Выйти' : undefined} aria-label="Выйти"><Icon name="logout" /><span>Выйти</span></button>
       </nav>
       <main className="main">
@@ -102,7 +105,7 @@ function Shell() {
             <button type="button" className="btn primary" onClick={() => window.location.reload()}>Обновить</button>
           </div>
         )}
-        <header className="topbar"><span className="sp" /><QuickNav /></header>
+        <header className="topbar"><span className="sp" /><NotificationsBell /><QuickNav /></header>
         <div className="page">
           <Routes>
             <Route path="/" element={<Navigate to="/clients" replace />} />
@@ -123,6 +126,7 @@ function Shell() {
             <Route path="/payments" element={<PaymentPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/staff" element={<StaffPage />} />
             <Route path="/notes" element={<NotesPage />} />
             <Route path="*" element={<Navigate to="/clients" replace />} />
           </Routes>

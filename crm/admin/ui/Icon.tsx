@@ -41,6 +41,8 @@ const PATHS = {
   logout: 'M9.5 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3.5M14 8l4 4-4 4M18 12H9.5',
   support: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM4.9 4.9l4.2 4.2M14.9 14.9l4.2 4.2M19.1 4.9l-4.2 4.2M9.1 14.9l-4.2 4.2',
   catalog: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
+  staff: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 20c0-3 2.6-5 6-5s6 2 6 5M15 8a2.5 2.5 0 0 1 0 5M16 15c2.6.4 4.5 2.3 4.5 5',
 } as const
 
 export type IconName = keyof typeof PATHS

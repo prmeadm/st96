@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { requireAdmin, json } from '../../crm/server/adminAuth.js'
+import { paymentSummaryByOrder } from '../../crm/server/paymentSummary.js'
 
 export const config = { runtime: 'edge' }
 
@@ -41,7 +42,18 @@ export default async function handler(req: Request) {
       .order('created_at', { ascending: false })
       .limit(100)
     if (error) return json({ error: 'orders_failed' }, 500)
-    return json({ items: data ?? [] })
+    const rows = (data ?? []) as { id: string }[]
+    const pays = await paymentSummaryByOrder(db, rows.map((o) => o.id))
+    return json({ items: rows.map((o) => ({ ...o, payment: pays.get(o.id) ?? null })) })
+  }
+
+  if (action === 'notifications') {
+    if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405)
+    const [{ data: orders }, { data: payments }] = await Promise.all([
+      db.from('orders').select('id, number, kind, status, amount, currency, payer_type, created_at').order('created_at', { ascending: false }).limit(15),
+      db.from('payments').select('id, status, amount_minor, currency, paid_at, created_at, order_id').eq('status', 'paid').order('paid_at', { ascending: false }).limit(15),
+    ])
+    return json({ orders: orders ?? [], payments: payments ?? [] })
   }
 
   if (action === 'order') {
@@ -50,12 +62,13 @@ export default async function handler(req: Request) {
     if (!id) return json({ error: 'id is required' }, 400)
     const { data: order } = await db.from('orders').select('*, clients(name, email, company, legal_name, unp), client_projects(title, domain)').eq('id', id).maybeSingle()
     if (!order) return json({ error: 'Not found' }, 404)
-    const [{ data: items }, { data: docs }, { data: invoice }] = await Promise.all([
+    const [{ data: items }, { data: docs }, { data: invoice }, { data: payments }] = await Promise.all([
       db.from('order_items').select('*').eq('order_id', id),
       db.from('billing_documents').select('*').eq('order_id', id).order('created_at'),
       order.invoice_id ? db.from('invoices').select('*').eq('id', order.invoice_id).maybeSingle() : Promise.resolve({ data: null }),
+      db.from('payments').select('id, status, amount_minor, currency, provider, paid_at, created_at, md_order_id, bank_status, error_code, error_message').eq('order_id', id).order('created_at', { ascending: false }),
     ])
-    return json({ order, items: items ?? [], documents: docs ?? [], invoice: invoice ?? null })
+    return json({ order, items: items ?? [], documents: docs ?? [], invoice: invoice ?? null, payments: payments ?? [] })
   }
 
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)

@@ -2,6 +2,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { readSession } from '../../crm/server/authSession.js'
+import { paymentSummaryByOrder } from '../../crm/server/paymentSummary.js'
+import { notifyOrderCreated } from '../../crm/server/notifyAdmins.js'
 import { renderDocumentText, type DocFacts, type DocKind } from '../../crm/shared/cabinet/docText'
 import type {
   CabinetBootstrap,
@@ -245,6 +247,27 @@ async function bootstrap(db: Db, user: AuthUser): Promise<CabinetBootstrap> {
   return { profile: toProfile(acc, client), created, linked_existing: linkedExisting }
 }
 
+// Позиции заказа (названия оплаченных услуг) и id чека (квитанции) по каждому заказу.
+async function orderExtras(db: Db, orderIds: string[]): Promise<{ items: Map<string, string[]>; receipt: Map<string, string> }> {
+  const items = new Map<string, string[]>()
+  const receipt = new Map<string, string>()
+  if (!orderIds.length) return { items, receipt }
+  const [{ data: itemRows }, { data: receiptRows }] = await Promise.all([
+    db.from('order_items').select('order_id, title').in('order_id', orderIds),
+    db.from('billing_documents').select('id, order_id').eq('kind', 'receipt').in('order_id', orderIds),
+  ])
+  for (const r of ((itemRows ?? []) as { order_id: string; title: string | null }[])) {
+    if (!r.title) continue
+    const arr = items.get(r.order_id) || []
+    arr.push(r.title)
+    items.set(r.order_id, arr)
+  }
+  for (const r of ((receiptRows ?? []) as { id: string; order_id: string }[])) {
+    if (!receipt.has(r.order_id)) receipt.set(r.order_id, r.id)
+  }
+  return { items, receipt }
+}
+
 async function loadProfile(db: Db, userId: string): Promise<CabinetProfile | null> {
   const acc = await loadAccount(db, userId)
   if (!acc) return null
@@ -385,6 +408,8 @@ async function summary(db: Db, profile: CabinetProfile): Promise<CabinetSummary>
     if (d.order_id) docCounts.set(d.order_id, (docCounts.get(d.order_id) || 0) + 1)
   }
   const projectTitleById = new Map(projects.map((p) => [p.id, p.title]))
+  const payments = await paymentSummaryByOrder(db, orderIds)
+  const { items: orderItems, receipt: receiptByOrder } = await orderExtras(db, orderIds)
   const orders: CabinetOrder[] = orderRows.map((o) => ({
     id: o.id,
     number: o.number,
@@ -396,6 +421,9 @@ async function summary(db: Db, profile: CabinetProfile): Promise<CabinetSummary>
     created_at: o.created_at,
     project_title: o.project_id ? projectTitleById.get(o.project_id) ?? null : null,
     documents_count: docCounts.get(o.id) || 0,
+    items: orderItems.get(o.id) ?? [],
+    receipt_id: receiptByOrder.get(o.id) ?? null,
+    payment: payments.get(o.id) ?? null,
   }))
 
   const { data: docsRaw } = await db
@@ -894,6 +922,8 @@ export default async function handler(req: Request) {
       const { data } = await q
       const rows = (data ?? []) as { id: string; number: string; kind: string; status: string; amount: number; currency: string; payer_type: string; created_at: string; expires_at: string; project_id: string | null }[]
       const ids = rows.map((o) => o.id)
+      const pays = await paymentSummaryByOrder(db, ids)
+      const { items: orderItems, receipt: receiptByOrder } = await orderExtras(db, ids)
       const { data: docs } = ids.length ? await db.from('billing_documents').select('order_id').in('order_id', ids) : { data: [] as { order_id: string | null }[] }
       const counts = new Map<string, number>()
       for (const d of (docs ?? []) as { order_id: string | null }[]) if (d.order_id) counts.set(d.order_id, (counts.get(d.order_id) || 0) + 1)
@@ -906,6 +936,9 @@ export default async function handler(req: Request) {
           amount: Number(o.amount),
           project_title: o.project_id ? titles.get(o.project_id) ?? null : null,
           documents_count: counts.get(o.id) || 0,
+          items: orderItems.get(o.id) ?? [],
+          receipt_id: receiptByOrder.get(o.id) ?? null,
+          payment: pays.get(o.id) ?? null,
         })),
       })
     }
@@ -923,7 +956,8 @@ export default async function handler(req: Request) {
       if (!order) return json({ error: { code: 'not_found', message: 'Order not found' } }, 404)
       const { data: items } = await db.from('order_items').select('id, kind, title, unit_price, quantity, amount, credits').eq('order_id', id)
       const { data: documents } = await db.from('billing_documents').select('id, kind, number, status, amount, currency, issued_at').eq('order_id', id)
-      return json({ order, items: items ?? [], documents: documents ?? [] })
+      const { data: payments } = await db.from('payments').select('id, status, amount_minor, currency, provider, paid_at, created_at, md_order_id, bank_status, error_code, error_message').eq('order_id', id).order('created_at', { ascending: false })
+      return json({ order, items: items ?? [], documents: documents ?? [], payments: payments ?? [] })
     }
 
     if (action === 'documents') {
@@ -1438,6 +1472,8 @@ export default async function handler(req: Request) {
         }).select('id').single()
         if (emailRes.error || !emailRes.data) throw new Error('email_failed')
         emailId = (emailRes.data as { id: string }).id
+        // Уведомляем администраторов о новой заявке (email со ссылкой и деталями).
+        await notifyOrderCreated(db, order.id)
 
         if (typeof body.auto_renew === 'boolean' && projectId) {
           const renewRes = await db

@@ -34,6 +34,11 @@ test('регистрация платежа: успех и ссылка толь
   const foreign = await registerPayment(cfg, { orderNumber: 'ST96-2', amountMinor: 100, returnUrl: 'https://st96.by/x' }, fakeFetch({ orderId: 'md-2', formUrl: 'http://evil.example/pay' }))
   assert.equal(foreign.ok, false)
   assert.equal(foreign.ok ? '' : foreign.errorCode, 'bad_form_url')
+
+  // Чужой https-хост тоже отклоняется (раньше проходил проверку «любой https»).
+  const foreignHttps = await registerPayment(cfg, { orderNumber: 'ST96-2b', amountMinor: 100, returnUrl: 'https://st96.by/x' }, fakeFetch({ orderId: 'md-2b', formUrl: 'https://evil.example/pay' }))
+  assert.equal(foreignHttps.ok, false)
+  assert.equal(foreignHttps.ok ? '' : foreignHttps.errorCode, 'bad_form_url')
 })
 
 test('регистрация платежа: ошибки банка и сети', async () => {

@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { openConfig, sanitizeConfig } from '../../crm/server/paymentSecrets.js'
 import { mapBankStatus, paymentStatus, type AcquiringConfig } from '../../crm/server/acquiring.js'
+import { confirmOrderPaid } from '../../crm/server/paymentConfirm.js'
+import { notifyPaymentReceived } from '../../crm/server/notifyAdmins.js'
 
 export const config = { runtime: 'edge' }
 
@@ -40,11 +42,11 @@ export default async function handler(req: Request) {
 
   const { data: row } = await db
     .from('payments')
-    .select('id, status, mode, md_order_id')
+    .select('id, status, mode, md_order_id, order_id')
     .eq('md_order_id', mdOrder)
     .maybeSingle()
   if (!row) return ok()
-  if (row.status === 'paid') return ok()
+  if (row.status === 'paid' || row.status === 'failed') return ok()
 
   const { data: s } = await db.from('payment_settings').select('mode, test_config, live_config_enc').eq('id', true).maybeSingle()
   if (!s) return ok()
@@ -66,5 +68,7 @@ export default async function handler(req: Request) {
   const patch: Record<string, unknown> = { status: next, bank_status: st.bankStatus, updated_at: new Date().toISOString() }
   if (next === 'paid') patch.paid_at = new Date().toISOString()
   await db.from('payments').update(patch).eq('id', row.id)
+  if (next === 'paid') await confirmOrderPaid(db, row.order_id)
+  if (next === 'paid') await notifyPaymentReceived(db, row.order_id)
   return ok()
 }

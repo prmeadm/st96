@@ -56,6 +56,19 @@ export type CabinetOrder = {
   created_at: string
   project_title: string | null
   documents_count: number
+  items: string[]
+  receipt_id: string | null
+  payment: {
+    id: string
+    status: string
+    amount_minor: number
+    currency: string
+    provider: string
+    paid_at: string | null
+    created_at: string
+    md_order_id: string | null
+    bank_status: number | null
+  } | null
 }
 
 export type CabinetDocument = {

@@ -240,6 +240,12 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: default; }
 .qn-dot { width: 18px; height: 18px; display: grid; place-items: center; }
 .qn-dot::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
 .qn-note { padding: 8px 10px 4px; }
+.nbell-badge { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: var(--shadow-sm); }
+.nbell-item { width: 100%; text-align: left; background: none; border: 0; cursor: pointer; }
+.nbell-item .nbell-text { flex: 1; min-width: 0; }
+.nbell-item .nbell-when { flex: none; margin-left: auto; font-size: var(--fs-xs); white-space: nowrap; }
+.nbell-dot::before { background: var(--blue); }
+.nbell-dot-pay::before { background: var(--green); }
 @media (max-width: 720px) { .topbar { padding: 8px 12px 0; } }
 
 /* Ширина: длинные ссылки и слова не раздвигают страницу. Без этого iOS увеличивает шрифт в «широком» блоке, и интерфейс съезжает */

@@ -98,6 +98,19 @@ export async function resendEmail(email: string, redirectTo?: string): Promise<{
   return a.error ? { error: msg(a) } : {}
 }
 
+export async function resetPassword(email: string, redirectTo: string): Promise<{ error?: string }> {
+  const a = await call('reset', { method: 'POST', body: JSON.stringify({ email, redirectTo }) })
+  return a.error ? { error: msg(a) } : {}
+}
+
+export async function resetPasswordConfirm(access_token: string, refresh_token: string, password: string): Promise<{ error?: string }> {
+  const a = await call('resetPassword', { method: 'POST', body: JSON.stringify({ access_token, refresh_token, password }) })
+  if (a.error) return { error: msg(a) }
+  setCurrent(a.user ?? null)
+  notifyTabs()
+  return {}
+}
+
 export async function telegram(token_hash: string): Promise<{ error?: string }> {
   const a = await call('telegram', { method: 'POST', body: JSON.stringify({ token_hash }) })
   if (a.error) return { error: msg(a) }

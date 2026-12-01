@@ -1,7 +1,7 @@
 // Шаблоны писем ST96: единый каталог для админки, воркера почты и синхронизации Supabase Auth.
 // Правки админа хранятся в crm.email_templates (переопределение); если строки нет — берётся дефолт отсюда.
 
-export type EmailGroup = 'orders' | 'auth'
+export type EmailGroup = 'orders' | 'auth' | 'staff'
 
 export type EmailTemplateDef = {
   key: string
@@ -50,6 +50,11 @@ export const st96Email = (o: { heading: string; content: string; preheader?: str
 const outbox = (key: string, title: string, hint: string, variables: string[], subject: string, heading: string, paragraphs: string[], cta?: string): EmailTemplateDef => ({
   key, group: 'orders', title, hint, variables, subject,
   html: st96Email({ heading, content: paragraphs.map(p).join(''), preheader: paragraphs[0], buttonHref: cta ? '{{cabinet_url}}' : undefined, buttonLabel: cta }),
+})
+
+const staff = (key: string, title: string, hint: string, variables: string[], subject: string, heading: string, paragraphs: string[], buttonLabel: string): EmailTemplateDef => ({
+  key, group: 'staff', title, hint, variables, subject,
+  html: st96Email({ heading, content: paragraphs.map(p).join(''), preheader: paragraphs[0], buttonHref: '{{admin_url}}', buttonLabel }),
 })
 
 const auth = (key: string, title: string, hint: string, subject: string, heading: string, paragraphs: string[], buttonHref?: string, buttonLabel?: string, extraVars: string[] = []): EmailTemplateDef => ({
@@ -117,11 +122,29 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     ['Аккаунт {{ .Provider }} привязан как способ входа.', 'Если это были не вы — напишите в поддержку.'], undefined, undefined, ['.Provider']),
   auth('identity_unlinked_notification', 'Удалён способ входа', 'Уведомление об отвязке провайдера.', 'Удалён способ входа — ST96', 'Удалён способ входа',
     ['Аккаунт {{ .Provider }} отвязан как способ входа.', 'Если это были не вы — напишите в поддержку.'], undefined, undefined, ['.Provider']),
+
+  // ── Персонал: приглашения и уведомления админам (очередь crm.email_outbox) ──
+  staff('staff_invite', 'Приглашение в админ-панель', 'Сотруднику при выдаче доступа (логин/пароль).',
+    ['email', 'password', 'admin_url'],
+    'Доступ в админ-панель ST96', 'Доступ в админ-панель ST96',
+    ['Здравствуйте! Вам выдан доступ в админ-панель ST96.', 'Логин: {{email}}', 'Пароль: {{password}}', 'Нажмите кнопку, чтобы открыть панель, и войдите с этими данными.'],
+    'Открыть админ-панель'),
+  staff('admin_order_created', 'Новая заявка', 'Админам при создании новой заявки.',
+    ['order_number', 'client', 'service', 'amount', 'currency', 'payer_type', 'next_step', 'admin_url'],
+    'Новая заявка {{order_number}} — ST96', 'Новая заявка {{order_number}}',
+    ['Создана новая заявка.', 'Клиент: {{client}}', 'Услуга: {{service}}', 'Сумма: {{amount}} {{currency}}', 'Плательщик: {{payer_type}}', 'Дальше: {{next_step}}'],
+    'Открыть заявку'),
+  staff('admin_payment_received', 'Поступила оплата', 'Админам при поступлении оплаты.',
+    ['order_number', 'client', 'service', 'amount', 'currency', 'paid_at', 'next_step', 'admin_url'],
+    'Поступила оплата по заявке {{order_number}} — ST96', 'Поступила оплата',
+    ['Поступила оплата по заявке {{order_number}}.', 'Клиент: {{client}}', 'Услуга: {{service}}', 'Сумма: {{amount}} {{currency}}', 'Время: {{paid_at}}', 'Дальше: {{next_step}}'],
+    'Открыть оплату'),
 ]
 
 export const EMAIL_GROUP_TITLES: Record<EmailGroup, string> = {
   orders: 'Заявки, счета и документы',
   auth: 'Авторизация и аккаунт',
+  staff: 'Персонал и уведомления админам',
 }
 
 export const byKey = (key: string) => EMAIL_TEMPLATES.find((t) => t.key === key)

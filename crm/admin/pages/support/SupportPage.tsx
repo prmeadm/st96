@@ -680,6 +680,17 @@ type AdminOrder = {
   expires_at: string
   clients: { name: string | null; email: string | null; company: string | null } | null
   client_projects: { title: string | null; domain: string | null } | null
+  payment: {
+    id: string
+    status: string
+    amount_minor: number
+    currency: string
+    provider: string
+    paid_at: string | null
+    created_at: string
+    md_order_id: string | null
+    bank_status: number | null
+  } | null
 }
 
 const ORDER_STATUSES: Record<string, string> = {
@@ -753,13 +764,19 @@ function OrdersTab() {
                   {o.kind} · {o.payer_type === 'legal' ? 'юрлицо' : 'физлицо'} · создан {fmtDate(o.created_at)} · до {fmtDate(o.expires_at)}
                   {o.client_projects ? ' · проект: ' + (o.client_projects.title || o.client_projects.domain || '—') : ''}
                 </div>
+                {o.payment?.status === 'paid' && (
+                  <div className="hint" style={{ marginTop: 3, color: 'var(--acid, #7fb83d)', fontWeight: 600 }}>
+                    Оплачено картой · {money(o.payment.amount_minor / 100)} · {fmtDate(o.payment.paid_at)}
+                    {o.payment.md_order_id ? ' · mdOrder ' + o.payment.md_order_id : ''}
+                  </div>
+                )}
                 <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                  {(o.status === 'pending_payment' || o.status === 'paid') && (
+                  {(o.status === 'pending_payment' || o.status === 'paid') && o.payer_type === 'legal' && (
                     <button
                       type="button"
                       className="btn primary"
                       disabled={busy}
-                      onClick={() => { if (window.confirm('Подтвердить оплату ' + o.number + '? Будет активирован пакет/кредиты и создан акт для юрлица.')) void call('confirm_payment', { order_id: o.id }) }}
+                      onClick={() => { if (window.confirm('Подтвердить оплату ' + o.number + '? Оплата от юрлица поступила на расчётный счёт — активируем пакет/кредиты и создадим акт.')) void call('confirm_payment', { order_id: o.id }) }}
                     >
                       {o.status === 'paid' ? 'Повторить подтверждение' : 'Подтвердить оплату'}
                     </button>

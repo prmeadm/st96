@@ -4,6 +4,8 @@ import { dbSchema } from '../../crm/server/env.js'
 import { readSession } from '../../crm/server/authSession.js'
 import { openConfig, sanitizeConfig } from '../../crm/server/paymentSecrets.js'
 import { mapBankStatus, paymentStatus, registerPayment, toMinor, type AcquiringConfig } from '../../crm/server/acquiring.js'
+import { confirmOrderPaid } from '../../crm/server/paymentConfirm.js'
+import { notifyPaymentReceived } from '../../crm/server/notifyAdmins.js'
 
 export const config = { runtime: 'edge' }
 
@@ -91,7 +93,24 @@ export default async function handler(req: Request) {
     }
 
     const orderId = typeof body.orderId === 'string' ? body.orderId : null
-    const description = typeof body.description === 'string' ? body.description.slice(0, 200) : 'Оплата услуг ST96'
+    // Заказ должен принадлежать этому клиенту — иначе можно привязать чужой заказ к своему платежу.
+    let description = typeof body.description === 'string' ? body.description.slice(0, 200) : 'Оплата услуг ST96'
+    if (orderId) {
+      const { data: order } = await db
+        .from('orders')
+        .select('client_id, number, payer_type')
+        .eq('id', orderId)
+        .maybeSingle()
+      if (!order || order.client_id !== clientId) return json({ error: 'order_not_found' }, 404)
+      // Онлайн-эквайринг — только для физлиц; юрлица платят по счёту на расчётный счёт (подтверждает админ вручную).
+      if ((order as { payer_type?: string }).payer_type === 'legal') return json({ error: 'legal_pays_by_invoice' }, 422)
+      // На платёжной странице показываем, за что именно платит клиент (позиции заказа).
+      const { data: items } = await db.from('order_items').select('title').eq('order_id', orderId)
+      const titles = ((items ?? []) as { title: string | null }[]).map((i) => i.title).filter((t): t is string => !!t).slice(0, 6)
+      if (titles.length) {
+        description = ('Заказ ' + (order as { number?: string }).number + ': ' + titles.join(', ')).slice(0, 200)
+      }
+    }
     const { data: created, error } = await db
       .from('payments')
       .insert({
@@ -141,7 +160,7 @@ export default async function handler(req: Request) {
     if (!id) return json({ error: 'bad_id' }, 400)
     const { data: row } = await db
       .from('payments')
-      .select('id, status, md_order_id, amount_minor')
+      .select('id, status, md_order_id, amount_minor, order_id')
       .eq('id', id)
       .eq('client_id', clientId)
       .maybeSingle()
@@ -157,6 +176,8 @@ export default async function handler(req: Request) {
     const patch: Record<string, unknown> = { status: next, bank_status: st.bankStatus, updated_at: new Date().toISOString() }
     if (next === 'paid') patch.paid_at = new Date().toISOString()
     await db.from('payments').update(patch).eq('id', row.id)
+    if (next === 'paid') await confirmOrderPaid(db, row.order_id)
+    if (next === 'paid') await notifyPaymentReceived(db, row.order_id)
     return json({ id: row.id, status: next, amountMinor: st.amountMinor ?? row.amount_minor })
   }
 

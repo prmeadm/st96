@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useSeo } from '../hooks/useSeo'
 import { localePath, useLang, type Lang } from '../lib/i18n'
-import { getSession, signIn, signUp, resendEmail, telegram, google } from '../lib/auth'
+import { getSession, signIn, signUp, resendEmail, resetPassword, resetPasswordConfirm, telegram, google } from '../lib/auth'
 
 const T = {
   ru: {
@@ -82,6 +82,17 @@ const T = {
     hasAccount: 'Уже есть аккаунт?',
     switchSignUp: 'Зарегистрироваться',
     switchSignIn: 'Войти',
+    forgotLink: 'Забыли пароль?',
+    forgotLead: 'Укажите email, указанный при регистрации, — отправим ссылку для нового пароля.',
+    forgotSubmit: 'Отправить ссылку',
+    forgotBack: 'Вернуться ко входу',
+    forgotSentTitle: 'Проверьте почту',
+    forgotSentText: (email: string) =>
+      'Мы отправили ссылку для восстановления пароля на ' + email + '. Перейдите по ней и задайте новый пароль.',
+    resetLead: 'Задайте новый пароль для входа в кабинет.',
+    resetSubmit: 'Сохранить новый пароль',
+    errNoUser: 'Пользователь с таким email не найден.',
+    errResetExpired: 'Ссылка недействительна или устарела. Запросите восстановление ещё раз.',
   },
   en: {
     seoTitle: 'Sign in to your cabinet — ST96',
@@ -147,6 +158,17 @@ const T = {
     hasAccount: 'Already have an account?',
     switchSignUp: 'Create account',
     switchSignIn: 'Sign in',
+    forgotLink: 'Forgot password?',
+    forgotLead: 'Enter the email you registered with — we will send a link to set a new password.',
+    forgotSubmit: 'Send reset link',
+    forgotBack: 'Back to sign in',
+    forgotSentTitle: 'Check your inbox',
+    forgotSentText: (email: string) =>
+      'We sent a password reset link to ' + email + '. Follow it to set a new password.',
+    resetLead: 'Set a new password to sign in to your cabinet.',
+    resetSubmit: 'Save new password',
+    errNoUser: 'No user with this email was found.',
+    errResetExpired: 'The link is invalid or expired. Request a new reset link.',
   },
 } as const
 
@@ -169,6 +191,8 @@ function mapAuthError(message: string, lang: Lang): string {
   if (m.includes('rate limit') || m.includes('too many')) return t.errRate
   if (m.includes('password') && (m.includes('least') || m.includes('short'))) return t.errPassword
   if (m.includes('invalid email') || m.includes('email address') && m.includes('invalid')) return t.errEmail
+  if (m.includes('no such user') || m.includes('no_such_user')) return t.errNoUser
+  if (m.includes('reset link expired') || m.includes('reset_expired')) return t.errResetExpired
   return t.errCommon
 }
 
@@ -226,11 +250,24 @@ export default function Auth({ lang }: { lang?: Lang }) {
   const [tgError, setTgError] = useState<string | null>(null)
   const [sessionReady, setSessionReady] = useState(false)
   const [hasSession, setHasSession] = useState(false)
+  const [forgot, setForgot] = useState(false)
+  const [forgotSent, setForgotSent] = useState<string | null>(null)
+  const resetMode = search.get('mode') === 'reset'
+  const [resetTokens, setResetTokens] = useState<{ access_token: string; refresh_token: string } | null>(null)
   const copyTimer = useRef<number | null>(null)
 
   const score = passwordScore(password)
   const strengthLabel = score <= 1 ? t.strength.weak : score === 2 ? t.strength.medium : t.strength.strong
   const strengthColor = score <= 1 ? 'bg-pink' : score === 2 ? 'bg-orange' : 'bg-acid'
+
+  // Ссылка восстановления пароля приходит как /auth?mode=reset#access_token=…&refresh_token=….
+  useEffect(() => {
+    if (!resetMode) return
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const access_token = params.get('access_token') || ''
+    const refresh_token = params.get('refresh_token') || ''
+    if (access_token) setResetTokens({ access_token, refresh_token })
+  }, [resetMode])
 
   // Возврат в кабинет после внешнего входа: ?add=… из /support сохраняем, чтобы не потерять корзину.
   useEffect(() => {
@@ -466,6 +503,58 @@ export default function Auth({ lang }: { lang?: Lang }) {
     setTg(null)
   }
 
+  const backToSignin = () => {
+    resetMessages()
+    setForgot(false)
+    setForgotSent(null)
+    setPassword('')
+    setPassword2('')
+    setShowPassword(false)
+  }
+
+  const submitForgot = async (event: FormEvent) => {
+    event.preventDefault()
+    if (busy) return
+    resetMessages()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      setFieldError({ email: t.errEmail })
+      return
+    }
+    setBusy(true)
+    try {
+      const r = await resetPassword(email.trim(), localePath(l, '/auth') + '?mode=reset')
+      if (r.error) {
+        setError(mapAuthError(r.error, l))
+        return
+      }
+      setForgotSent(email.trim())
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitReset = async (event: FormEvent) => {
+    event.preventDefault()
+    if (busy || !resetTokens) return
+    resetMessages()
+    const errs: typeof fieldError = {}
+    if (password.length < 8) errs.password = t.errPassword
+    if (password2 !== password) errs.password2 = t.errPasswordMatch
+    setFieldError(errs)
+    if (Object.keys(errs).length) return
+    setBusy(true)
+    try {
+      const r = await resetPasswordConfirm(resetTokens.access_token, resetTokens.refresh_token, password)
+      if (r.error) {
+        setError(mapAuthError(r.error, l))
+        return
+      }
+      navigate(next, { replace: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const strengthBars = [0, 1, 2, 3].map((i) => (
     <span
       key={i}
@@ -535,6 +624,126 @@ export default function Auth({ lang }: { lang?: Lang }) {
             <p className="py-16 text-center text-sm text-paper-dim">{t.existingSession}</p>
           ) : (
             <>
+              {error && (
+                <p role="alert" className="mt-4 rounded-xl border border-pink/30 bg-pink/10 px-3 py-2 text-sm text-paper">
+                  <span className="font-semibold text-pink">{t.errorLabel}.</span> {error}
+                </p>
+              )}
+
+              {resetTokens ? (
+                <form onSubmit={submitReset} noValidate className="pt-5">
+                  <p className="text-sm text-paper-dim">{t.resetLead}</p>
+                  <div className="mt-5">
+                    <label htmlFor="reset-password" className="mb-1.5 block text-xs font-semibold tracking-wide text-paper-dim uppercase">
+                      {t.password}
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-paper-dim" aria-hidden="true" />
+                      <input
+                        id="reset-password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        aria-invalid={!!fieldError.password}
+                        className="min-h-12 w-full rounded-xl border border-ink-line bg-ink px-10 pr-12 text-sm text-paper outline-none transition-colors placeholder:text-paper-dim/60 focus:border-acid/70 focus-visible:ring-2 focus-visible:ring-acid/30"
+                        placeholder="••••••••"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={showPassword ? t.hide : t.show}
+                        className="absolute top-1/2 right-3 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-paper-dim transition-colors hover:text-paper"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    {fieldError.password && <p className="mt-1 text-xs text-pink">{fieldError.password}</p>}
+                  </div>
+                  <div className="mt-4">
+                    <label htmlFor="reset-password2" className="mb-1.5 block text-xs font-semibold tracking-wide text-paper-dim uppercase">
+                      {t.passwordConfirm}
+                    </label>
+                    <input
+                      id="reset-password2"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={password2}
+                      onChange={(e) => setPassword2(e.target.value)}
+                      aria-invalid={!!fieldError.password2}
+                      className="min-h-12 w-full rounded-xl border border-ink-line bg-ink px-4 text-sm text-paper outline-none transition-colors placeholder:text-paper-dim/60 focus:border-acid/70 focus-visible:ring-2 focus-visible:ring-acid/30"
+                      placeholder="••••••••"
+                    />
+                    {fieldError.password2 && <p className="mt-1 text-xs text-pink">{fieldError.password2}</p>}
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-acid px-6 font-display text-sm font-semibold text-ink transition-colors hover:bg-acid/90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+                  >
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                    {busy ? t.busy : t.resetSubmit}
+                  </button>
+                </form>
+              ) : forgot ? (
+                forgotSent ? (
+                  <div className="pt-6">
+                    <span className="grid h-12 w-12 place-items-center rounded-2xl border border-acid/30 bg-acid/10 text-acid">
+                      <MailCheck className="h-6 w-6" aria-hidden="true" />
+                    </span>
+                    <h2 className="mt-4 font-display text-xl font-semibold">{t.forgotSentTitle}</h2>
+                    <p className="mt-2 text-sm text-paper-dim">{t.forgotSentText(forgotSent)}</p>
+                    <p className="mt-3 text-xs text-paper-dim">{t.sentSpam}</p>
+                    <button
+                      type="button"
+                      onClick={backToSignin}
+                      className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-ink-line px-5 text-sm font-semibold text-paper transition-colors hover:border-acid/60"
+                    >
+                      {t.forgotBack}
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={submitForgot} noValidate className="pt-5">
+                    <p className="text-sm text-paper-dim">{t.forgotLead}</p>
+                    <div className="mt-5">
+                      <label htmlFor="forgot-email" className="mb-1.5 block text-xs font-semibold tracking-wide text-paper-dim uppercase">
+                        {t.email}
+                      </label>
+                      <div className="relative">
+                        <UserRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-paper-dim" aria-hidden="true" />
+                        <input
+                          id="forgot-email"
+                          type="email"
+                          inputMode="email"
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          aria-invalid={!!fieldError.email}
+                          className="min-h-12 w-full rounded-xl border border-ink-line bg-ink px-10 text-sm text-paper outline-none transition-colors placeholder:text-paper-dim/60 focus:border-acid/70 focus-visible:ring-2 focus-visible:ring-acid/30"
+                          placeholder="you@example.com"
+                        />
+                      </div>
+                      {fieldError.email && <p className="mt-1 text-xs text-pink">{fieldError.email}</p>}
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-acid px-6 font-display text-sm font-semibold text-ink transition-colors hover:bg-acid/90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+                    >
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                      {busy ? t.busy : t.forgotSubmit}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={backToSignin}
+                      className="mt-3 w-full text-center text-xs text-paper-dim underline decoration-ink-line underline-offset-4 hover:text-paper"
+                    >
+                      {t.forgotBack}
+                    </button>
+                  </form>
+                )
+              ) : (
+              <>
               <div role="tablist" aria-label={t.kicker} className="grid grid-cols-2 gap-1 rounded-full border border-ink-line p-1">
                 {([
                   ['signin', t.signInTab],
@@ -555,12 +764,6 @@ export default function Auth({ lang }: { lang?: Lang }) {
                   </button>
                 ))}
               </div>
-
-              {error && (
-                <p role="alert" className="mt-4 rounded-xl border border-pink/30 bg-pink/10 px-3 py-2 text-sm text-paper">
-                  <span className="font-semibold text-pink">{t.errorLabel}.</span> {error}
-                </p>
-              )}
 
               {sentTo ? (
                 <div className="pt-6">
@@ -661,6 +864,23 @@ export default function Auth({ lang }: { lang?: Lang }) {
                       </div>
                     </div>
                     {fieldError.password && <p className="mt-1 text-xs text-pink">{fieldError.password}</p>}
+
+                    {tab === 'signin' && (
+                      <div className="mt-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetMessages()
+                            setForgot(true)
+                            setPassword('')
+                            setPassword2('')
+                          }}
+                          className="text-xs text-paper-dim underline decoration-ink-line underline-offset-4 hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+                        >
+                          {t.forgotLink}
+                        </button>
+                      </div>
+                    )}
 
                     {tab === 'signup' && (
                       <>
@@ -764,6 +984,8 @@ export default function Auth({ lang }: { lang?: Lang }) {
                     {t.google}
                   </button>
                 </div>
+              )}
+              </>
               )}
             </>
           )}

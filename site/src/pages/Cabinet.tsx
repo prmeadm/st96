@@ -22,7 +22,8 @@ type CartView = { items: CartItem[]; total: number; currency: string }
 type OrderResult = { id: string; number: string; amount: number; currency: string; status: string; expires_at: string }
 type TaskItem = { id: string; request_text: string; status: string; st_credits: number; created_at: string; project_title: string | null }
 type ProjectItem = { id: string; title: string | null; domain: string | null; package_title: string | null; period_end: string | null; credits_left: number; auto_renew: boolean; status: string }
-type OrderItem = { id: string; number: string; kind: string; status: string; amount: number; payer_type: string; created_at: string; documents_count: number }
+type PaymentRef = { id: string; status: string; amount_minor: number; currency: string; provider: string; paid_at: string | null; created_at: string; md_order_id: string | null; bank_status: number | null }
+type OrderItem = { id: string; number: string; kind: string; status: string; amount: number; payer_type: string; created_at: string; documents_count: number; items: string[]; receipt_id: string | null; payment: PaymentRef | null }
 type DocItem = { id: string; kind: string; number: string; status: string; amount: number; issued_at: string | null; order_number: string | null; file_available: boolean }
 type Tab = 'overview' | 'tasks' | 'projects' | 'orders' | 'documents' | 'profile'
 
@@ -312,6 +313,14 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const money = (n: number) => fmtMoney(n, locale)
   const credits = (n: number) => fmtCredits(n, locale)
   const date = (s: string | null) => fmtDate(s, locale)
+  const orderStatusLabel = (status: string) =>
+    (lang === 'ru'
+      ? { pending_payment: 'Ждёт оплаты', paid: 'Оплачен', fulfilled: 'Выполнен', cancelled: 'Отменён', expired: 'Истёк' }
+      : { pending_payment: 'Awaiting payment', paid: 'Paid', fulfilled: 'Fulfilled', cancelled: 'Cancelled', expired: 'Expired' })[status] ?? status
+  const paymentInfo = (p: PaymentRef | null | undefined) =>
+    p && p.status === 'paid'
+      ? (lang === 'ru' ? 'Оплачено картой' : 'Paid by card') + ' · ' + money(p.amount_minor / 100) + ' · ' + date(p.paid_at)
+      : null
   const [session, setSession] = useState<AuthUser | null>(null)
   const [sessionReady, setSessionReady] = useState(false)
   const navigate = useNavigate()
@@ -461,6 +470,9 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
           const data = (await res.json().catch(() => ({}))) as { status?: string }
           if (data.status === 'paid') {
             setPayNotice('paid')
+            // Обновляем сводку и список заявок сразу, чтобы появился статус «Оплачен» и скрылась кнопка «Оплатить».
+            try { setSummary(await api<CabinetSummary>('summary')) } catch { /* noop */ }
+            try { setOrdersList((await api<{ items: OrderItem[] }>('orders')).items) } catch { /* noop */ }
             break
           }
           if (data.status === 'failed') {
@@ -742,8 +754,8 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
           <span>
             {payNotice === 'paid'
               ? lang === 'ru'
-                ? 'Оплата подтверждена банком. Счёт и акт появятся в разделе «Документы», пакет активируем в ближайшее время.'
-                : 'The bank confirmed the payment. The invoice and act will appear under Documents; we will activate the package shortly.'
+                ? 'Оплата подтверждена банком. Заявка отмечена оплаченной.'
+                : 'The bank confirmed the payment. Your order is marked as paid.'
               : payNotice === 'failed'
                 ? lang === 'ru'
                   ? 'Платёж не прошёл. Деньги не списаны — попробуйте ещё раз или напишите нам.'
@@ -1047,11 +1059,17 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                     <div key={o.id} className="rounded-2xl border border-ink-line bg-ink-soft p-4">
                       <div className="flex items-center justify-between gap-3">
                         <p className="font-display text-sm font-semibold">{o.number}</p>
-                        <span className="text-xs text-paper-dim">{o.status}</span>
+                        <span className="text-xs text-paper-dim">{orderStatusLabel(o.status)}</span>
                       </div>
                       <p className="mt-1 text-sm text-paper-dim">
                         {money(o.amount)} · {o.payer_type === 'legal' ? t.legalShort : t.individualShort}
                       </p>
+                      {o.payment?.status === 'paid' && (
+                        <p className="mt-1 text-xs font-medium text-acid">{paymentInfo(o.payment)}</p>
+                      )}
+                      {o.items?.length > 0 && (
+                        <p className="mt-1 text-xs text-paper-dim">{o.items.join(', ')}</p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1145,12 +1163,27 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                 <div key={o.id} className="rounded-2xl border border-ink-line bg-ink-soft p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-display text-sm font-semibold">{o.number}</p>
-                    <span className="text-xs text-paper-dim">{o.status} · {date(o.created_at)}</span>
+                    <span className="text-xs text-paper-dim">{orderStatusLabel(o.status)} · {date(o.created_at)}</span>
                   </div>
                   <p className="mt-1 text-sm text-paper-dim">
                     {money(o.amount)} · {o.payer_type === 'legal' ? t.legalShort : t.individualShort} · {t.documentsCount}: {o.documents_count}
                   </p>
-                  {o.amount >= 1 && o.status !== 'canceled' && o.status !== 'paid' && (
+                  {o.payment?.status === 'paid' && (
+                    <p className="mt-1 text-xs font-medium text-acid">{paymentInfo(o.payment)}</p>
+                  )}
+                  {o.items.length > 0 && (
+                    <p className="mt-1 text-sm text-paper-dim">{o.items.join(', ')}</p>
+                  )}
+                  {o.receipt_id && (o.status === 'paid' || o.status === 'fulfilled') && (
+                    <button
+                      type="button"
+                      onClick={() => void openDocument(o.receipt_id!)}
+                      className="mt-3 inline-flex items-center gap-2 rounded-full border border-ink-line px-4 py-2 text-sm text-paper-dim transition hover:text-paper"
+                    >
+                      {lang === 'ru' ? 'Скачать чек' : 'Download receipt'}
+                    </button>
+                  )}
+                  {o.amount >= 1 && o.status === 'pending_payment' && o.payer_type === 'individual' && (
                     <button
                       type="button"
                       className="mt-3 inline-flex items-center gap-2 rounded-full bg-acid px-4 py-2 text-sm font-semibold text-ink transition hover:bg-acid-hover disabled:opacity-60"

@@ -201,6 +201,54 @@ export default async function handler(req: Request) {
     return json({ ok: true })
   }
 
+  // --- POST /api/auth?action=reset (запрос восстановления: проверка email + письмо) ---
+  if (action === 'reset') {
+    if (!client) return json({ error: { code: 'not_configured', message: 'Auth is not configured' } }, 503)
+    const email = typeof body.email === 'string' ? body.email.trim() : ''
+    const redirectTo = typeof body.redirectTo === 'string' && body.redirectTo.startsWith('/') && !body.redirectTo.startsWith('//')
+      ? body.redirectTo
+      : '/auth?mode=reset'
+    if (!email) return json({ error: { code: 'bad_request', message: 'email is required' } }, 400)
+    // Честная проверка существования пользователя (security-definer RPC читает auth.users).
+    const { data: exists, error: exErr } = await client.rpc('auth_user_exists', { p_email: email })
+    if (exErr) return json({ error: { code: 'reset_failed', message: exErr.message } }, 500)
+    if (!exists) return json({ error: { code: 'no_such_user', message: 'No such user' } }, 404)
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: originOf(req) + redirectTo })
+    if (error) {
+      const m = (error.message || '').toLowerCase()
+      if (m.includes('rate limit') || m.includes('too many')) return json({ error: { code: 'rate_limit', message: 'Too many requests' } }, 429)
+      return json({ error: { code: 'reset_failed', message: error.message } }, 400)
+    }
+    return json({ ok: true })
+  }
+
+  // --- POST /api/auth?action=resetPassword (установка нового пароля по ссылке) ---
+  if (action === 'resetPassword') {
+    if (!client) return json({ error: { code: 'not_configured', message: 'Auth is not configured' } }, 503)
+    const access_token = typeof body.access_token === 'string' ? body.access_token : ''
+    const refresh_token = typeof body.refresh_token === 'string' ? body.refresh_token : ''
+    const password = typeof body.password === 'string' ? body.password : ''
+    if (!access_token || !password) return json({ error: { code: 'bad_request', message: 'access_token and password are required' } }, 400)
+    const { data: s, error: serr } = await client.auth.setSession({ access_token, refresh_token })
+    if (serr || !s.session) return json({ error: { code: 'reset_expired', message: 'Reset link expired or invalid' } }, 401)
+    const email = s.session.user.email
+    const { error: uerr } = await client.auth.updateUser({ password })
+    if (uerr) {
+      const m = (uerr.message || '').toLowerCase()
+      if (m.includes('password') && (m.includes('least') || m.includes('short'))) return json({ error: { code: 'weak_password', message: uerr.message } }, 400)
+      return json({ error: { code: 'reset_failed', message: uerr.message } }, 400)
+    }
+    // Свежий вход по новому паролю, чтобы cookie содержал валидную сессию после сброса.
+    if (!email) return json({ error: { code: 'auth_failed', message: 'No email on session' } }, 500)
+    const { data: s2, error: s2err } = await client.auth.signInWithPassword({ email, password })
+    if (s2err || !s2.session) return json({ error: { code: 'reset_failed', message: s2err?.message || 'signin_failed' } }, 400)
+    const payload = payloadOf(s2.session)
+    if (!payload) return json({ error: { code: 'auth_failed', message: 'No session' } }, 500)
+    const res = json({ user: payload.user })
+    await setSessionCookie(res, payload, secure)
+    return res
+  }
+
   // --- POST /api/auth?action=refresh ---
   if (action === 'refresh') {
     if (!client) return json({ error: { code: 'not_configured', message: 'Auth is not configured' } }, 503)

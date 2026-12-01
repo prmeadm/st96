@@ -55,6 +55,20 @@ export function formatMinor(minor: number, currency = 'BYN'): string {
 
 const trim = (v: string, n: number) => v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n)
 
+/** Хост платёжной ссылки должен совпадать с хостом банка из настроек (или быть его поддоменом). */
+function isBankHost(formUrl: string, baseUrl: string): boolean {
+  try {
+    const f = new URL(formUrl)
+    const b = new URL(baseUrl)
+    if (f.protocol !== 'https:') return false
+    const host = f.hostname.toLowerCase()
+    const bank = b.hostname.toLowerCase()
+    return host === bank || host.endsWith('.' + bank)
+  } catch {
+    return false
+  }
+}
+
 /** Регистрация заказа: возвращает ссылку на платёжную страницу банка. */
 export async function registerPayment(
   cfg: AcquiringConfig,
@@ -87,8 +101,8 @@ export async function registerPayment(
   const mdOrder = typeof data.orderId === 'string' ? data.orderId : ''
   const formUrl = typeof data.formUrl === 'string' ? data.formUrl : ''
   if (mdOrder && formUrl) {
-    // Ссылку отдаём только на домен банка — её показывает клиенту.
-    if (!/^https:\/\/[a-z0-9.-]+\//i.test(formUrl)) {
+    // Ссылку отдаём только на домен банка (тот же хост, что в настройках) — её показывает клиенту.
+    if (!isBankHost(formUrl, cfg.baseUrl)) {
       return { ok: false, errorCode: 'bad_form_url', errorMessage: 'bank returned unexpected payment url' }
     }
     return { ok: true, mdOrder, formUrl }

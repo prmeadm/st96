@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { EMAIL_TEMPLATES, byKey, outboxVars, replaceVars, stripVars } from './emailTemplates.js'
 
 const ORDER_KEYS = ['order_created', 'invoice_ready', 'paid', 'docs_ready', 'renewal_soon', 'expired']
+const STAFF_KEYS = ['staff_invite', 'admin_order_created', 'admin_payment_received']
 const AUTH_KEYS = [
   'confirmation', 'recovery', 'magic_link', 'invite', 'email_change', 'reauthentication',
   'password_changed_notification', 'email_changed_notification', 'phone_changed_notification',
@@ -13,9 +14,11 @@ const AUTH_KEYS = [
 test('каталог: все письма на месте и размечены по группам', () => {
   const order = EMAIL_TEMPLATES.filter((t) => t.group === 'orders').map((t) => t.key)
   const auth = EMAIL_TEMPLATES.filter((t) => t.group === 'auth').map((t) => t.key)
+  const staff = EMAIL_TEMPLATES.filter((t) => t.group === 'staff').map((t) => t.key)
   for (const k of ORDER_KEYS) assert.ok(order.includes(k), 'нет письма заказа ' + k)
   for (const k of AUTH_KEYS) assert.ok(auth.includes(k), 'нет письма авторизации ' + k)
-  assert.equal(EMAIL_TEMPLATES.length, ORDER_KEYS.length + AUTH_KEYS.length)
+  for (const k of STAFF_KEYS) assert.ok(staff.includes(k), 'нет письма персонала ' + k)
+  assert.equal(EMAIL_TEMPLATES.length, ORDER_KEYS.length + AUTH_KEYS.length + STAFF_KEYS.length)
 })
 
 test('каталог: у каждого шаблона есть тема, HTML в стиле ST96 и переменные', () => {
