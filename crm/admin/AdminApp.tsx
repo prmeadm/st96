@@ -17,6 +17,7 @@ import SupportPage from './pages/support/SupportPage'
 import AnalyticsPage from './pages/AnalyticsPage'
 import BookingPage from './pages/BookingPage'
 import CatalogPage from './pages/CatalogPage'
+import PaymentPage from './pages/PaymentPage'
 import { Icon } from './ui/Icon'
 import { QuickNav } from './ui/QuickNav'
 
@@ -87,6 +88,7 @@ function Shell() {
         {item('/catalog', 'catalog', 'Каталог')}
         {item('/support', 'support', 'Поддержка')}
         {item('/agent', 'agent', 'Агент')}
+        {item('/payments', 'pay', 'Оплата')}
         {item('/analytics', 'chart', 'Аналитика')}
         {item('/notes', 'notes', 'Заметки')}
         <div className="rail-gap" />
@@ -118,6 +120,7 @@ function Shell() {
             <Route path="/support" element={<SupportPage />} />
             <Route path="/agent" element={<AgentPage />} />
             <Route path="/agent/:id" element={<AgentPage />} />
+            <Route path="/payments" element={<PaymentPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/notes" element={<NotesPage />} />
