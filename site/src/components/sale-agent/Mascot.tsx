@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 export type MascotMood = 'idle' | 'typing' | 'agree' | 'error' | 'speaking'
 export type MascotTheme = 'acid' | 'ink'
@@ -51,7 +51,15 @@ const STYLES = `
 @keyframes m96-blink{0%,93%,100%{transform:scaleY(1)}95.4%{transform:scaleY(.12)}}
 .m96-talk{animation:m96-talk .32s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes m96-talk{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
-@media (prefers-reduced-motion:reduce){.m96-bob,.m96-breathe,.m96-shadow,.m96-look,.m96-eyes,.m96-talk{animation:none!important}}
+.m96-root{transition:transform .4s cubic-bezier(.2,.8,.2,1),filter .4s ease;transform-origin:50% 88%}
+.m96-root.m96-hover{transform:scale(1.06) translateY(-6px)}
+.m96-root.m96-pop{animation:m96-pop .52s cubic-bezier(.2,.8,.2,1)}
+@keyframes m96-pop{0%{transform:scale(1)}28%{transform:scale(1.13) translateY(-12px) rotate(-2deg)}58%{transform:scale(.97) translateY(2px)}100%{transform:scale(1)}}
+.m96-gaze{transition:transform .16s ease-out}
+.m96-sp{animation:m96-twinkle 3.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.m96-sp2{animation-delay:.8s}.m96-sp3{animation-delay:1.7s}
+@keyframes m96-twinkle{0%,100%{opacity:.12;transform:scale(.55)}50%{opacity:.95;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.m96-bob,.m96-breathe,.m96-shadow,.m96-look,.m96-eyes,.m96-talk,.m96-root{animation:none!important;transition:none!important}}
 `
 
 function Eyes({ expr, theme }: { expr: Expr; theme: MascotTheme }) {
@@ -160,12 +168,18 @@ export default function Mascot({
   className = '',
   theme = 'acid',
   accessories = [],
+  interactive = false,
+  sparkles = false,
 }: {
   size?: number
   mood?: MascotMood
   className?: string
   theme?: MascotTheme
   accessories?: MascotAccessory[]
+  /** Следит за курсором, реагирует на наведение и нажатие (для большого маскота на странице) */
+  interactive?: boolean
+  /** Искры вокруг — для крупного маскота на странице */
+  sparkles?: boolean
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const id = (n: string) => 'm96-' + uid + '-' + n
@@ -176,9 +190,59 @@ export default function Mascot({
   const expr = EXPR[mood] ?? 'neutral'
   const speak = mood === 'speaking'
   const has = (a: MascotAccessory) => accessories.indexOf(a) !== -1
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [gaze, setGaze] = useState({ x: 0, y: 0 })
+  const [hover, setHover] = useState(false)
+  const [pop, setPop] = useState(false)
+
+  useEffect(() => {
+    if (!interactive || typeof window === 'undefined') return
+    let raf = 0
+    let idle = 0
+    const onMove = (e: PointerEvent) => {
+      const el = svgRef.current
+      if (!el) return
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const r = el.getBoundingClientRect()
+        const dx = e.clientX - (r.left + r.width / 2)
+        const dy = e.clientY - (r.top + r.height / 2)
+        const d = Math.hypot(dx, dy) || 1
+        const k = Math.min(7, d / 16)
+        setGaze({ x: (dx / d) * k, y: (dy / d) * (k * 0.8) })
+      })
+      window.clearTimeout(idle)
+      idle = window.setTimeout(() => setGaze({ x: 0, y: 0 }), 900)
+    }
+    window.addEventListener('pointermove', onMove, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      cancelAnimationFrame(raf)
+      window.clearTimeout(idle)
+    }
+  }, [interactive])
 
   return (
-    <svg width={size} height={size} viewBox="0 0 320 320" className={className} role="img" aria-label="AI-агент ST96">
+    <svg
+      ref={svgRef}
+      width={size}
+      height={size}
+      viewBox="0 0 320 320"
+      className={'m96-root ' + (hover ? 'm96-hover ' : '') + (pop ? 'm96-pop ' : '') + className}
+      role="img"
+      aria-label="AI-агент ST96"
+      onPointerEnter={() => interactive && setHover(true)}
+      onPointerLeave={() => {
+        if (!interactive) return
+        setHover(false)
+        setGaze({ x: 0, y: 0 })
+      }}
+      onPointerDown={() => {
+        if (!interactive) return
+        setPop(true)
+        window.setTimeout(() => setPop(false), 520)
+      }}
+    >
       <style>{STYLES}</style>
       <defs>
         <radialGradient id={id('skin')} gradientUnits="userSpaceOnUse" cx="120" cy="96" r="230">
@@ -244,6 +308,14 @@ export default function Mascot({
 
       <ellipse className="m96-shadow" cx="160" cy="268" rx="92" ry="16" fill="#000000" opacity={0.5} filter={'url(#' + id('shadowBlur') + ')'} />
 
+      {sparkles && (
+        <g fill="#EEFF74">
+          <path className="m96-sp" d="M286 96 l1.8 5.2 5.2 1.8 -5.2 1.8 -1.8 5.2 -1.8 -5.2 -5.2 -1.8 5.2 -1.8 Z" />
+          <path className="m96-sp m96-sp2" d="M34 150 l1.6 4.6 4.6 1.6 -4.6 1.6 -1.6 4.6 -1.6 -4.6 -4.6 -1.6 4.6 -1.6 Z" />
+          <path className="m96-sp m96-sp3" d="M280 214 l1.4 4 4 1.4 -4 1.4 -1.4 4 -1.4 -4 -4 -1.4 4 -1.4 Z" />
+        </g>
+      )}
+
       <g className="m96-bob">
         <g className="m96-breathe">
           <g filter={'url(#' + id('fuzz') + ')'}>
@@ -295,9 +367,11 @@ export default function Mascot({
             </g>
           )}
 
-          <g className="m96-look">
-            <g className="m96-eyes">
-              <Eyes expr={expr} theme={theme} />
+          <g className="m96-gaze" style={{ transform: 'translate(' + gaze.x.toFixed(2) + 'px,' + gaze.y.toFixed(2) + 'px)' }}>
+            <g className="m96-look">
+              <g className="m96-eyes">
+                <Eyes expr={expr} theme={theme} />
+              </g>
             </g>
           </g>
           <Mouth expr={expr} theme={theme} speaking={speak} />
