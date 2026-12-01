@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { X, ArrowUpRight, Check, Plus, Play, CheckCircle2 } from 'lucide-react'
 import Mascot from '../sale-agent/Mascot'
+import CatalogScene from './CatalogScene'
 import type { CatalogItem, CatalogCopy, CartLine } from './catalog'
-import { cartLineFor, defaultPackage, formatPrice, itemLoc, packageLimits, packageShort, pkgLabel } from './catalog'
+import { cartLineFor, defaultPackage, formatPrice, hasCatalogScene, itemLoc, packageLimits, packageShort, pkgLabel } from './catalog'
 import { localePath, useLang, useUi } from '../../lib/i18n'
 
 export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDiscuss }: {
@@ -30,6 +31,8 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
 
   const images = [item.media_type === 'photo' && item.media_url ? item.media_url : null, ...item.gallery].filter((x): x is string => !!x)
   const video = item.video_url || (item.media_type === 'video' && item.media_url ? item.media_url : null)
+  // Анимированный баннер (сцена с /ai или созданная в том же стиле); у старых позиций без сцены — прежние фото/видео.
+  const scene = hasCatalogScene(item.slug)
   // Выбранный тариф: у товара без тарифов — null.
   const pkg = item.packages.find((p) => p.code === pkgCode) ?? defaultPackage(item)
   const inCartNow = cartIds.includes(pkg ? item.id + ':' + pkg.code : item.id)
@@ -114,14 +117,17 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[90] overflow-y-auto bg-ink/80 p-3 backdrop-blur-sm sm:p-6" onClick={onClose}>
-      <motion.div initial={{ opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      <motion.div role="dialog" aria-modal="true" aria-label={it.title}
+        initial={{ opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         className="relative mx-auto my-4 w-full max-w-4xl overflow-hidden rounded-3xl border border-ink-line bg-ink-soft shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <button type="button" onClick={onClose} aria-label={copy.close} data-cursor-hover className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full border border-ink-line bg-ink/70 text-paper transition-colors hover:border-acid/60 hover:text-acid">
           <X className="h-5 w-5" />
         </button>
 
         <div className="grid grid-cols-1 md:grid-cols-2">
-          <div className="p-5 sm:p-7">{media()}</div>
+          <div className="p-5 sm:p-7">
+            {scene ? <CatalogScene slug={item.slug} lang={lang} /> : media()}
+          </div>
           <div className="p-5 sm:p-7">
             <span className={'rounded-full px-2.5 py-1 text-[11px] font-semibold ' + (item.kind === 'product' ? 'bg-acid/15 text-acid' : 'bg-ink-line/40 text-paper-dim')}>
               {item.kind === 'product' ? copy.products : copy.services}

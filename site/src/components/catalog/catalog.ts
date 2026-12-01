@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { solutionScenes } from '../../data/solutionScenes'
 import type { Lang } from '../../lib/i18n'
 
 export type CatalogButton = { label: string; action: 'cart' | 'discuss' | 'link'; href?: string }
@@ -131,6 +132,11 @@ export type CatalogCopy = { [K in keyof (typeof catalogCopy)['ru']]: string }
 
 export function formatPrice(value: number, currency: string, lang: Lang): string {
   return value.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US') + ' ' + currency
+}
+
+/** Есть ли у позиции каталога анимированный баннер (сцена с /ai или созданная в том же стиле). */
+export function hasCatalogScene(slug: string) {
+  return slug === 'ai-agents' || Boolean(solutionScenes[slug])
 }
 
 export type CartLine = {

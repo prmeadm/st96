@@ -157,6 +157,87 @@ export const solutionScenes: Record<string, SolutionScene> = {
     ],
   },
 
+  // Позиции каталога, у которых не было сцены на /ai: те же приёмы, слоты и ритм;
+  // фиолетовый фон и acid-точку даёт компонент SolutionScene.
+  'sale-ai-agent': {
+    motif: 'bubble',
+    ru: [
+      { word: 'Продавец', cap: 'AI-продавец, который всегда на связи' },
+      { word: 'Диалог', cap: 'Отвечает, подбирает и доводит до заказа' },
+      { word: 'Продажи', cap: 'Больше заказов без роста команды' },
+    ],
+    en: [
+      { word: 'Seller', cap: 'An AI seller that is always on' },
+      { word: 'Dialogue', cap: 'Answers, suggests and guides to order' },
+      { word: 'Sales', cap: 'More orders without growing the team' },
+    ],
+  },
+  producing: {
+    motif: 'cards',
+    ru: [
+      { word: 'Проект', cap: 'От смысла и концепции до релиза' },
+      { word: 'Команда', cap: 'Артисты, медиа, коллаборации и шоу' },
+      { word: 'Релиз', cap: 'Первые деньги и масштаб' },
+    ],
+    en: [
+      { word: 'Project', cap: 'From meaning and concept to release' },
+      { word: 'Team', cap: 'Artists, media, collaborations and shows' },
+      { word: 'Release', cap: 'First revenue and scale' },
+    ],
+  },
+  promotion: {
+    motif: 'bars',
+    ru: [
+      { word: 'Кампания', cap: 'Стратегия, креатив и медиазакупка' },
+      { word: 'Охваты', cap: 'Кампании, которые двигают бизнес' },
+      { word: 'Рост', cap: 'Показатели, а не только охваты' },
+    ],
+    en: [
+      { word: 'Campaign', cap: 'Strategy, creative and media buying' },
+      { word: 'Reach', cap: 'Campaigns that move the business' },
+      { word: 'Growth', cap: 'Metrics, not just impressions' },
+    ],
+  },
+  production: {
+    motif: 'frame',
+    ru: [
+      { word: 'Съёмка', cap: 'Сценарий, свет, монтаж и сроки' },
+      { word: 'Контент', cap: 'Видео, фото и материалы кампаний' },
+      { word: 'В срок', cap: 'Дисциплина производства под запуск' },
+    ],
+    en: [
+      { word: 'Shoot', cap: 'Script, light, edit and deadlines' },
+      { word: 'Content', cap: 'Video, photo and campaign assets' },
+      { word: 'On time', cap: 'Production discipline for the launch' },
+    ],
+  },
+  ai: {
+    motif: 'layers',
+    ru: [
+      { word: 'Прототип', cap: 'От данных и модели до продукта' },
+      { word: 'AI-продукт', cap: 'Решения на базе искусственного интеллекта' },
+      { word: 'Цикл', cap: 'Полный цикл под одной крышей' },
+    ],
+    en: [
+      { word: 'Prototype', cap: 'From data and model to product' },
+      { word: 'AI product', cap: 'Solutions built on artificial intelligence' },
+      { word: 'Full cycle', cap: 'From idea to production under one roof' },
+    ],
+  },
+  support: {
+    motif: 'shield',
+    ru: [
+      { word: 'Поддержка', cap: 'Автоматизированный сервис на базе AI' },
+      { word: '24/7', cap: 'Ответы и решения без выходных' },
+      { word: 'Спокойствие', cap: 'Клиенты не ждут — сервис работает' },
+    ],
+    en: [
+      { word: 'Support', cap: 'AI-powered automated service' },
+      { word: '24/7', cap: 'Answers and fixes around the clock' },
+      { word: 'Calm', cap: 'Customers never wait' },
+    ],
+  },
+
   'producing-scripts': {
     motif: 'bubble',
     ru: [
