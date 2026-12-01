@@ -11,7 +11,8 @@ export default function Header() {
   const location = useLocation()
   const [scrolled, setScrolled] = useState(false)
   const [mega, setMega] = useState(false)
-  const megaTimer = useRef<number | undefined>(undefined)
+  const [mobileServices, setMobileServices] = useState(false)
+  const megaRef = useRef<HTMLDivElement | null>(null)
   const locationKey = location.pathname + location.hash
   const [menu, setMenu] = useState({ open: false, key: locationKey })
   const open = menu.open && menu.key === locationKey
@@ -32,15 +33,6 @@ export default function Header() {
   const onSwitch = () => {
     trackLanguageSwitch(lang, otherLang)
     setOpen(false)
-  }
-
-  const openMega = () => {
-    if (megaTimer.current) window.clearTimeout(megaTimer.current)
-    setMega(true)
-  }
-  const closeMega = (delay = 120) => {
-    if (megaTimer.current) window.clearTimeout(megaTimer.current)
-    megaTimer.current = window.setTimeout(() => setMega(false), delay)
   }
 
   useEffect(() => {
@@ -69,6 +61,16 @@ export default function Header() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [mega])
 
+  // мега-меню по клику: клик вне панели/навигации закрывает его
+  useEffect(() => {
+    if (!mega) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (megaRef.current && !megaRef.current.contains(e.target as Node)) setMega(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [mega])
+
   const goToLead = (e: React.MouseEvent) => {
     e.preventDefault()
     setOpen(false)
@@ -80,7 +82,7 @@ export default function Header() {
   }
 
   const leadHref = (isHome ? '' : localePath(lang, '/')) + '#lead'
-  const closeAll = () => { setOpen(false); setMega(false) }
+  const closeAll = () => { setOpen(false); setMega(false); setMobileServices(false) }
 
   return (
     <header className={scrolled || open || mega ? 'fixed inset-x-0 top-0 z-50 bg-ink/85 backdrop-blur-md border-b border-ink-line transition-colors duration-300' : 'fixed inset-x-0 top-0 z-50 bg-transparent transition-colors duration-300'}>
@@ -89,14 +91,14 @@ export default function Header() {
           ST<span className="text-acid">96</span>
         </Link>
 
-        <nav aria-label={navLabel} className="hidden items-center gap-5 xl:flex" onMouseLeave={() => closeMega()}>
+        <nav ref={megaRef} aria-label={navLabel} className="hidden items-center gap-5 xl:flex">
           <Link to={localePath(lang, '/')} onClick={closeAll} data-cursor-hover aria-current={isHome ? 'page' : undefined}
             className={isHome ? 'relative whitespace-nowrap text-sm font-medium text-paper transition-colors hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid' : 'relative whitespace-nowrap text-sm font-medium text-paper-dim transition-colors hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid'}>
             {t.home}
             {isHome && <motion.span layoutId="nav-dot" aria-hidden="true" className="absolute -bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-acid" />}
           </Link>
 
-          <div className="relative" onMouseEnter={openMega}>
+          <div className="relative">
             <button type="button" onClick={() => setMega((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMega((v) => !v) } }} aria-expanded={mega} aria-haspopup="true" data-cursor-hover
               className={isServicePage ? 'relative inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-paper transition-colors hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid' : 'relative inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-paper-dim transition-colors hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid'}>
               {t.servicesTitle}
@@ -166,13 +168,13 @@ export default function Header() {
               <MobileLink to={localePath(lang, '/')} active={isHome} onGo={closeAll}>{t.home}</MobileLink>
 
               <div className="border-b border-ink-line/60">
-                <button type="button" onClick={() => setMega((v) => !v)} aria-expanded={mega}
+                <button type="button" onClick={() => setMobileServices((v) => !v)} aria-expanded={mobileServices}
                   className="flex w-full items-center justify-between py-4 font-display text-2xl font-medium text-paper">
                   {t.servicesTitle}
-                  <ChevronDown aria-hidden="true" className={mega ? 'h-5 w-5 rotate-180 text-paper-dim transition-transform duration-200' : 'h-5 w-5 text-paper-dim transition-transform duration-200'} />
+                  <ChevronDown aria-hidden="true" className={mobileServices ? 'h-5 w-5 rotate-180 text-paper-dim transition-transform duration-200' : 'h-5 w-5 text-paper-dim transition-transform duration-200'} />
                 </button>
                 <AnimatePresence>
-                  {mega && (
+                  {mobileServices && (
                     <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
                       transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
                       <div className="flex flex-col pb-3">
