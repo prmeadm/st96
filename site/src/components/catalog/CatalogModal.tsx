@@ -130,13 +130,13 @@ export default function CatalogModal({ item, copy, inCart, onClose, onAdd, onDis
 
             <div className="mt-5 flex flex-wrap gap-2">
               <button type="button" onClick={onAdd} data-cursor-hover
-                className={'inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 font-display text-sm font-semibold transition-opacity hover:opacity-90 ' + (inCart ? 'bg-ink-line text-paper' : 'bg-acid-solid text-on-solid')}>
-                {inCart ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                className={'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2.5 font-display text-sm font-semibold transition-opacity hover:opacity-90 ' + (inCart ? 'bg-ink-line text-paper' : 'bg-acid-solid text-on-solid')}>
+                {inCart ? <Check className="h-4 w-4 shrink-0" /> : <Plus className="h-4 w-4 shrink-0" />}
                 {inCart ? copy.inCart : copy.addToCart}
               </button>
-              <button type="button" onClick={onDiscuss} data-cursor-hover className="inline-flex items-center gap-1.5 rounded-full border border-ink-line px-5 py-2.5 text-sm font-semibold text-paper transition-colors hover:border-paper-dim">
+              <button type="button" onClick={onDiscuss} data-cursor-hover className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-ink-line px-5 py-2.5 text-sm font-semibold text-paper transition-colors hover:border-paper-dim">
                 {copy.discuss}
-                <ArrowUpRight className="h-4 w-4" />
+                <ArrowUpRight className="h-4 w-4 shrink-0" />
               </button>
             </div>
 

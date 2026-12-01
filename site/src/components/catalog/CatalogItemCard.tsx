@@ -51,15 +51,15 @@ export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAd
             )}
           </p>
         </div>
-        <div className="mt-5 flex items-center gap-2 border-t border-ink-line pt-4">
+        <div className="mt-auto flex flex-col gap-2 border-t border-ink-line pt-4">
           <button type="button" onClick={(e) => { e.stopPropagation(); onOpen() }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-ink-line px-4 py-2 text-sm font-semibold text-paper transition-colors hover:border-paper-dim">
+            className="inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-ink-line px-4 text-sm font-semibold text-paper transition-colors hover:border-paper-dim focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid">
             {copy.details}
-            <ArrowUpRight className="h-4 w-4" />
+            <ArrowUpRight className="h-4 w-4 shrink-0" />
           </button>
           <button type="button" onClick={(e) => { e.stopPropagation(); onAdd() }}
-            className={'inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 font-display text-sm font-semibold transition-opacity hover:opacity-90 ' + (inCart ? 'bg-ink-line text-paper' : 'bg-acid-solid text-on-solid')}>
-            {inCart ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+            className={'inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid ' + (inCart ? 'bg-ink-line text-paper' : 'bg-acid-solid text-on-solid')}>
+            {inCart ? <Check className="h-4 w-4 shrink-0" /> : <Plus className="h-4 w-4 shrink-0" />}
             {inCart ? copy.inCart : copy.addToCart}
           </button>
         </div>
