@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useLang } from '../../lib/i18n'
 import { trackLead } from '../../lib/analytics'
@@ -159,7 +160,12 @@ const CSS = `
 @keyframes st96sa-caret{0%,100%{opacity:1}50%{opacity:0}}
 .st96-sa-hl{animation:st96sa-hl 2.6s ease-out;border-radius:18px}
 @keyframes st96sa-hl{0%{box-shadow:0 0 0 0 rgba(216,255,63,0)}18%{box-shadow:0 0 0 6px rgba(216,255,63,.42)}65%{box-shadow:0 0 0 12px rgba(216,255,63,0)}100%{box-shadow:0 0 0 0 rgba(216,255,63,0)}}
-@media (prefers-reduced-motion:reduce){.st96-sa-in,.st96-sa-pop,.st96-sa-glow,.st96-sa-dot,.st96-sa-caret,.st96-sa-hl{animation:none!important}}
+.st96-sa-sheet{transition:height .34s cubic-bezier(.2,.8,.2,1)}
+.st96-sa-wave{animation:st96sa-wave .9s ease-in-out infinite;transform-origin:bottom}
+@keyframes st96sa-wave{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1.25)}}
+.st96-sa-no-sb{scrollbar-width:none;-ms-overflow-style:none}
+.st96-sa-no-sb::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:reduce){.st96-sa-in,.st96-sa-pop,.st96-sa-glow,.st96-sa-dot,.st96-sa-caret,.st96-sa-hl,.st96-sa-wave{animation:none!important}.st96-sa-sheet{transition:none}}
 `
 
 export default function SaleWidget() {
@@ -235,6 +241,27 @@ export default function SaleWidget() {
     [],
   )
 
+  const [narrow, setNarrow] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches,
+  )
+  const [flash, setFlash] = useState<string | null>(null)
+  const flashRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const mq = window.matchMedia('(max-width: 639px)')
+    const onChange = () => setNarrow(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  useEffect(
+    () => () => {
+      if (flashRef.current) window.clearTimeout(flashRef.current)
+    },
+    [],
+  )
+
   if (HIDDEN.test(pathname)) return null
 
   const speaking = !!stream
@@ -253,6 +280,9 @@ export default function SaleWidget() {
       if (a.type === 'navigate' && typeof a.path === 'string' && a.path !== pathname) {
         note(t.actOpen + ' ' + a.path)
         navigate(a.path)
+        // агент ведёт пользователя по сайту — сворачиваемся, чтобы было видно страницу
+        showFlash(t.actOpen + ' ' + a.path)
+        setOpen(false)
       } else if ((a.type === 'scroll' || a.type === 'highlight') && typeof a.target === 'string') {
         const target = a.target
         const mode = a.type
@@ -409,13 +439,292 @@ export default function SaleWidget() {
   }
 
   const field =
-    'w-full rounded-xl border border-ink-line bg-ink px-3 py-2 text-sm text-paper outline-none placeholder:text-paper-dim focus:border-acid/60'
+    "w-full rounded-xl border border-ink-line bg-ink px-3 py-2 text-sm text-paper outline-none placeholder:text-paper-dim focus:border-acid/60"
   const iconBtn =
-    'grid h-8 w-8 place-items-center rounded-full border border-ink-line bg-ink/70 text-paper-dim transition hover:border-acid/60 hover:text-paper'
+    "grid h-8 w-8 shrink-0 place-items-center rounded-full border border-ink-line bg-ink/70 text-paper-dim transition hover:border-acid/60 hover:text-paper"
+  const chip = "shrink-0 rounded-full border px-2.5 py-1 text-[11px] transition disabled:opacity-40"
+  const chipOn = "border-acid bg-acid text-ink"
+  const chipOff = "border-ink-line text-paper-dim hover:border-acid/60 hover:text-paper"
+  const expanded = view === "lead"
+
+  function showFlash(text: string) {
+    setFlash(text)
+    if (flashRef.current) window.clearTimeout(flashRef.current)
+    flashRef.current = window.setTimeout(() => setFlash(null), 7000)
+  }
+
+  function header(compact: boolean) {
+    return (
+      <div
+        className={
+          "relative flex shrink-0 items-center gap-2 border-b border-ink-line bg-ink " +
+          (compact ? "px-2.5 py-1.5" : "px-4 py-3")
+        }
+      >
+        <span className="relative grid shrink-0 place-items-center">
+          <span className="pointer-events-none absolute inset-0 rounded-full bg-acid/20 blur-md" />
+          <Mascot
+            size={compact ? 64 : 96}
+            mood={mood}
+            className={compact ? "relative block h-8 w-8" : "relative block h-14 w-14"}
+          />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="st96-sa-dot h-1.5 w-1.5 rounded-full bg-acid" />
+            <span className="truncate font-display text-[13px] font-semibold text-paper">{t.name}</span>
+          </div>
+          <div className="mt-0.5 flex items-center gap-1 text-[10px] text-paper-dim">
+            <span>{status}</span>
+            {(busy || speaking) && (
+              <span className="flex items-center gap-0.5">
+                <span className="st96-sa-dot h-0.5 w-0.5 rounded-full bg-acid" />
+                <span className="st96-sa-dot st96-sa-dot2 h-0.5 w-0.5 rounded-full bg-acid" />
+                <span className="st96-sa-dot st96-sa-dot3 h-0.5 w-0.5 rounded-full bg-acid" />
+              </span>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSettings((v) => !v)}
+          aria-label={t.settings}
+          aria-pressed={settings}
+          className={iconBtn + (settings ? " border-acid bg-acid/10 text-acid" : "")}
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
+            <circle cx="8" cy="8" r="2.1" />
+            <path d="M8 2.2v1.5M8 12.3v1.5M2.2 8h1.5M12.3 8h1.5M3.9 3.9l1.1 1.1M11 11l1.1 1.1M12.1 3.9L11 5M5 11l-1.1 1.1" />
+          </svg>
+        </button>
+        <button type="button" onClick={() => setOpen(false)} aria-label={t.close} className={iconBtn}>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      </div>
+    )
+  }
+
+  function settingsPanel() {
+    return (
+      <motion.div
+        key="settings"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8 }}
+        transition={{ duration: 0.18 }}
+        className="st96-sa-no-sb min-h-0 flex-1 overflow-y-auto px-2.5 py-2"
+      >
+        <div className="text-[10px] tracking-wide text-paper-dim uppercase">{t.toneTitle}</div>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {t.tones.map((o) => (
+            <button
+              key={o.key}
+              type="button"
+              onClick={() => setTone(o.key)}
+              className={chip + " " + (tone === o.key ? chipOn : chipOff)}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-1">
+          <button type="button" onClick={() => setVoiceOn((v) => !v)} className="rounded-xl border border-ink-line px-2 py-1.5 text-left text-[11px] text-paper transition hover:border-acid/60">
+            {voiceOn ? t.voiceOn : t.voiceOff}
+          </button>
+          <button type="button" onClick={restart} className="rounded-xl border border-ink-line px-2 py-1.5 text-left text-[11px] text-paper transition hover:border-acid/60">
+            {t.restart}
+          </button>
+          <button type="button" onClick={() => { setSettings(false); setView("lead") }} className="rounded-xl border border-acid/50 px-2 py-1.5 text-left text-[11px] font-semibold text-acid transition hover:bg-acid hover:text-ink">
+            {t.leadOpen}
+          </button>
+          <a href={POLICY_PATH} target="_blank" rel="noreferrer" className="rounded-xl border border-ink-line px-2 py-1.5 text-left text-[11px] text-paper-dim transition hover:border-acid/60">
+            {POLICY_PATH}
+          </a>
+        </div>
+      </motion.div>
+    )
+  }
+
+  function leadPanel() {
+    return (
+      <motion.div
+        key="lead"
+        initial={{ opacity: 0, x: 20 }}
+        animate={{ opacity: 1, x: 0 }}
+        exit={{ opacity: 0, x: -20 }}
+        transition={{ duration: 0.2 }}
+        className="st96-sa-no-sb min-h-0 flex-1 overflow-y-auto px-3 py-2"
+      >
+        <div className="font-display text-sm font-semibold text-paper">{t.leadTitle}</div>
+        <div className="mt-0.5 text-[11px] text-paper-dim">{t.leadHint}</div>
+        {fSent ? (
+          <div className="mt-3 rounded-xl border border-acid/40 bg-acid/10 px-3 py-2 text-sm text-acid">{t.leadDone}</div>
+        ) : (
+          <form onSubmit={(ev) => { ev.preventDefault(); void submitLead() }} className="mt-2 space-y-1.5">
+            <input value={fName} onChange={(e) => setFName(e.target.value)} placeholder={t.leadName} aria-label={t.leadName} maxLength={120} required className={field} />
+            <input value={fContact} onChange={(e) => setFContact(e.target.value)} placeholder={t.leadContact} aria-label={t.leadContact} maxLength={200} required className={field} />
+            <label className="flex items-start gap-2 text-[11px] leading-tight text-paper-dim">
+              <input type="checkbox" checked={fConsent} onChange={(e) => setFConsent(e.target.checked)} required className="mt-0.5 accent-[#D8FF3F]" />
+              <span>
+                {t.leadConsent}{" "}
+                <a href={POLICY_PATH} target="_blank" rel="noreferrer" className="underline hover:text-paper">{POLICY_PATH}</a>
+              </span>
+            </label>
+            {fErr && <div className="text-xs text-red-300">{fErr}</div>}
+            <button type="submit" disabled={fBusy} className="w-full rounded-full bg-acid px-3 py-2 text-sm font-semibold text-ink transition disabled:opacity-40">
+              {t.leadSend}
+            </button>
+          </form>
+        )}
+        <button type="button" onClick={() => { setView("chat"); setFErr(null) }} className="mt-2 text-[11px] text-paper-dim underline hover:text-paper">
+          {t.back}
+        </button>
+      </motion.div>
+    )
+  }
+
+  function messages(compact: boolean) {
+    return (
+      <div
+        ref={listRef}
+        className={"st96-sa-no-sb min-h-0 flex-1 space-y-1.5 overflow-y-auto " + (compact ? "px-2.5 py-1.5" : "p-3")}
+      >
+        <div className="st96-sa-in mr-auto max-w-[92%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-2.5 py-1.5 text-[13px] leading-snug text-paper">
+          {t.greeting}
+        </div>
+        {msgs.map((m, i) => {
+          const live = !!stream && i === msgs.length - 1 && m.role === "assistant"
+          const body = live && stream ? m.content.slice(0, stream.shown) : m.content
+          if (m.role === "system") {
+            return (
+              <div key={i} className="st96-sa-in mr-auto text-[11px] text-acid">
+                → {m.content}
+              </div>
+            )
+          }
+          return m.role === "user" ? (
+            <div key={i} className="st96-sa-in ml-auto max-w-[88%] rounded-2xl rounded-br-md bg-acid px-2.5 py-1.5 text-[13px] leading-snug text-ink">
+              {m.content}
+            </div>
+          ) : (
+            <div key={i} className="st96-sa-in mr-auto max-w-[92%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-2.5 py-1.5 text-[13px] leading-snug whitespace-pre-wrap text-paper">
+              {body}
+              {live && <span className="st96-sa-caret ml-0.5 inline-block h-3 w-[5px] translate-y-0.5 bg-acid" />}
+            </div>
+          )
+        })}
+        {busy && !stream && (
+          <div className="st96-sa-in mr-auto flex items-center gap-2 rounded-2xl rounded-bl-md border border-ink-line bg-ink px-2.5 py-1.5 text-[13px] text-paper-dim">
+            <span className="st96-sa-dot h-1.5 w-1.5 rounded-full bg-acid" />
+            <span className="st96-sa-dot st96-sa-dot2 h-1.5 w-1.5 rounded-full bg-acid" />
+            <span className="st96-sa-dot st96-sa-dot3 h-1.5 w-1.5 rounded-full bg-acid" />
+            <span className="ml-1 text-[11px]">{t.thinking}…</span>
+          </div>
+        )}
+        {err && <div className="st96-sa-in mr-auto max-w-[92%] rounded-2xl border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 text-[11px] text-red-300">{err}</div>}
+      </div>
+    )
+  }
+
+  function chipsRow(compact: boolean) {
+    return (
+      <div className={"st96-sa-no-sb flex shrink-0 items-center gap-1 overflow-x-auto " + (compact ? "px-2.5 pb-1" : "flex-wrap px-3 pb-2")}>
+        {chips.map((c) => (
+          <button key={c} type="button" onClick={() => void send(c)} disabled={busy} className={chip + " st96-sa-pop " + chipOff}>
+            {c}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setView("lead")}
+          className={chip + " border-acid/50 font-semibold text-acid hover:bg-acid hover:text-ink" + (compact ? "" : " ml-auto")}
+        >
+          {t.leadOpen}
+        </button>
+      </div>
+    )
+  }
+
+  function composer(compact: boolean) {
+    return (
+      <div className={"shrink-0 border-t border-ink-line " + (compact ? "px-2 py-1.5" : "p-3")}>
+        <form onSubmit={(e) => { e.preventDefault(); void send(input) }} className="flex items-center gap-1.5">
+          {SPEECH() && (
+            <button
+              type="button"
+              onClick={toggleMic}
+              aria-label={t.voice}
+              aria-pressed={listening}
+              className={
+                "grid h-9 w-9 shrink-0 place-items-center rounded-full border transition " +
+                (listening ? "border-acid bg-acid text-ink" : "border-ink-line bg-ink/70 text-paper-dim hover:border-acid/60 hover:text-paper")
+              }
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7">
+                <rect x="6" y="2" width="4" height="7.5" rx="2" />
+                <path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14" />
+              </svg>
+            </button>
+          )}
+          <div className="relative min-w-0 flex-1">
+            <div className={"transition-all duration-200 " + (listening ? "pointer-events-none -translate-y-1 opacity-0" : "translate-y-0 opacity-100")}>
+              <input
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={t.placeholder}
+                aria-label={t.placeholder}
+                maxLength={1000}
+                className="h-9 w-full rounded-full border border-ink-line bg-ink px-3 text-[13px] text-paper outline-none placeholder:text-paper-dim focus:border-acid/60"
+              />
+            </div>
+            <div
+              aria-hidden={!listening}
+              className={
+                "absolute inset-0 flex items-center gap-2 rounded-full border border-acid/50 bg-acid/10 px-3 transition-all duration-200 " +
+                (listening ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-1 opacity-0")
+              }
+            >
+              <span className="flex items-end gap-0.5">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <span key={i} className="st96-sa-wave h-3 w-0.5 rounded-full bg-acid" style={{ animationDelay: i * 0.11 + "s" }} />
+                ))}
+              </span>
+              <span className="truncate text-[12px] text-acid">{t.listening}…</span>
+            </div>
+          </div>
+          <button type="submit" disabled={busy || !input.trim()} aria-label={t.send} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-acid text-ink transition disabled:opacity-40">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M2 8l12-6-4 6 4 6-12-6z" />
+            </svg>
+          </button>
+        </form>
+      </div>
+    )
+  }
+
+  function chatBody(compact: boolean) {
+    return (
+      <motion.div
+        key="chat"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.15 }}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {messages(compact)}
+        {chipsRow(compact)}
+      </motion.div>
+    )
+  }
 
   return (
     <>
       <style>{CSS}</style>
+
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -436,173 +745,55 @@ export default function SaleWidget() {
         </span>
       </button>
 
-      {open && (
-        <div className="st96-sa-in fixed right-3 bottom-[140px] z-[80] flex h-[min(600px,calc(100vh-210px))] w-[min(408px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[26px] border border-ink-line bg-ink-soft shadow-2xl sm:right-5 sm:bottom-[222px] sm:h-[min(660px,calc(100vh-300px))]">
-          <div className="relative overflow-hidden border-b border-ink-line bg-ink px-4 pt-4 pb-3">
-            <div className="st96-sa-glow pointer-events-none absolute -top-16 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-acid/25 blur-3xl" />
-            <div className="relative flex items-start gap-3">
-              <Mascot size={84} mood={mood} />
-              <div className="min-w-0 flex-1 pt-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="st96-sa-dot h-1.5 w-1.5 rounded-full bg-acid" />
-                  <span className="truncate font-display text-sm font-semibold text-paper">{t.name}</span>
-                </div>
-                <div className="mt-0.5 flex items-center gap-1 text-[11px] text-paper-dim">
-                  <span>{status}</span>
-                  {(busy || speaking) && (
-                    <span className="flex items-center gap-0.5">
-                      <span className="st96-sa-dot h-0.5 w-0.5 rounded-full bg-acid" />
-                      <span className="st96-sa-dot st96-sa-dot2 h-0.5 w-0.5 rounded-full bg-acid" />
-                      <span className="st96-sa-dot st96-sa-dot3 h-0.5 w-0.5 rounded-full bg-acid" />
-                    </span>
-                  )}
-                </div>
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  <button type="button" onClick={() => setSettings((v) => !v)} className="rounded-full border border-ink-line px-2 py-0.5 text-[10px] text-paper-dim transition hover:border-acid/60 hover:text-paper">
-                    {t.settings}
-                  </button>
-                  {SPEECH() && (
-                    <button type="button" onClick={toggleMic} className={'rounded-full border px-2 py-0.5 text-[10px] transition ' + (listening ? 'border-acid bg-acid text-ink' : 'border-ink-line text-paper-dim hover:border-acid/60 hover:text-paper')}>
-                      {t.voice}
-                    </button>
-                  )}
-                </div>
-              </div>
-              <button type="button" onClick={() => setOpen(false)} aria-label={t.close} className={iconBtn}>
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-              </button>
-            </div>
+      <AnimatePresence>
+        {!open && flash && (
+          <motion.button
+            key="sa-flash"
+            type="button"
+            onClick={() => { setFlash(null); setOpen(true) }}
+            initial={{ opacity: 0, y: 14, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 14, scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 460, damping: 34 }}
+            className="fixed right-2 bottom-[136px] z-[79] max-w-[min(300px,calc(100vw-1rem))] rounded-2xl border border-acid/40 bg-ink-soft/95 px-3 py-2 text-left text-[12px] leading-snug text-paper shadow-xl backdrop-blur sm:right-4 sm:bottom-[218px]"
+          >
+            <span className="text-acid">→ </span>
+            {flash}
+          </motion.button>
+        )}
+      </AnimatePresence>
 
-            {settings && (
-              <div className="st96-sa-pop absolute top-full right-3 z-10 mt-1 w-64 overflow-hidden rounded-2xl border border-ink-line bg-ink p-2 shadow-2xl">
-                <div className="px-1 pb-1 text-[10px] tracking-wide text-paper-dim uppercase">{t.toneTitle}</div>
-                <div className="flex flex-wrap gap-1 pb-2">
-                  {t.tones.map((o) => (
-                    <button
-                      key={o.key}
-                      type="button"
-                      onClick={() => setTone(o.key)}
-                      className={'rounded-full border px-2 py-0.5 text-[10px] transition ' + (tone === o.key ? 'border-acid bg-acid text-ink' : 'border-ink-line text-paper-dim hover:border-acid/60 hover:text-paper')}
-                    >
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-                <button type="button" onClick={() => setVoiceOn((v) => !v)} className="block w-full border-t border-ink-line px-1 py-2 text-left text-xs text-paper transition hover:bg-ink-line/60">
-                  {voiceOn ? t.voiceOn : t.voiceOff}
-                </button>
-                <button type="button" onClick={restart} className="block w-full border-t border-ink-line px-1 py-2 text-left text-xs text-paper transition hover:bg-ink-line/60">{t.restart}</button>
-                <button type="button" onClick={() => { setSettings(false); setView('lead') }} className="block w-full border-t border-ink-line px-1 py-2 text-left text-xs text-acid transition hover:bg-ink-line/60">{t.leadOpen}</button>
-                <a href={POLICY_PATH} target="_blank" rel="noreferrer" className="block w-full border-t border-ink-line px-1 py-2 text-left text-xs text-paper-dim transition hover:bg-ink-line/60">{POLICY_PATH}</a>
-              </div>
-            )}
-          </div>
+      <AnimatePresence>
+        {open && narrow && (
+          <motion.div
+            key="sa-sheet"
+            initial={{ y: 44, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 44, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 480, damping: 36 }}
+            className={"st96-sa-sheet fixed inset-x-2 bottom-2 z-[80] flex flex-col overflow-hidden rounded-[22px] border border-ink-line bg-ink-soft/95 shadow-2xl backdrop-blur-xl sm:hidden " + (expanded ? "h-[68dvh]" : "h-[25dvh]")}
+          >
+            {header(true)}
+            {settings ? settingsPanel() : view === "lead" ? leadPanel() : chatBody(true)}
+            {!settings && view !== "lead" && composer(true)}
+          </motion.div>
+        )}
 
-          {view === 'lead' ? (
-            <div className="flex-1 overflow-y-auto p-4">
-              <div className="font-display text-sm font-semibold text-paper">{t.leadTitle}</div>
-              <div className="mt-1 text-xs text-paper-dim">{t.leadHint}</div>
-              {fSent ? (
-                <div className="mt-4 rounded-xl border border-acid/40 bg-acid/10 px-3 py-2 text-sm text-acid">{t.leadDone}</div>
-              ) : (
-                <form
-                  onSubmit={(ev) => {
-                    ev.preventDefault()
-                    void submitLead()
-                  }}
-                  className="mt-3 space-y-2"
-                >
-                  <input value={fName} onChange={(e) => setFName(e.target.value)} placeholder={t.leadName} aria-label={t.leadName} maxLength={120} required className={field} />
-                  <input value={fContact} onChange={(e) => setFContact(e.target.value)} placeholder={t.leadContact} aria-label={t.leadContact} maxLength={200} required className={field} />
-                  <label className="flex items-start gap-2 text-[11px] leading-tight text-paper-dim">
-                    <input type="checkbox" checked={fConsent} onChange={(e) => setFConsent(e.target.checked)} required className="mt-0.5 accent-[#D8FF3F]" />
-                    <span>
-                      {t.leadConsent}{' '}
-                      <a href={POLICY_PATH} target="_blank" rel="noreferrer" className="underline hover:text-paper">
-                        {POLICY_PATH}
-                      </a>
-                    </span>
-                  </label>
-                  {fErr && <div className="text-xs text-red-300">{fErr}</div>}
-                  <button type="submit" disabled={fBusy} className="w-full rounded-full bg-acid px-3 py-2 text-sm font-semibold text-ink transition disabled:opacity-40">
-                    {t.leadSend}
-                  </button>
-                </form>
-              )}
-              <button type="button" onClick={() => { setView('chat'); setFErr(null) }} className="mt-3 text-xs text-paper-dim underline hover:text-paper">
-                {t.back}
-              </button>
-            </div>
-          ) : (
-            <>
-              <div ref={listRef} className="flex-1 space-y-2 overflow-y-auto p-3">
-                <div className="st96-sa-in mr-auto max-w-[90%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-3 py-2 text-sm text-paper">{t.greeting}</div>
-                {msgs.map((m, i) => {
-                  const live = !!stream && i === msgs.length - 1 && m.role === 'assistant'
-                  const body = live && stream ? m.content.slice(0, stream.shown) : m.content
-                  if (m.role === 'system') {
-                    return (
-                      <div key={i} className="st96-sa-in mr-auto text-[11px] text-acid">
-                        → {m.content}
-                      </div>
-                    )
-                  }
-                  return m.role === 'user' ? (
-                    <div key={i} className="st96-sa-in ml-auto max-w-[88%] rounded-2xl rounded-br-md bg-acid px-3 py-2 text-sm text-ink">
-                      {m.content}
-                    </div>
-                  ) : (
-                    <div key={i} className="st96-sa-in mr-auto max-w-[90%] rounded-2xl rounded-bl-md border border-ink-line bg-ink px-3 py-2 text-sm whitespace-pre-wrap text-paper">
-                      {body}
-                      {live && <span className="st96-sa-caret ml-0.5 inline-block h-3.5 w-[6px] translate-y-0.5 bg-acid" />}
-                    </div>
-                  )
-                })}
-                {busy && !stream && (
-                  <div className="st96-sa-in mr-auto flex items-center gap-2 rounded-2xl rounded-bl-md border border-ink-line bg-ink px-3 py-2 text-sm text-paper-dim">
-                    <span className="st96-sa-dot h-1.5 w-1.5 rounded-full bg-acid" />
-                    <span className="st96-sa-dot st96-sa-dot2 h-1.5 w-1.5 rounded-full bg-acid" />
-                    <span className="st96-sa-dot st96-sa-dot3 h-1.5 w-1.5 rounded-full bg-acid" />
-                    <span className="ml-1 text-xs">{t.thinking}…</span>
-                  </div>
-                )}
-                {err && <div className="st96-sa-in mr-auto max-w-[90%] rounded-2xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">{err}</div>}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2">
-                {chips.map((c) => (
-                  <button key={c} type="button" onClick={() => void send(c)} disabled={busy} className="st96-sa-pop rounded-full border border-ink-line px-2.5 py-1 text-[11px] text-paper-dim transition hover:border-acid/60 hover:text-paper disabled:opacity-40">
-                    {c}
-                  </button>
-                ))}
-                <button type="button" onClick={() => setView('lead')} className="ml-auto rounded-full border border-acid/50 px-2.5 py-1 text-[11px] font-semibold text-acid transition hover:bg-acid hover:text-ink">
-                  {t.leadOpen}
-                </button>
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void send(input)
-                }}
-                className="flex items-center gap-2 border-t border-ink-line p-3"
-              >
-                <input
-                  ref={inputRef}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder={listening ? t.listening + '…' : t.placeholder}
-                  maxLength={1000}
-                  className="min-w-0 flex-1 rounded-full border border-ink-line bg-ink px-3 py-2 text-sm text-paper outline-none placeholder:text-paper-dim focus:border-acid/60"
-                />
-                <button type="submit" disabled={busy || !input.trim()} aria-label={t.send} className="rounded-full bg-acid px-3 py-2 text-sm font-semibold text-ink transition disabled:opacity-40">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 8l12-6-4 6 4 6-12-6z" /></svg>
-                </button>
-              </form>
-            </>
-          )}
-        </div>
-      )}
+        {open && !narrow && (
+          <motion.div
+            key="sa-panel"
+            initial={{ opacity: 0, y: 18, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 18, scale: 0.985 }}
+            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            className="fixed right-5 bottom-[222px] z-[80] flex h-[min(660px,calc(100vh-300px))] w-[408px] flex-col overflow-hidden rounded-[26px] border border-ink-line bg-ink-soft shadow-2xl"
+          >
+            {header(false)}
+            {settings ? settingsPanel() : view === "lead" ? leadPanel() : chatBody(false)}
+            {!settings && view !== "lead" && composer(false)}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   )
 }
