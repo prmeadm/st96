@@ -94,7 +94,7 @@ fn system_prompt(tone: &str, page: &str) -> String {
     s.push_str(if page.is_empty() { "/" } else { page });
     s.push('\n');
     s.push_str("На этой странице есть блоки: ");
-    s.push_str(anchors_for(page));
+    s.push_str(&anchors_for(page));
     s.push('\n');
     s.push_str("Если нужного блока здесь нет — сначала navigate на подходящую страницу (например, цены на /support), и только потом scroll/highlight; в одном ответе можно оба. Если просят цену — highlight на блок цен, если заявку — lead с name/contact.\n");
     s
