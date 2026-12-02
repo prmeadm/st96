@@ -14,6 +14,8 @@ export type CatalogPackage = {
   price: number
   currency: string
   period: string | null
+  /** Месячный объём кредитов пакета поддержки; null/0 — пакет без кредитов. */
+  credits: number | null
   limits: Record<string, string | number>
   limits_en: Record<string, string | number> | null
 }
@@ -67,6 +69,7 @@ export const catalogCopy = {
     priceFrom: 'от',
     onRequest: 'цена по запросу',
     details: 'Подробнее',
+    servicePage: 'Перейти на страницу услуги',
     addToCart: 'В корзину',
     inCart: 'В корзине',
     discuss: 'Обсудить проект',
@@ -103,6 +106,7 @@ export const catalogCopy = {
     priceFrom: 'from',
     onRequest: 'price on request',
     details: 'Details',
+    servicePage: 'Open service page',
     addToCart: 'Add to cart',
     inCart: 'In cart',
     discuss: 'Discuss a project',
@@ -227,6 +231,13 @@ function plural(n: number, one: string, few: string, many: string): string {
   if (m10 === 1 && m100 !== 11) return one
   if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few
   return many
+}
+
+/** Подпись объёма кредитов пакета: «1 070 кредитов/мес»; null — у пакета нет кредитов. */
+export function packageCredits(pkg: CatalogPackage, lang: Lang): string | null {
+  const c = pkg.credits
+  if (c == null || c <= 0) return null
+  return formatNumber(c, lang) + (lang === 'ru' ? ' кредитов/мес' : ' credits/mo')
 }
 
 /** Короткая строка лимитов для списка тарифов: «1 сайт · 3 000 сообщ./мес» или «1 проект · 10 правок/мес». */

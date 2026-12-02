@@ -5,7 +5,7 @@ import { X, ArrowUpRight, Check, Plus, Play, CheckCircle2 } from 'lucide-react'
 import Mascot from '../sale-agent/Mascot'
 import CatalogScene from './CatalogScene'
 import type { CatalogItem, CatalogCopy, CartLine } from './catalog'
-import { cartLineFor, defaultPackage, formatPrice, hasCatalogScene, itemLoc, packageLimits, packageShort, pkgLabel } from './catalog'
+import { cartLineFor, defaultPackage, formatPrice, hasCatalogScene, itemLoc, packageCredits, packageLimits, packageShort, pkgLabel } from './catalog'
 import { localePath, useLang, useUi } from '../../lib/i18n'
 
 export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDiscuss }: {
@@ -160,7 +160,7 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
                         className={'flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ' + (on ? 'border-acid bg-acid/10' : 'border-ink-line hover:border-paper-dim')}>
                         <span className="min-w-0">
                           <span className="block text-sm font-semibold text-paper">{pkgLabel(p, it.title, lang)}</span>
-                          <span className="mt-0.5 block text-xs text-paper-dim">{packageShort(p, lang)}</span>
+                          <span className="mt-0.5 block text-xs text-paper-dim">{packageCredits(p, lang) ?? packageShort(p, lang)}</span>
                         </span>
                         <span className="shrink-0 text-right">
                           <span className="block font-display text-sm font-bold text-acid">{p.price > 0 ? formatPrice(p.price, p.currency, lang) : copy.free}</span>
@@ -279,6 +279,16 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
                     </button>
                   </form>
                 )}
+              </div>
+            )}
+
+            {item.kind === 'service' && (
+              <div className="mt-6 flex">
+                <Link to={localePath(lang, '/' + item.slug)} onClick={onClose}
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-ink-line px-5 py-2.5 text-sm font-semibold text-paper transition-colors hover:border-acid/60 hover:text-acid">
+                  {copy.servicePage}
+                  <ArrowUpRight className="h-4 w-4 shrink-0" />
+                </Link>
               </div>
             )}
           </div>

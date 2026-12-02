@@ -18,6 +18,8 @@ export type CatalogPackage = {
   price: number
   currency: string
   period: string | null
+  /** Месячный объём кредитов пакета поддержки (packages.credits); null — пакет без кредитов. */
+  credits: number | null
   limits: Record<string, string | number>
   limits_en: Record<string, string | number> | null
 }
@@ -123,8 +125,8 @@ async function attachPackages(db: any, rows: Record<string, unknown>[]) {
   }
   if (!codes.size) return
   const codesList = Array.from(codes)
-  const EN = 'code, title, title_en, description, description_en, price, currency, period, limits, limits_en'
-  const RU = 'code, title, description, price, currency, period, limits'
+  const EN = 'code, title, title_en, description, description_en, price, currency, period, credits, limits, limits_en'
+  const RU = 'code, title, description, price, currency, period, credits, limits'
   const rich = await db.from('packages').select(EN).in('code', codesList).eq('is_active', true)
   // 0042 ещё не применена — берём русские поля.
   const data = rich.error ? (await db.from('packages').select(RU).in('code', codesList).eq('is_active', true)).data : rich.data
@@ -141,6 +143,7 @@ async function attachPackages(db: any, rows: Record<string, unknown>[]) {
       price: Number(p.price ?? 0),
       currency: typeof p.currency === 'string' && p.currency ? p.currency : 'BYN',
       period: typeof p.period === 'string' ? p.period : null,
+      credits: p.credits == null ? null : Number(p.credits),
       limits: plainLimits(p.limits),
       limits_en: p.limits_en == null ? null : plainLimits(p.limits_en),
     })
