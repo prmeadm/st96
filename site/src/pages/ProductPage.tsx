@@ -205,10 +205,13 @@ export default function ProductPage() {
                     className={'flex flex-col gap-3 rounded-2xl border p-4 text-left transition-colors ' + (on ? 'border-acid bg-acid/10' : 'border-ink-line bg-ink-soft hover:border-paper-dim')}>
                     <span className="flex items-start justify-between gap-2">
                       <span className="font-display text-base font-bold text-paper">{pkgLabel(p, it.title, lang)}</span>
-                      <span className="shrink-0 font-display text-sm font-bold text-acid">{p.price > 0 ? formatPrice(p.price, p.currency, lang) : copy.free}</span>
+                      <span className="shrink-0 font-display text-sm font-bold text-acid">
+                        {p.price > 0 ? (
+                          <>{formatPrice(p.price, p.currency, lang)}<span className="text-[11px] font-normal text-paper-dim">{copy.perMonth}</span></>
+                        ) : copy.free}
+                      </span>
                     </span>
                     <span className="text-xs text-paper-dim">{packageShort(p, lang)}</span>
-                    {p.price > 0 && <span className="text-[11px] text-paper-dim">{copy.perMonth}</span>}
                   </button>
                 )
               })}
