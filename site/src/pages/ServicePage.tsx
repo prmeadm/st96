@@ -1,7 +1,9 @@
-import { Navigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { getServiceBySlug } from '../data/content'
-import { localePath, useLang } from '../lib/i18n'
+import { useLang } from '../lib/i18n'
 import { useSeo } from '../hooks/useSeo'
+import ProductPage from './ProductPage'
+import type { Service } from '../../../crm/shared/data/services'
 import ServiceHero from '../components/sections/ServiceHero'
 import AiServices from '../components/sections/AiServices'
 import ProducingGallery from '../components/sections/ProducingGallery'
@@ -13,18 +15,12 @@ import Results from '../components/sections/Results'
 import LeadCapture from '../components/sections/LeadCapture'
 import CatalogSection from '../components/sections/CatalogSection'
 
-export default function ServicePage() {
-  const { slug } = useParams()
-  const lang = useLang()
-  const service = getServiceBySlug(lang, slug ?? '')
-
+function ServiceView({ service, slug }: { service: Service; slug: string }) {
   useSeo({
-    title: service ? `${service.navLabel} — ST96` : 'ST96',
-    description: service?.tagline ?? '',
-    path: `/${slug ?? ''}`,
+    title: `${service.navLabel} — ST96`,
+    description: service.tagline ?? '',
+    path: `/${slug}`,
   })
-
-  if (!service) return <Navigate to={localePath(lang, '/')} replace />
 
   return (
     <>
@@ -40,4 +36,17 @@ export default function ServicePage() {
       <LeadCapture service={service} />
     </>
   )
+}
+
+/**
+ * Диспетчер /:slug: известные сервисы — ServiceView, товары каталога — ProductPage.
+ * Раньше слаги товаров редиректили на главную; теперь у них отдельные страницы.
+ */
+export default function ServicePage() {
+  const { slug } = useParams()
+  const lang = useLang()
+  const service = getServiceBySlug(lang, slug ?? '')
+
+  if (!service) return <ProductPage />
+  return <ServiceView service={service} slug={slug ?? ''} />
 }

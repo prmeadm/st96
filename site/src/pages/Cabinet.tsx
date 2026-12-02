@@ -43,6 +43,53 @@ const PKG_EN: Record<string, string> = {
   'Sale AI-агент — Профессиональный': 'Sale AI Agent — Professional',
   'Sale AI-агент — Бизнес': 'Sale AI Agent — Business',
 }
+
+// Коды ошибок /api/cabinet и клиентских действий → человекочитаемый текст.
+const ERR_MSG: Record<string, { ru: string; en: string }> = {
+  request_failed: { ru: 'Не удалось выполнить запрос. Попробуйте ещё раз.', en: 'The request failed. Please try again.' },
+  internal_error: { ru: 'Внутренняя ошибка сервера. Попробуйте позже.', en: 'Internal server error. Please try again later.' },
+  not_found: { ru: 'Не найдено.', en: 'Not found.' },
+  not_configured: { ru: 'Сервис пока не настроен.', en: 'The service is not configured yet.' },
+  auth_required: { ru: 'Нужно войти в аккаунт.', en: 'Please sign in.' },
+  bad_request: { ru: 'Некорректный запрос.', en: 'Invalid request.' },
+  bad_token: { ru: 'Сессия устарела. Обновите страницу.', en: 'Your session has expired. Please reload the page.' },
+  cart_empty: { ru: 'Корзина пуста.', en: 'The cart is empty.' },
+  cart_failed: { ru: 'Не удалось изменить корзину.', en: "Couldn't update the cart." },
+  file_pending: { ru: 'Файл ещё обрабатывается — попробуйте через минуту.', en: 'The file is still processing — try again in a minute.' },
+  invalid_unp: { ru: 'Некорректный УНП.', en: 'Invalid tax ID (UNP).' },
+  legal_requisites_required: { ru: 'Укажите реквизиты юридического лица.', en: 'Please provide your legal entity details.' },
+  lookup_failed: { ru: 'Не удалось проверить данные.', en: "Couldn't verify the data." },
+  method_not_allowed: { ru: 'Недопустимый метод запроса.', en: 'Method not allowed.' },
+  not_registered: { ru: 'Аккаунт не найден.', en: 'Account not found.' },
+  order_exists: { ru: 'Заявка уже создана.', en: 'An order already exists.' },
+  order_failed: { ru: 'Не удалось оформить заявку.', en: "Couldn't place the order." },
+  price_changed: { ru: 'Цена изменилась — проверьте корзину.', en: 'The price has changed — please review your cart.' },
+  price_missing: { ru: 'Не удалось определить цену.', en: "Couldn't determine the price." },
+  profile_save_failed: { ru: 'Не удалось сохранить профиль.', en: "Couldn't save the profile." },
+  project_forbidden: { ru: 'Нет доступа к этому проекту.', en: 'No access to this project.' },
+  project_mismatch: { ru: 'Проект не совпадает с заявкой.', en: 'The project does not match the order.' },
+  project_required: { ru: 'Сначала выберите проект.', en: 'Please select a project first.' },
+  save_failed: { ru: 'Не удалось сохранить.', en: "Couldn't save." },
+  storage_failed: { ru: 'Не удалось сохранить файл.', en: "Couldn't save the file." },
+  token_failed: { ru: 'Не удалось обновить сессию. Войдите снова.', en: "Couldn't refresh your session. Please sign in again." },
+  too_many_items: { ru: 'Слишком много позиций в корзине.', en: 'Too many items in the cart.' },
+  unknown_action: { ru: 'Неизвестное действие.', en: 'Unknown action.' },
+  renewal_failed: { ru: 'Не удалось изменить автопродление.', en: "Couldn't update auto-renewal." },
+  telegram_failed: { ru: 'Не удалось связать Telegram.', en: "Couldn't link Telegram." },
+  payment_failed: { ru: 'Оплата не прошла.', en: 'Payment failed.' },
+  provider_not_configured: { ru: 'Онлайн-оплата пока недоступна. Напишите нам.', en: 'Online payment is not available yet. Please contact us.' },
+  checkout_failed: { ru: 'Не удалось оформить заказ.', en: "Couldn't place the order." },
+}
+
+/** Код ошибки или уже готовую фразу превращает в человекочитаемое сообщение на языке страницы. */
+const errText = (e: string | null | undefined, lang: Lang): string => {
+  if (!e) return ''
+  if (/\s/.test(e)) return e
+  const m = ERR_MSG[e]
+  if (m) return lang === 'en' ? m.en : m.ru
+  return lang === 'en' ? 'Something went wrong. Please try again.' : 'Что-то пошло не так. Попробуйте ещё раз.'
+}
+
 const localizeTitle = (title: string | null | undefined, lang: Lang) => {
   if (!title) return title ?? null
   if (lang === 'en') {
@@ -794,7 +841,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       </div>
 
       {busy && <p className="mt-8 text-sm text-paper-dim">{t.loading}</p>}
-      {error && <p className="mt-8 text-sm text-[#ff8a3d]">{t.loadError}: {error}</p>}
+      {error && <p className="mt-8 text-sm text-[#ff8a3d]">{errText(error, lang)}</p>}
 
       {payNotice && (
         <div
