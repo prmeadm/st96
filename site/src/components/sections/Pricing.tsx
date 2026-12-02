@@ -79,14 +79,20 @@ export default function Pricing({ service }: { service: Service }) {
   const accent = service.accent
   const [yearly, setYearly] = useState(false)
   const [credits, setCredits] = useState<Record<string, number | null>>({})
+  const [prices, setPrices] = useState<Record<string, number | null>>({})
   const [stopIdx, setStopIdx] = useState(5)
   useEffect(() => {
     fetch('/api/packages', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
-        const m: Record<string, number | null> = {}
-        for (const p of ((d?.packages ?? []) as { code: string; credits: number | null }[])) m[p.code] = p.credits
-        setCredits(m)
+        const cm: Record<string, number | null> = {}
+        const pm: Record<string, number | null> = {}
+        for (const p of ((d?.packages ?? []) as { code: string; credits: number | null; price: number | null }[])) {
+          cm[p.code] = p.credits
+          pm[p.code] = p.price
+        }
+        setCredits(cm)
+        setPrices(pm)
       })
       .catch(() => {})
   }, [])
@@ -162,7 +168,11 @@ export default function Pricing({ service }: { service: Service }) {
 
         <StaggerGroup className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           {block.plans.map((plan) => {
-            const price = yearly ? discount(plan.price) : plan.price
+            // Цена — из crm.packages (единый источник: админка «Поддержка» → «Пакеты»);
+            // фолбэк на значение из services.ts — только если в базе цены ещё нет.
+            const dbPrice = prices[dbCode(plan.key)] ?? null
+            const base = dbPrice != null ? dbPrice : plan.price
+            const price = yearly ? discount(base) : base
             const featured = Boolean(plan.featured)
             const c = credits[dbCode(plan.key)]
             const vis = PLAN_VISUALS[plan.key]
@@ -191,7 +201,7 @@ export default function Pricing({ service }: { service: Service }) {
                     <p className={clsx('mt-2 min-h-10 text-sm', fgDim)}>{plan.tagline}</p>
 
                     <div className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                      {yearly && <span className={clsx('text-sm line-through', fgSoft)}>{plan.price} {t.currency}</span>}
+                      {yearly && <span className={clsx('text-sm line-through', fgSoft)}>{base} {t.currency}</span>}
                       <span className={clsx('font-display text-4xl font-bold tracking-tight', fg)}>{price}</span>
                       <span className={clsx('text-sm', fgDim)}>{t.currency}{t.perMonth}</span>
                       {featured && (

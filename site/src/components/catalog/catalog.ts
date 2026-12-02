@@ -229,17 +229,25 @@ function plural(n: number, one: string, few: string, many: string): string {
   return many
 }
 
-/** Короткая строка лимитов для списка тарифов: «1 сайт · 3 000 сообщ./мес». */
+/** Короткая строка лимитов для списка тарифов: «1 сайт · 3 000 сообщ./мес» или «1 проект · 10 правок/мес». */
 export function packageShort(pkg: CatalogPackage, lang: Lang): string {
   const out: string[] = []
   const limits = packageLimitsMap(pkg, lang)
   const sites = limits.sites
   const messages = limits.messages
+  const projects = limits.projects
+  const corrections = limits.corrections
   if (typeof sites === 'number') {
     out.push(lang === 'ru' ? sites + ' ' + plural(sites, 'сайт', 'сайта', 'сайтов') : sites + (sites === 1 ? ' site' : ' sites'))
   }
   if (typeof messages === 'number') {
     out.push(formatNumber(messages, lang) + (lang === 'ru' ? ' сообщ./мес' : ' msg/mo'))
+  }
+  if (typeof projects === 'number') {
+    out.push(lang === 'ru' ? projects + ' ' + plural(projects, 'проект', 'проекта', 'проектов') : projects + (projects === 1 ? ' project' : ' projects'))
+  }
+  if (typeof corrections === 'number') {
+    out.push(formatNumber(corrections, lang) + (lang === 'ru' ? ' правок/мес' : ' edits/mo'))
   }
   return out.join(' · ')
 }
@@ -261,6 +269,17 @@ export function packageLimits(pkg: CatalogPackage, lang: Lang): string[] {
   for (const key of ['scenarios', 'integrations', 'extra']) {
     const v = limits[key]
     if (typeof v === 'string' && v) out.push((ru ? labels[key][0] : labels[key][1]) + ': ' + v)
+  }
+  // Лимиты пакетов «Поддержки»: проекты/правки/функции/консультации (числа или «∞»).
+  const numLabels: Record<string, [string, string]> = {
+    projects: ['Проектов', 'Projects'],
+    corrections: ['Правок/мес', 'Edits/mo'],
+    features: ['Функций/мес', 'Features/mo'],
+    consultations: ['Консультаций', 'Consultations'],
+  }
+  for (const key of ['projects', 'corrections', 'features', 'consultations']) {
+    const v = limits[key]
+    if (typeof v === 'number' || (typeof v === 'string' && v)) out.push((ru ? numLabels[key][0] : numLabels[key][1]) + ': ' + v)
   }
   return out
 }
