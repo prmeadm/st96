@@ -421,9 +421,9 @@ export const servicesEn: Record<string, ServiceText> = {
         title: 'Buy extra credits',
         lead: 'Ran out of your monthly allowance? Top up your credit balance without changing plans.',
         bundles: [
-          { credits: 500, price: 150 },
-          { credits: 1000, price: 300 },
-          { credits: 2500, price: 750 },
+          { amount: 500, price: 150 },
+          { amount: 1000, price: 300 },
+          { amount: 2500, price: 750 },
         ],
       },
     },
@@ -515,6 +515,157 @@ export const servicesEn: Record<string, ServiceText> = {
         },
       ],
     },
+  },
+  'sale-ai-agent': {
+    navLabel: 'Sale AI agent',
+    kicker: 'AI salesperson on your website',
+    title: ['An AI salesperson', 'that takes visitors', 'to a request 24/7'],
+    tagline:
+      'Installs on your website in 10 minutes: picks products, answers questions and takes the visitor all the way to a request — around the clock, without growing the team.',
+    heroNote: 'Set up in 10 minutes',
+    keywords: ['AI salesperson', 'Widget', 'Catalog', 'Leads', 'Requests', '24/7', 'Automation'],
+    pricing: {
+      title: 'Sale AI agent plans',
+      lead: 'Connect the agent and pay for the volume of messages. Annual billing — save 20%.',
+      plans: [
+        {
+          key: 'agent-start',
+          name: 'Start',
+          tagline: 'To try it on your own website',
+          price: 0,
+          units: 500,
+          features: [
+            { label: 'Websites', value: '1' },
+            { label: 'Scenarios', value: 'Product match + FAQ' },
+            { label: 'Integrations', value: 'Website parsing' },
+            { label: 'Extras', value: '—' },
+          ],
+        },
+        {
+          key: 'agent-basic',
+          name: 'Basic',
+          tagline: 'For a small store',
+          price: 149,
+          units: 3000,
+          features: [
+            { label: 'Websites', value: '1' },
+            { label: 'Scenarios', value: '+ quiz, lead gen' },
+            { label: 'Integrations', value: 'Parsing + feeds' },
+            { label: 'Extras', value: '—' },
+          ],
+        },
+        {
+          key: 'agent-professional',
+          name: 'Professional',
+          tagline: 'For a growing business',
+          price: 449,
+          featured: true,
+          units: 15000,
+          features: [
+            { label: 'Websites', value: '3' },
+            { label: 'Scenarios', value: 'All + upsell, cart' },
+            { label: 'Integrations', value: '+ API/DB' },
+            { label: 'Extras', value: 'A/B, priority' },
+          ],
+        },
+        {
+          key: 'agent-business',
+          name: 'Business',
+          tagline: 'For website networks and white-label',
+          price: 1490,
+          units: 100000,
+          features: [
+            { label: 'Websites', value: '10' },
+            { label: 'Scenarios', value: 'All + custom' },
+            { label: 'Integrations', value: '+ plugin, CRM' },
+            { label: 'Extras', value: 'White-label, your brand' },
+          ],
+        },
+      ],
+      enterprise: {
+        title: 'Enterprise',
+        tagline: 'For companies with several websites and custom requirements',
+        features: ['Unlimited websites', 'Dedicated manager and priority', 'Custom SLA and security', 'Custom message volume'],
+      },
+      topups: {
+        title: 'Buy extra messages',
+        lead: 'Ran out of your monthly allowance? Buy extra messages without changing plans — 12 BYN per 1,000.',
+        unit: 'messages',
+        listRate: 0.015,
+        topupRate: 0.012,
+        stops: [1000, 2000, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 50000, 70000, 100000],
+        bundles: [
+          { amount: 1000, price: 12 },
+          { amount: 5000, price: 60 },
+          { amount: 20000, price: 240 },
+        ],
+      },
+    },
+    advantagesLead: 'The Sale AI agent is not a scripted chatbot — it is a salesperson that knows your catalog and drives to a request.',
+    advantages: [
+      {
+        title: 'Set up in 10 minutes',
+        text: 'One line on the website and the agent is live — no access to code or the database, no waiting for developers.',
+      },
+      {
+        title: 'Knows your catalog',
+        text: 'It reads products and services from the website, answers on prices and availability, and suggests alternatives.',
+      },
+      {
+        title: 'Drives to a request',
+        text: 'Handles objections, offers the next step and sends the lead to your CRM or inbox.',
+      },
+      {
+        title: 'Works 24/7',
+        text: 'Answers instantly at any hour — no days off, sick leaves or team growth.',
+      },
+      {
+        title: 'Speaks the customer language',
+        text: 'Russian, English and more — the agent adapts to the visitor.',
+      },
+      {
+        title: 'Transparent analytics',
+        text: 'Conversations, leads and conversion in the cabinet, with clear stats for every website.',
+      },
+    ],
+    processLead: 'How to connect the agent',
+    process: [
+      {
+        step: '01',
+        title: 'Send a request',
+        text: 'Tell us your website and task — the manager gets in touch and opens your cabinet.',
+        points: ['Request from the website', 'Plan confirmation', 'Cabinet access'],
+      },
+      {
+        step: '02',
+        title: 'The agent studies the catalog',
+        text: 'It collects products and services from the website automatically — no code or database access needed.',
+        points: ['Catalog parsing', 'Card review', 'Tone setup'],
+      },
+      {
+        step: '03',
+        title: 'You embed the widget',
+        text: 'One line on the website and the agent appears in the corner, starting conversations with visitors.',
+        points: ['One line of code', 'Look and feel setup', 'Device checks'],
+      },
+      {
+        step: '04',
+        title: 'You get requests',
+        text: 'The agent sells around the clock while you see conversations, leads and conversion in the cabinet.',
+        points: ['Leads in CRM', '24/7 reports', 'Extra messages'],
+      },
+    ],
+    stats: [
+      { value: '10', suffix: ' min', label: 'to connect the agent' },
+      { value: '24', suffix: '/7', label: 'conversations with visitors' },
+      { value: '3', suffix: '×', label: 'more requests without a bigger team' },
+    ],
+    quote: {
+      text: 'The agent answers at night and on weekends — in the first month it closed three times more requests than one manager could handle.',
+      author: 'Online store owner',
+    },
+    ctaTitle: 'Want your website to sell around the clock?',
+    ctaText: 'We will connect the Sale AI agent and start the first conversations on the day you reach out.',
   },
 }
 

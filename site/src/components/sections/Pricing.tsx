@@ -27,7 +27,15 @@ const copy = {
     topupCustom: 'Свой объём',
     per100: 'за 100 кредитов',
     topupCta: 'Докупить',
+    topupRequest: 'Запросить докупку',
     enterpriseCta: 'Обсудить условия',
+    messagesPerMonth: 'сообщений / мес',
+    messagesLabel: 'сообщений',
+    per1000: 'за 1 000 сообщений',
+    topupHintMessages: 'Сообщения докупаются разово и не сгорают',
+    topupExtra: 'сверх месячного лимита тарифа',
+    free: 'Бесплатно',
+    perMessage: 'за сообщение',
   },
   en: {
     kicker: 'Pricing',
@@ -47,7 +55,15 @@ const copy = {
     topupCustom: 'Custom volume',
     per100: 'per 100 credits',
     topupCta: 'Purchase',
+    topupRequest: 'Request top-up',
     enterpriseCta: 'Talk to us',
+    messagesPerMonth: 'messages / month',
+    messagesLabel: 'messages',
+    per1000: 'per 1,000 messages',
+    topupHintMessages: 'One-time packs, added to your balance right away',
+    topupExtra: 'on top of your plan allowance',
+    free: 'Free',
+    perMessage: 'per message',
   },
 } as const
 
@@ -102,10 +118,15 @@ export default function Pricing({ service }: { service: Service }) {
   const locale = lang === 'ru' ? 'ru-RU' : 'en-US'
   const fmt = (n: number) => n.toLocaleString(locale)
   const topups = block.topups
-  // Докупка: «было/стало», курс за 100 кредитов и ползунок объёма — как в референсе.
-  const LIST_RATE = 0.4
-  const TOPUP_RATE = 0.3
-  const per100Of = (price: number, credits: number) => Math.round((price / credits) * 100)
+  // Докупка: «было/стало», курс за 100 кредитов (или 1 000 сообщений) и ползунок объёма — как в референсе.
+  const isMessages = (topups?.unit ?? 'credits') === 'messages'
+  const unitLabel = isMessages ? t.messagesLabel : t.creditsLabel
+  const unitPerMonth = isMessages ? t.messagesPerMonth : t.creditsPerMonth
+  const perPackLabel = isMessages ? t.per1000 : t.per100
+  const perPack = isMessages ? 1000 : 100
+  const LIST_RATE = topups?.listRate ?? 0.4
+  const TOPUP_RATE = topups?.topupRate ?? 0.3
+  const per100Of = (price: number, amount: number) => Math.round((price / amount) * perPack)
   const plural = (n: number, one: string, few: string, many: string) => {
     const m10 = n % 10
     const m100 = n % 100
@@ -120,13 +141,13 @@ export default function Pricing({ service }: { service: Service }) {
       ? `≈ ${fmt(edits)} ${plural(edits, 'правка', 'правки', 'правок')} или ${fmt(features)} ${plural(features, 'функция', 'функции', 'функций')}`
       : `≈ ${fmt(edits)} ${edits === 1 ? 'edit' : 'edits'} or ${fmt(features)} ${features === 1 ? 'feature' : 'features'}`
   }
-  // Шкала ползунка — как в референсе: частые ступени внизу, редкие вверху (100…10 000).
-  const TOPUP_STOPS = [100, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 5000, 7000, 10000]
-  const customCredits = TOPUP_STOPS[stopIdx]
+  // Шкала ползунка: кредиты — 100…10 000 (как в референсе), сообщения — 1 000…100 000.
+  const TOPUP_STOPS = topups?.stops ?? [100, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 5000, 7000, 10000]
+  const customAmount = TOPUP_STOPS[stopIdx]
   const fmtStop = (c: number) =>
     c < 1000 ? String(c) : c % 1000 === 0 ? `${c / 1000}k` : `${(c / 1000).toFixed(1).replace(/\.0$/, '')}k`
-  const customPrice = Math.round(customCredits * TOPUP_RATE)
-  const customOld = Math.round(customCredits * LIST_RATE)
+  const customPrice = Math.round(customAmount * TOPUP_RATE)
+  const customOld = Math.round(customAmount * LIST_RATE)
   const customDisc = Math.round((1 - customPrice / customOld) * 100)
 
   return (
@@ -201,9 +222,15 @@ export default function Pricing({ service }: { service: Service }) {
                     <p className={clsx('mt-2 min-h-10 text-sm', fgDim)}>{plan.tagline}</p>
 
                     <div className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                      {yearly && <span className={clsx('text-sm line-through', fgSoft)}>{base} {t.currency}</span>}
-                      <span className={clsx('font-display text-4xl font-bold tracking-tight', fg)}>{price}</span>
-                      <span className={clsx('text-sm', fgDim)}>{t.currency}{t.perMonth}</span>
+                      {base === 0 ? (
+                        <span className={clsx('font-display text-4xl font-bold tracking-tight', fg)}>{t.free}</span>
+                      ) : (
+                        <>
+                          {yearly && <span className={clsx('text-sm line-through', fgSoft)}>{base} {t.currency}</span>}
+                          <span className={clsx('font-display text-4xl font-bold tracking-tight', fg)}>{price}</span>
+                          <span className={clsx('text-sm', fgDim)}>{t.currency}{t.perMonth}</span>
+                        </>
+                      )}
                       {featured && (
                         <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={lime}>
                           {t.popular}
@@ -217,14 +244,18 @@ export default function Pricing({ service }: { service: Service }) {
                     </div>
                     <span className={clsx('mt-1 block text-xs', fgSoft)}>{yearly ? t.billedYearly : '\u00A0'}</span>
 
-                    {c != null && (
-                      <div className="mt-4 flex items-center gap-2">
-                        <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: vivid ? vis.glow : accent.solid }} />
-                        <span className={clsx('text-sm font-semibold', fg)}>
-                          {fmt(c)} {t.creditsPerMonth}
-                        </span>
-                      </div>
-                    )}
+                    {(() => {
+                      const volume = isMessages ? (plan.units ?? null) : c
+                      if (volume == null) return null
+                      return (
+                        <div className="mt-4 flex items-center gap-2">
+                          <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: vivid ? vis.glow : accent.solid }} />
+                          <span className={clsx('text-sm font-semibold', fg)}>
+                            {fmt(volume)} {unitPerMonth}
+                          </span>
+                        </div>
+                      )
+                    })()}
                   </div>
 
                   <ul className={clsx('relative mt-5 flex-1 space-y-2.5 border-t pt-5', line)}>
@@ -267,7 +298,7 @@ export default function Pricing({ service }: { service: Service }) {
               </div>
               <p className="flex items-center gap-2 text-sm text-paper-dim">
                 <Info className="h-4 w-4 shrink-0" />
-                {t.topupHint}
+                {isMessages ? t.topupHintMessages : t.topupHint}
               </p>
             </div>
 
@@ -282,7 +313,7 @@ export default function Pricing({ service }: { service: Service }) {
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-display text-2xl font-bold">{fmt(customCredits)} {t.creditsLabel}</span>
+                      <span className="font-display text-2xl font-bold">{fmt(customAmount)} {unitLabel}</span>
                       <span
                         className="rounded-full border px-2 py-0.5 text-[11px] font-semibold"
                         style={{ borderColor: 'var(--color-ink-line)', color: 'var(--color-paper-dim)' }}
@@ -293,7 +324,7 @@ export default function Pricing({ service }: { service: Service }) {
                         −{customDisc}%
                       </span>
                     </div>
-                    <p className="mt-2 text-sm text-paper-dim">{makeLabel(customCredits)}</p>
+                    <p className="mt-2 text-sm text-paper-dim">{isMessages ? t.topupExtra : makeLabel(customAmount)}</p>
                     <div className="mt-6">
                       <div className="relative h-3 text-[10px] leading-none text-paper-dim sm:text-[11px]">
                         {TOPUP_STOPS.map((s, i) => (
@@ -337,7 +368,7 @@ export default function Pricing({ service }: { service: Service }) {
                           value={stopIdx}
                           onChange={(e) => setStopIdx(Number(e.target.value))}
                           aria-label={t.topupCustom}
-                          aria-valuetext={`${fmt(customCredits)} ${t.creditsLabel}`}
+                          aria-valuetext={`${fmt(customAmount)} ${unitLabel}`}
                           className="absolute inset-0 w-full cursor-pointer opacity-0"
                         />
                       </div>
@@ -348,15 +379,15 @@ export default function Pricing({ service }: { service: Service }) {
                       <span className="text-sm text-paper-dim line-through">{fmt(customOld)} {t.currency}</span>
                       <span className="font-display text-3xl font-bold">{fmt(customPrice)} {t.currency}</span>
                     </div>
-                    <span className="text-xs text-paper-dim">{fmt(per100Of(customPrice, customCredits))} {t.currency} {t.per100}</span>
+                    <span className="text-xs text-paper-dim">{fmt(per100Of(customPrice, customAmount))} {t.currency} {perPackLabel}</span>
                     <MagneticButton
                       as="a"
-                      href={cartHref('topup', customCredits)}
-                      onClick={goCart(cartHref('topup', customCredits))}
+                      href={isMessages ? '#lead' : cartHref('topup', customAmount)}
+                      onClick={isMessages ? undefined : goCart(cartHref('topup', customAmount))}
                       className="mt-1 rounded-full px-5 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
                       style={{ background: 'var(--color-paper)', color: 'var(--color-ink)' }}
                     >
-                      {t.topupCta}
+                      {isMessages ? t.topupRequest : t.topupCta}
                     </MagneticButton>
                   </div>
                 </div>
@@ -364,17 +395,17 @@ export default function Pricing({ service }: { service: Service }) {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 {topups.bundles.map((b) => {
-                  const oldPrice = Math.round(b.credits * LIST_RATE)
+                  const oldPrice = Math.round(b.amount * LIST_RATE)
                   const discount = Math.round((1 - b.price / oldPrice) * 100)
                   return (
-                    <div key={b.credits} className="flex flex-col rounded-2xl border border-ink-line bg-ink-soft p-6">
+                    <div key={b.amount} className="flex flex-col rounded-2xl border border-ink-line bg-ink-soft p-6">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-display text-2xl font-bold">{fmt(b.credits)} {t.creditsLabel}</span>
+                        <span className="font-display text-2xl font-bold">{fmt(b.amount)} {unitLabel}</span>
                         <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={lime}>
                           −{discount}%
                         </span>
                       </div>
-                      <p className="mt-2 text-sm text-paper-dim">{makeLabel(b.credits)}</p>
+                      <p className="mt-2 text-sm text-paper-dim">{isMessages ? t.topupExtra : makeLabel(b.amount)}</p>
                       <div className="mt-auto flex items-end justify-between gap-3 pt-8">
                         <div>
                           <span className="text-sm text-paper-dim line-through">{fmt(oldPrice)} {t.currency}</span>
@@ -383,17 +414,17 @@ export default function Pricing({ service }: { service: Service }) {
                             <span className="ml-1 text-sm font-normal text-paper-dim">{t.currency}</span>
                           </div>
                           <span className="mt-1 block text-xs text-paper-dim">
-                            {fmt(per100Of(b.price, b.credits))} {t.currency} {t.per100}
+                            {fmt(per100Of(b.price, b.amount))} {t.currency} {perPackLabel}
                           </span>
                         </div>
                         <MagneticButton
                           as="a"
-                          href={cartHref('topup', b.credits)}
-                          onClick={goCart(cartHref('topup', b.credits))}
+                          href={isMessages ? '#lead' : cartHref('topup', b.amount)}
+                          onClick={isMessages ? undefined : goCart(cartHref('topup', b.amount))}
                           className="shrink-0 rounded-full px-5 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
                           style={{ background: 'var(--color-paper)', color: 'var(--color-ink)' }}
                         >
-                          {t.topupCta}
+                          {isMessages ? t.topupRequest : t.topupCta}
                         </MagneticButton>
                       </div>
                     </div>

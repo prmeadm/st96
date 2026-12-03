@@ -35,7 +35,11 @@ export function buildSaleKnowledge(): string {
       lines.push('  Тарифы поддержки сайтов (BYN/мес): ' + plans.map((p) => p.name + ' — ' + p.price).join('; '))
       if (s.pricing?.enterprise) lines.push('  Интерпрайс поддержки — по запросу')
       const t = s.pricing?.topups
-      if (t) lines.push('  Докупка кредитов поддержки: ' + t.bundles.map((b) => b.credits + ' кр. — ' + b.price + ' BYN').join(', '))
+      if (t) {
+        const label = t.unit === 'messages' ? 'сообщ.' : 'кр.'
+        const kind = t.unit === 'messages' ? 'Докупка сообщений' : 'Докупка кредитов поддержки'
+        lines.push('  ' + kind + ': ' + t.bundles.map((b) => b.amount + ' ' + label + ' — ' + b.price + ' BYN').join(', '))
+      }
     }
   }
 
