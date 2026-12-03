@@ -2,7 +2,7 @@ import { services } from './services.js'
 
 /** Тарифы Sale AI-агента — docs/SALE-AGENT-SPEC.md §9 (согласованы владельцем). */
 export const SALE_AGENT_PLANS: { name: string; price: number; note?: string }[] = [
-  { name: 'Старт', price: 0, note: '14 дней бесплатно' },
+  { name: 'Старт', price: 0, note: '7 дней бесплатно' },
   { name: 'Базовый', price: 149 },
   { name: 'Профессиональный', price: 449 },
   { name: 'Бизнес', price: 1490 },
