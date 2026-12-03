@@ -546,7 +546,7 @@ export const servicesEn: Record<string, ServiceText> = {
           key: 'agent-basic',
           name: 'Basic',
           tagline: 'For a small store',
-          price: 299,
+          price: 249,
           units: 1000,
           features: [
             { label: 'Websites', value: '1' },
@@ -559,7 +559,7 @@ export const servicesEn: Record<string, ServiceText> = {
           key: 'agent-professional',
           name: 'Professional',
           tagline: 'For a growing business',
-          price: 799,
+          price: 690,
           featured: true,
           units: 3000,
           features: [
@@ -573,7 +573,7 @@ export const servicesEn: Record<string, ServiceText> = {
           key: 'agent-business',
           name: 'Business',
           tagline: 'For website networks and white-label',
-          price: 1490,
+          price: 1290,
           units: 6000,
           features: [
             { label: 'Websites', value: '10' },
@@ -591,6 +591,8 @@ export const servicesEn: Record<string, ServiceText> = {
       topups: {
         title: 'Buy extra credits',
         lead: 'Ran out of your monthly allowance? Buy extra credits without changing plans — 0.30 BYN per credit.',
+        listRate: 0.3,
+        topupRate: 0.3,
         bundles: [
           { amount: 500, price: 150 },
           { amount: 1000, price: 300 },

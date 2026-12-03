@@ -710,7 +710,7 @@ export const services: Service[] = [
           key: 'agent-basic',
           name: 'Базовый',
           tagline: 'Для небольшого магазина',
-          price: 299,
+          price: 249,
           units: 1000,
           features: [
             { label: 'Сайты', value: '1' },
@@ -723,7 +723,7 @@ export const services: Service[] = [
           key: 'agent-professional',
           name: 'Профессиональный',
           tagline: 'Для растущего бизнеса',
-          price: 799,
+          price: 690,
           featured: true,
           units: 3000,
           features: [
@@ -737,7 +737,7 @@ export const services: Service[] = [
           key: 'agent-business',
           name: 'Бизнес',
           tagline: 'Для сетей сайтов и white-label',
-          price: 1490,
+          price: 1290,
           units: 6000,
           features: [
             { label: 'Сайты', value: '10' },
@@ -755,6 +755,9 @@ export const services: Service[] = [
       topups: {
         title: 'Докупить кредиты',
         lead: 'Не хватило месячного лимита? Докупите кредиты без смены тарифа — 0,30 BYN за кредит.',
+        // Докупка — без скидки: листовой курс совпадает с курсом докупки.
+        listRate: 0.3,
+        topupRate: 0.3,
         bundles: [
           { amount: 500, price: 150 },
           { amount: 1000, price: 300 },

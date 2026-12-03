@@ -148,7 +148,9 @@ export default function Pricing({ service }: { service: Service }) {
     c < 1000 ? String(c) : c % 1000 === 0 ? `${c / 1000}k` : `${(c / 1000).toFixed(1).replace(/\.0$/, '')}k`
   const customPrice = Math.round(customAmount * TOPUP_RATE)
   const customOld = Math.round(customAmount * LIST_RATE)
-  const customDisc = Math.round((1 - customPrice / customOld) * 100)
+  // Скидка на докупку — только если курс докупки ниже листового; иначе «без скидки» и без зачёркнутой цены.
+  const customHasDisc = customOld > customPrice
+  const customDisc = customHasDisc ? Math.round((1 - customPrice / customOld) * 100) : 0
 
   return (
     <section id="pricing" className="relative overflow-hidden border-t border-ink-line py-20 sm:py-28">
@@ -321,9 +323,11 @@ export default function Pricing({ service }: { service: Service }) {
                       >
                         {t.topupCustom}
                       </span>
-                      <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={lime}>
-                        −{customDisc}%
-                      </span>
+                      {customHasDisc && (
+                        <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={lime}>
+                          −{customDisc}%
+                        </span>
+                      )}
                     </div>
                     <p className="mt-2 text-sm text-paper-dim">{isMessages ? t.topupExtra : makeLabel(customAmount)}</p>
                     <div className="mt-6">
@@ -377,7 +381,7 @@ export default function Pricing({ service }: { service: Service }) {
                   </div>
                   <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
                     <div className="flex items-baseline gap-2">
-                      <span className="text-sm text-paper-dim line-through">{fmt(customOld)} {t.currency}</span>
+                      {customHasDisc && <span className="text-sm text-paper-dim line-through">{fmt(customOld)} {t.currency}</span>}
                       <span className="font-display text-3xl font-bold">{fmt(customPrice)} {t.currency}</span>
                     </div>
                     <span className="text-xs text-paper-dim">{fmt(per100Of(customPrice, customAmount))} {t.currency} {perPackLabel}</span>
@@ -397,19 +401,22 @@ export default function Pricing({ service }: { service: Service }) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 {topups.bundles.map((b) => {
                   const oldPrice = Math.round(b.amount * LIST_RATE)
-                  const discount = Math.round((1 - b.price / oldPrice) * 100)
+                  const hasDisc = oldPrice > b.price
+                  const discount = hasDisc ? Math.round((1 - b.price / oldPrice) * 100) : 0
                   return (
                     <div key={b.amount} className="flex flex-col rounded-2xl border border-ink-line bg-ink-soft p-6">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-display text-2xl font-bold">{fmt(b.amount)} {unitLabel}</span>
-                        <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={lime}>
-                          −{discount}%
-                        </span>
+                        {hasDisc && (
+                          <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={lime}>
+                            −{discount}%
+                          </span>
+                        )}
                       </div>
                       <p className="mt-2 text-sm text-paper-dim">{isMessages ? t.topupExtra : makeLabel(b.amount)}</p>
                       <div className="mt-auto flex items-end justify-between gap-3 pt-8">
                         <div>
-                          <span className="text-sm text-paper-dim line-through">{fmt(oldPrice)} {t.currency}</span>
+                          {hasDisc && <span className="text-sm text-paper-dim line-through">{fmt(oldPrice)} {t.currency}</span>}
                           <div className="font-display text-3xl font-bold">
                             {fmt(b.price)}
                             <span className="ml-1 text-sm font-normal text-paper-dim">{t.currency}</span>
