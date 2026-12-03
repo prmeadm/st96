@@ -236,13 +236,13 @@ export default function Pricing({ service }: { service: Service }) {
                           {t.popular}
                         </span>
                       )}
-                      {yearly && (
+                      {yearly && base > 0 && (
                         <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={lime}>
                           {t.save}
                         </span>
                       )}
                     </div>
-                    <span className={clsx('mt-1 block text-xs', fgSoft)}>{yearly ? t.billedYearly : '\u00A0'}</span>
+                    <span className={clsx('mt-1 block text-xs', fgSoft)}>{yearly && base > 0 ? t.billedYearly : '\u00A0'}</span>
 
                     {(() => {
                       const volume = isMessages ? (plan.units ?? null) : c
