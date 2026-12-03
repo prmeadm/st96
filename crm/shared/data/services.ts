@@ -59,8 +59,10 @@ export type PricingPlan = {
   price: number
   /** подсветка «Популярный» */
   featured?: boolean
-  /** объём включённых единиц тарифа (сообщений/мес у Sale AI-агента); у «Поддержки» объём берётся из crm.packages.credits */
+  /** объём включённых единиц тарифа (кредитов/мес у Sale AI-агента); у «Поддержки» объём берётся из crm.packages.credits */
   units?: number
+  /** подпись периода объёма вместо «/мес»: у триала Sale AI-агента — «кредитов на 7 дней» */
+  unitsNote?: string
   features: PricingFeature[]
 }
 
@@ -688,14 +690,15 @@ export const services: Service[] = [
     accent: accents.promotion,
     pricing: {
       title: 'Тарифы Sale AI-агента',
-      lead: 'Подключите агента и платите за объём сообщений. Годовая подписка — скидка 20%.',
+      lead: '1 сообщение = 1 кредит. Подключите агента и платите за объём кредитов. Годовая подписка — скидка 20%.',
       plans: [
         {
           key: 'agent-start',
           name: 'Старт',
           tagline: 'Чтобы попробовать на своём сайте',
           price: 0,
-          units: 500,
+          units: 100,
+          unitsNote: 'кредитов на 7 дней',
           features: [
             { label: 'Сайты', value: '1' },
             { label: 'Сценарии', value: 'Подбор + FAQ' },
@@ -707,8 +710,8 @@ export const services: Service[] = [
           key: 'agent-basic',
           name: 'Базовый',
           tagline: 'Для небольшого магазина',
-          price: 149,
-          units: 3000,
+          price: 299,
+          units: 1000,
           features: [
             { label: 'Сайты', value: '1' },
             { label: 'Сценарии', value: '+ квиз, лидоген' },
@@ -720,9 +723,9 @@ export const services: Service[] = [
           key: 'agent-professional',
           name: 'Профессиональный',
           tagline: 'Для растущего бизнеса',
-          price: 449,
+          price: 799,
           featured: true,
-          units: 15000,
+          units: 3000,
           features: [
             { label: 'Сайты', value: '3' },
             { label: 'Сценарии', value: 'Все + upsell, корзина' },
@@ -735,7 +738,7 @@ export const services: Service[] = [
           name: 'Бизнес',
           tagline: 'Для сетей сайтов и white-label',
           price: 1490,
-          units: 100000,
+          units: 6000,
           features: [
             { label: 'Сайты', value: '10' },
             { label: 'Сценарии', value: 'Все + кастомные' },
@@ -747,19 +750,15 @@ export const services: Service[] = [
       enterprise: {
         title: 'Интерпрайс',
         tagline: 'Для компаний с несколькими сайтами и своими требованиями',
-        features: ['Безлимит сайтов', 'Выделенный менеджер и приоритет', 'Свои SLA и безопасность', 'Индивидуальный объём сообщений'],
+        features: ['Безлимит сайтов', 'Выделенный менеджер и приоритет', 'Свои SLA и безопасность', 'Индивидуальный объём кредитов'],
       },
       topups: {
-        title: 'Докупить сообщения',
-        lead: 'Не хватило месячного лимита? Докупите сообщения без смены тарифа — 12 BYN за 1 000.',
-        unit: 'messages',
-        listRate: 0.015,
-        topupRate: 0.012,
-        stops: [1000, 2000, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 50000, 70000, 100000],
+        title: 'Докупить кредиты',
+        lead: 'Не хватило месячного лимита? Докупите кредиты без смены тарифа — 0,30 BYN за кредит.',
         bundles: [
-          { amount: 1000, price: 12 },
-          { amount: 5000, price: 60 },
-          { amount: 20000, price: 240 },
+          { amount: 500, price: 150 },
+          { amount: 1000, price: 300 },
+          { amount: 2500, price: 750 },
         ],
       },
     },
@@ -815,7 +814,7 @@ export const services: Service[] = [
         step: '04',
         title: 'Получаете заявки',
         text: 'Агент отвечает и продаёт круглосуточно, а вы видите диалоги, лиды и конверсию в кабинете.',
-        points: ['Лиды в CRM', 'Отчёты 24/7', 'Докупка сообщений'],
+        points: ['Лиды в CRM', 'Отчёты 24/7', 'Докупка кредитов'],
       },
     ],
     stats: [

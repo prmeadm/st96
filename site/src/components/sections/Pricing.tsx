@@ -141,7 +141,7 @@ export default function Pricing({ service }: { service: Service }) {
       ? `≈ ${fmt(edits)} ${plural(edits, 'правка', 'правки', 'правок')} или ${fmt(features)} ${plural(features, 'функция', 'функции', 'функций')}`
       : `≈ ${fmt(edits)} ${edits === 1 ? 'edit' : 'edits'} or ${fmt(features)} ${features === 1 ? 'feature' : 'features'}`
   }
-  // Шкала ползунка: кредиты — 100…10 000 (как в референсе), сообщения — 1 000…100 000.
+  // Шкала ползунка: кредиты — 100…10 000 (как в референсе); продукт может задать свои ступени.
   const TOPUP_STOPS = topups?.stops ?? [100, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 5000, 7000, 10000]
   const customAmount = TOPUP_STOPS[stopIdx]
   const fmtStop = (c: number) =>
@@ -245,13 +245,14 @@ export default function Pricing({ service }: { service: Service }) {
                     <span className={clsx('mt-1 block text-xs', fgSoft)}>{yearly && base > 0 ? t.billedYearly : '\u00A0'}</span>
 
                     {(() => {
-                      const volume = isMessages ? (plan.units ?? null) : c
+                      // Объём — из crm.packages (единый источник), фолбэк на значения services.ts.
+                      const volume = (c != null && c > 0 ? c : null) ?? plan.units ?? null
                       if (volume == null) return null
                       return (
                         <div className="mt-4 flex items-center gap-2">
                           <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: vivid ? vis.glow : accent.solid }} />
                           <span className={clsx('text-sm font-semibold', fg)}>
-                            {fmt(volume)} {unitPerMonth}
+                            {fmt(volume)} {plan.unitsNote ?? unitPerMonth}
                           </span>
                         </div>
                       )

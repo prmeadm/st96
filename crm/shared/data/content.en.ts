@@ -526,14 +526,15 @@ export const servicesEn: Record<string, ServiceText> = {
     keywords: ['AI salesperson', 'Widget', 'Catalog', 'Leads', 'Requests', '24/7', 'Automation'],
     pricing: {
       title: 'Sale AI agent plans',
-      lead: 'Connect the agent and pay for the volume of messages. Annual billing — save 20%.',
+      lead: '1 message = 1 credit. Connect the agent and pay for the volume of credits. Annual billing — save 20%.',
       plans: [
         {
           key: 'agent-start',
           name: 'Start',
           tagline: 'To try it on your own website',
           price: 0,
-          units: 500,
+          units: 100,
+          unitsNote: 'credits for 7 days',
           features: [
             { label: 'Websites', value: '1' },
             { label: 'Scenarios', value: 'Product match + FAQ' },
@@ -545,8 +546,8 @@ export const servicesEn: Record<string, ServiceText> = {
           key: 'agent-basic',
           name: 'Basic',
           tagline: 'For a small store',
-          price: 149,
-          units: 3000,
+          price: 299,
+          units: 1000,
           features: [
             { label: 'Websites', value: '1' },
             { label: 'Scenarios', value: '+ quiz, lead gen' },
@@ -558,9 +559,9 @@ export const servicesEn: Record<string, ServiceText> = {
           key: 'agent-professional',
           name: 'Professional',
           tagline: 'For a growing business',
-          price: 449,
+          price: 799,
           featured: true,
-          units: 15000,
+          units: 3000,
           features: [
             { label: 'Websites', value: '3' },
             { label: 'Scenarios', value: 'All + upsell, cart' },
@@ -573,7 +574,7 @@ export const servicesEn: Record<string, ServiceText> = {
           name: 'Business',
           tagline: 'For website networks and white-label',
           price: 1490,
-          units: 100000,
+          units: 6000,
           features: [
             { label: 'Websites', value: '10' },
             { label: 'Scenarios', value: 'All + custom' },
@@ -585,19 +586,15 @@ export const servicesEn: Record<string, ServiceText> = {
       enterprise: {
         title: 'Enterprise',
         tagline: 'For companies with several websites and custom requirements',
-        features: ['Unlimited websites', 'Dedicated manager and priority', 'Custom SLA and security', 'Custom message volume'],
+        features: ['Unlimited websites', 'Dedicated manager and priority', 'Custom SLA and security', 'Custom credit volume'],
       },
       topups: {
-        title: 'Buy extra messages',
-        lead: 'Ran out of your monthly allowance? Buy extra messages without changing plans — 12 BYN per 1,000.',
-        unit: 'messages',
-        listRate: 0.015,
-        topupRate: 0.012,
-        stops: [1000, 2000, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 50000, 70000, 100000],
+        title: 'Buy extra credits',
+        lead: 'Ran out of your monthly allowance? Buy extra credits without changing plans — 0.30 BYN per credit.',
         bundles: [
-          { amount: 1000, price: 12 },
-          { amount: 5000, price: 60 },
-          { amount: 20000, price: 240 },
+          { amount: 500, price: 150 },
+          { amount: 1000, price: 300 },
+          { amount: 2500, price: 750 },
         ],
       },
     },
@@ -652,7 +649,7 @@ export const servicesEn: Record<string, ServiceText> = {
         step: '04',
         title: 'You get requests',
         text: 'The agent sells around the clock while you see conversations, leads and conversion in the cabinet.',
-        points: ['Leads in CRM', '24/7 reports', 'Extra messages'],
+        points: ['Leads in CRM', '24/7 reports', 'Extra credits'],
       },
     ],
     stats: [

@@ -2,13 +2,14 @@ import { services } from './services.js'
 
 /** Тарифы Sale AI-агента — docs/SALE-AGENT-SPEC.md §9 (согласованы владельцем). */
 export const SALE_AGENT_PLANS: { name: string; price: number; note?: string }[] = [
-  { name: 'Старт', price: 0, note: '7 дней бесплатно' },
-  { name: 'Базовый', price: 149 },
-  { name: 'Профессиональный', price: 449 },
-  { name: 'Бизнес', price: 1490 },
+  { name: 'Старт', price: 0, note: '100 кредитов на 7 дней' },
+  { name: 'Базовый', price: 299, note: '1 000 кредитов/мес' },
+  { name: 'Профессиональный', price: 799, note: '3 000 кредитов/мес' },
+  { name: 'Бизнес', price: 1490, note: '6 000 кредитов/мес' },
 ]
 
-export const SALE_AGENT_EXTRA = 'Интерпрайс — по запросу; докупка ~12 BYN за 1000 сообщений; стартовый сбор 0'
+export const SALE_AGENT_EXTRA =
+  '1 сообщение = 1 кредит; интерпрайс — по запросу; докупка 0,30 BYN за кредит; стартовый сбор 0'
 
 /**
  * Компактный блок знаний для Sale AI-агента (промпт системного сообщения).

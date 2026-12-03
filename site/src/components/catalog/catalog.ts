@@ -240,12 +240,13 @@ export function packageCredits(pkg: CatalogPackage, lang: Lang): string | null {
   return formatNumber(c, lang) + (lang === 'ru' ? ' кредитов/мес' : ' credits/mo')
 }
 
-/** Короткая строка лимитов для списка тарифов: «1 сайт · 3 000 сообщ./мес» или «1 проект · 10 правок/мес». */
+/** Короткая строка лимитов для списка тарифов: «1 сайт · 1 000 кр.» или «1 проект · 10 правок/мес». */
 export function packageShort(pkg: CatalogPackage, lang: Lang): string {
   const out: string[] = []
   const limits = packageLimitsMap(pkg, lang)
   const sites = limits.sites
   const messages = limits.messages
+  const credits = limits.credits
   const projects = limits.projects
   const corrections = limits.corrections
   if (typeof sites === 'number') {
@@ -253,6 +254,9 @@ export function packageShort(pkg: CatalogPackage, lang: Lang): string {
   }
   if (typeof messages === 'number') {
     out.push(formatNumber(messages, lang) + (lang === 'ru' ? ' сообщ./мес' : ' msg/mo'))
+  }
+  if (typeof credits === 'number') {
+    out.push(formatNumber(credits, lang) + (lang === 'ru' ? ' кр.' : ' cr.'))
   }
   if (typeof projects === 'number') {
     out.push(lang === 'ru' ? projects + ' ' + plural(projects, 'проект', 'проекта', 'проектов') : projects + (projects === 1 ? ' project' : ' projects'))
@@ -270,8 +274,10 @@ export function packageLimits(pkg: CatalogPackage, lang: Lang): string[] {
   const limits = packageLimitsMap(pkg, lang)
   const sites = limits.sites
   const messages = limits.messages
+  const credits = limits.credits
   if (typeof sites === 'number') out.push((ru ? 'Сайтов: ' : 'Sites: ') + sites)
   if (typeof messages === 'number') out.push((ru ? 'Сообщений/мес: ' : 'Messages/mo: ') + formatNumber(messages, lang))
+  if (typeof credits === 'number') out.push((ru ? 'Кредитов: ' : 'Credits: ') + formatNumber(credits, lang))
   const labels: Record<string, [string, string]> = {
     scenarios: ['Сценарии', 'Scenarios'],
     integrations: ['Интеграции', 'Integrations'],
