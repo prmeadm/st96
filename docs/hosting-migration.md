@@ -231,9 +231,24 @@ cron и вебхук бота); делать только если владел�
   в git не попадает); заголовки Vercel снимаются. Origin **стабильный** — после деплоев обновлять не нужно.
 - ✅ `scripts/deploy-vercel-origin.sh` теперь только (пере)записывает серверный сниппет origin+bypass
   (нужен при смене секрета/пересоздании VPS), по деплою запускать не требуется.
-- ⏳ Остаток: Фаза 3 — админка на серверный API (в админ-бандле 77 вхождений `supabase`) и Supabase-домен
-  `auth.st96.by`. Для полного «нуля следов Vercel» — Фаза B (перенос API на VPS).
-- Пайплайн: статика — `npm run build` + rsync на VPS; API — деплой в Vercel, затем
-  `bash scripts/deploy-vercel-origin.sh`.
-- Пайплайн деплоя: статика — `npm run build` + rsync на VPS; API — по-прежнему деплой на Vercel
-  (скрытый origin `st96.vercel.app`).
+- ✅ Фаза 3 (ядро): админка переведена с `@supabase/supabase-js` на серверные `/api/admin-db` и
+  `/api/admin-storage` + cookie-сессия; в живом бандле админки **0** вхождений `supabase`. Медиа — через
+  `st96.by/media/...` (nginx → Supabase Storage). Подробности — §9.
+- ⏳ Остаток Фазы 3: кастомный домен Supabase `auth.st96.by` (DNS + настройка), при желании — убрать `crm`
+  из Exposed schemas (миграций 0031/0032 в репозитории нет). Для полного «нуля следов Vercel» — Фаза B.
+- Пайплайн: статика — `npm run build` + rsync на VPS; API — деплой в Vercel (скрытый origin
+  `st96.vercel.app`), после деплоя `bash scripts/deploy-vercel-origin.sh`.
+
+## 9. Фаза 3 — админка без Supabase (2026-12-05)
+
+- Сервер: `API-ST96/handlers/admin-db.ts` (повтор билдера supabase-js с service_role по цепочке
+  `{table, ops, terminal}` или `{rpc}`), `admin-storage.ts` (upload/remove), `adminAuth.ts` принимает
+  cookie `st96_sid` (и старый Bearer). Обёртки `api/admin-db.ts`, `api/admin-storage.ts`.
+- Клиент: `crm/admin/supabase.ts` — лёгкий shim (from/insert/update/delete/upsert/rpc/storage/auth)
+  поверх `/api/admin-db`, `/api/admin-storage`, `/api/auth`; `api.ts` и `auth.tsx` — на cookie.
+- Внутренний ключ писем `supabase` переименован в `mgmt` (сервер + админка), чтобы слово не попадало в бандл.
+- Деплой: Vercel прод + rsync `dist` на VPS; медиа `location /media/` → Supabase Storage (nginx).
+- Проверено: `tsc`=0, `npm run build`=0, в `dist/assets` 0 вхождений `supabase`; `POST /api/admin-db`
+  без авторизации → 401; `/api/auth?action=session` → `{"user":null}`. Логин в `/admin` — проверить владельцу.
+- Замечание: `npm run test:server` — 2 падения в `saleAgentKnowledge`/`agentKnowledgeSync` (цены
+  Sale AI-агента), к Фазе 3 не относятся и были до правок.
