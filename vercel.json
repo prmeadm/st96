@@ -1,6 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "other",
   "buildCommand": "echo 'ST96: Vercel builds API only; the static site is served by nginx on the VPS (scripts/deploy-static.sh)'",
   "outputDirectory": "vercel-api-only",
   "headers": [
