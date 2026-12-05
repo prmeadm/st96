@@ -21,14 +21,14 @@ export default async function handler(req: Request) {
   }
 
   const t = byKey(b.key)
-  if (!t?.supabase) return json({ error: 'Not an auth template' }, 400)
+  if (!t?.mgmt) return json({ error: 'Not an auth template' }, 400)
 
   const pat = process.env.SUPABASE_ACCESS_TOKEN
   if (!pat) return json({ error: 'SUPABASE_ACCESS_TOKEN is not configured' }, 503)
   const ref = (url.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/) ?? [])[1]
   if (!ref) return json({ error: 'Cannot detect Supabase project ref' }, 500)
 
-  const payload: Record<string, string> = { [t.supabase.subject]: b.subject, [t.supabase.content]: b.html }
+  const payload: Record<string, string> = { [t.mgmt.subject]: b.subject, [t.mgmt.content]: b.html }
   const r = await fetch('https://api.supabase.com/v1/projects/' + ref + '/config/auth', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + pat, 'Content-Type': 'application/json' },

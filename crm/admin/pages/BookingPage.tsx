@@ -380,7 +380,7 @@ function LinkTab({ meetDefault, onMeet, direct, onDirect }: { meetDefault: strin
     if (!nicks.length) return setDstate({})
     void supabase.from('clients').select('tg_username, tg_user_id').in('tg_username', nicks).then(({ data }) => {
       const m: Record<string, boolean> = {}
-      for (const n of nicks) m[n] = !!(data ?? []).find((c) => c.tg_username?.toLowerCase() === n && c.tg_user_id)
+      for (const n of nicks) m[n] = !!(data ?? []).find((c: any) => c.tg_username?.toLowerCase() === n && c.tg_user_id)
       setDstate(m)
     })
   }, [direct])

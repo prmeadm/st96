@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../supabase'
 import { Icon } from './Icon'
 
 type NotifOrder = { id: string; number: string; kind: string; status: string; amount: number; currency: string; payer_type: string; created_at: string }
@@ -26,11 +25,8 @@ export function NotificationsBell() {
   const navigate = useNavigate()
 
   const load = async () => {
-    const { data: s } = await supabase.auth.getSession()
-    const jwt = s.session?.access_token ?? ''
-    if (!jwt) return
     try {
-      const res = await fetch('/api/cabinet-admin?action=notifications', { headers: { Authorization: 'Bearer ' + jwt } })
+      const res = await fetch('/api/cabinet-admin?action=notifications')
       if (res.ok) setData((await res.json().catch(() => ({}))) as Data)
     } catch { /* сеть недоступна: попробуем при следующем опросе */ }
   }

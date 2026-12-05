@@ -30,10 +30,9 @@ function SendTemplate({ client, onSent }: { client: Client; onSent: () => void }
     if (!pick) return
     setBusy(true)
     setMsg('')
-    const { data: s } = await supabase.auth.getSession()
     const r = await fetch('/api/send-template', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session?.access_token ?? ''}` },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ clientId: client.id, templateId: pick.id }),
     }).catch(() => null)
     setBusy(false)

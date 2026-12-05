@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+
+type SessionUser = { id: string; email: string | null }
 
 type Ctx = { email: string; signOut: () => void }
 const AuthCtx = createContext<Ctx | null>(null)
@@ -13,16 +14,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [email, setEmail] = useState('')
 
   useEffect(() => {
-    const check = async (session: Session | null) => {
+    const check = async (session: { user: SessionUser } | null) => {
       if (!session) return setState('out')
       setEmail(session.user.email ?? '')
-      // Таблицу admins читает только администратор (правила базы), у остальных будет пусто
+      // Таблицу admins читает только администратор (сервер проверяет cookie и роль)
       const { data } = await supabase.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle()
       setState(data ? 'ok' : 'noaccess')
     }
-    supabase.auth.getSession().then(({ data }) => check(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      // Запросы к базе внутри этого обработчика напрямую блокируют клиента, поэтому откладываем
+    supabase.auth.getSession().then(({ data }: { data: { session: { user: SessionUser } | null } }) => check(data.session))
+    const { data: sub } = supabase.auth.onAuthStateChange((_e: string, s: { user: SessionUser } | null) => {
       setTimeout(() => check(s), 0)
     })
     return () => sub.subscription.unsubscribe()

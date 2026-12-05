@@ -707,10 +707,7 @@ function OrdersTab() {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const token = async () => {
-    const { data } = await supabase.auth.getSession()
-    return data.session?.access_token ?? ''
-  }
+  const token = async () => ''
   const load = async () => {
     const jwt = await token()
     const [ordersRes, projectsRes] = await Promise.all([

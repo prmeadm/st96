@@ -11,8 +11,8 @@ export type EmailTemplateDef = {
   variables: string[]
   subject: string
   html: string
-  /** Поля Management API Supabase для auth-писем. */
-  supabase?: { subject: string; content: string }
+  /** Поля Management API для auth-писем. */
+  mgmt?: { subject: string; content: string }
 }
 
 const INK = '#09090b'
@@ -62,7 +62,7 @@ const auth = (key: string, title: string, hint: string, subject: string, heading
   variables: [...(buttonHref ? ['.ConfirmationURL'] : []), ...extraVars],
   subject,
   html: st96Email({ heading, content: paragraphs.map(p).join(''), preheader: paragraphs[0], buttonHref, buttonLabel }),
-  supabase: { subject: 'mailer_subjects_' + key, content: 'mailer_templates_' + key + '_content' },
+  mgmt: { subject: 'mailer_subjects_' + key, content: 'mailer_templates_' + key + '_content' },
 })
 
 export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
@@ -106,7 +106,7 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     key: 'reauthentication', group: 'auth', title: 'Код подтверждения', hint: 'Код для повторной аутентификации.', variables: ['.Token'],
     subject: 'Код подтверждения — ST96',
     html: st96Email({ heading: 'Код подтверждения', preheader: 'Ваш код подтверждения ST96', content: p('Ваш код для подтверждения действия:') + codeBox('{{ .Token }}') + p('Никому не сообщайте этот код.') }),
-    supabase: { subject: 'mailer_subjects_reauthentication', content: 'mailer_templates_reauthentication_content' },
+    mgmt: { subject: 'mailer_subjects_reauthentication', content: 'mailer_templates_reauthentication_content' },
   },
   auth('password_changed_notification', 'Пароль изменён', 'Уведомление после смены пароля.', 'Пароль изменён — ST96', 'Пароль изменён',
     ['Пароль для аккаунта {{ .Email }} был изменён.', 'Если это были не вы — срочно сбросьте пароль и напишите в поддержку.'], undefined, undefined, ['.Email']),

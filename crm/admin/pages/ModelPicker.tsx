@@ -19,7 +19,7 @@ export default function ModelPicker() {
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.from('app_settings').select('key, value').in('key', ['llm_model', 'llm_custom_models'])
     if (e) return setError('Не удалось загрузить настройки модели')
-    const map = Object.fromEntries((data ?? []).map((r) => [r.key as string, r.value as unknown]))
+    const map = Object.fromEntries((data ?? []).map((r: any) => [r.key as string, r.value as unknown]))
     setSelected(typeof map.llm_model === 'string' ? map.llm_model : AUTO_MODEL)
     setCustom(parseCustom(typeof map.llm_custom_models === 'string' ? map.llm_custom_models : null))
   }, [])

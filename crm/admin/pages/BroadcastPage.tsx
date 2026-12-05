@@ -40,7 +40,7 @@ export default function BroadcastPage() {
 
   useEffect(() => { void load() }, [load])
   useEffect(() => {
-    supabase.from('tags').select('name').order('name').then(({ data }) => setTags((data ?? []).map((t) => t.name as string)))
+    supabase.from('tags').select('name').order('name').then(({ data }) => setTags((data ?? []).map((t: any) => t.name as string)))
     supabase.from('templates').select('*').order('title').then(({ data }) => setTemplates((data ?? []) as TemplateRow[]))
   }, [])
 

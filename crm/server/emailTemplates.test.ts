@@ -32,9 +32,9 @@ test('каталог: у каждого шаблона есть тема, HTML �
 
 test('каталог: auth-шаблоны знают поля Supabase Management API', () => {
   for (const t of EMAIL_TEMPLATES.filter((x) => x.group === 'auth')) {
-    assert.ok(t.supabase, t.key + ': нет supabase-полей')
-    assert.equal(t.supabase!.subject, 'mailer_subjects_' + t.key)
-    assert.equal(t.supabase!.content, 'mailer_templates_' + t.key + '_content')
+    assert.ok(t.mgmt, t.key + ': нет mgmt-полей')
+    assert.equal(t.mgmt!.subject, 'mailer_subjects_' + t.key)
+    assert.equal(t.mgmt!.content, 'mailer_templates_' + t.key + '_content')
   }
 })
 
