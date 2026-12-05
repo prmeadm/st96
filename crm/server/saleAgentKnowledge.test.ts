@@ -27,6 +27,7 @@ test('sale-agent knowledge: тарифы САМОГО агента есть и �
   for (const p of SALE_AGENT_PLANS) {
     assert.ok(k.includes(p.name + ' — ' + p.price), 'нет тарифа агента: ' + p.name)
   }
-  assert.ok(k.includes('149') && k.includes('1490'), 'цены агента 149/1490 должны быть в знаниях')
+  assert.ok(k.includes('249') && k.includes('1290'), 'цены агента 249/1290 должны быть в знаниях')
+  assert.ok(k.includes('1 сообщение = 1 кредит'), 'в знаниях должна быть связка «1 сообщение = 1 кредит»')
   assert.ok(k.includes('тарифы поддержки') || k.includes('Тарифы поддержки'), 'тарифы поддержки должны быть помечены отдельно')
 })

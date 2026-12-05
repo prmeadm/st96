@@ -554,6 +554,8 @@ type CartRow = {
   package_id: string | null
   catalog_item_id: string | null
   credits: number | null
+  /** период пакета в месяцах: 1 — месяц, 12 — год (скидка 20%) */
+  months: number
   project_id: string | null
   title: string
   unit_price: number
@@ -570,7 +572,7 @@ type CartView = {
 async function cartView(db: Db, clientId: string): Promise<CartView> {
   const { data } = await db
     .from('cart_items')
-    .select('id, kind, package_id, catalog_item_id, credits, project_id, title, unit_price, currency, quantity')
+    .select('id, kind, package_id, catalog_item_id, credits, months, project_id, title, unit_price, currency, quantity')
     .eq('client_id', clientId)
     .order('created_at', { ascending: true })
   const rows = (data ?? []) as CartRow[]
@@ -609,7 +611,7 @@ async function syncCartPrices(db: Db, clientId: string): Promise<CartView> {
     if (item.kind === 'package' && item.package_id) {
       const { data: pkg } = await db.from('packages').select('price').eq('id', item.package_id).maybeSingle()
       const price = Number((pkg as { price?: number | null } | null)?.price)
-      if (Number.isFinite(price)) expected = price
+      if (Number.isFinite(price)) expected = packageAmount(price, item.months)
     } else if (item.kind === 'topup' && item.credits) {
       expected = Math.round(Number(item.credits) * rate * 100) / 100
     } else if (item.kind === 'service' && item.catalog_item_id) {
@@ -622,6 +624,11 @@ async function syncCartPrices(db: Db, clientId: string): Promise<CartView> {
     }
   }
   return cartView(db, clientId)
+}
+
+/** Цена пакета за период: месяц — как в crm.packages, год — 12 месяцев со скидкой 20%. */
+function packageAmount(monthly: number, months: number): number {
+  return Math.round(monthly * months * (months === 12 ? 0.8 : 1) * 100) / 100
 }
 
 async function topupRate(db: Db): Promise<number> {
@@ -1214,6 +1221,7 @@ export default async function handler(req: Request) {
         if ((await clientHasProjects(db, clientId)) && !projectId) {
           return json({ error: { code: 'project_required', message: 'Choose a project for the package' } }, 409)
         }
+        const months = Number(body.months) === 12 ? 12 : 1
         // один пакет в корзине: новый заменяет прежний
         await db.from('cart_items').delete().eq('client_id', clientId).eq('kind', 'package')
         const { error } = await db.from('cart_items').insert({
@@ -1221,10 +1229,11 @@ export default async function handler(req: Request) {
           kind: 'package',
           package_id: p.id,
           project_id: projectId,
-          title: p.title,
-          unit_price: Number(p.price),
+          title: months === 12 ? p.title + ' · год' : p.title,
+          unit_price: packageAmount(Number(p.price), months),
           currency: p.currency || 'BYN',
           quantity: 1,
+          months,
         })
         if (error) return json({ error: { code: 'cart_failed', message: 'Could not add package' } }, 500)
         return json(await cartView(db, clientId))
@@ -1337,7 +1346,10 @@ export default async function handler(req: Request) {
         if (item.kind === 'package' && item.package_id) {
           const { data: pkg } = await db.from('packages').select('price').eq('id', item.package_id).maybeSingle()
           const price = Number((pkg as { price?: number | null } | null)?.price)
-          if (Number.isFinite(price) && price !== item.unit_price) expected = price
+          if (Number.isFinite(price)) {
+            const next = packageAmount(price, item.months)
+            if (next !== item.unit_price) expected = next
+          }
         } else if (item.kind === 'topup' && item.credits) {
           expected = Math.round(Number(item.credits) * (await topupRate(db)) * 100) / 100
         } else if (item.kind === 'service' && item.catalog_item_id) {
@@ -1420,6 +1432,7 @@ export default async function handler(req: Request) {
               amount: i.amount,
               credits: i.credits,
               package_id: i.package_id,
+              months: i.months,
             })),
           },
           idempotency_key: idempotencyKey,
@@ -1471,11 +1484,12 @@ export default async function handler(req: Request) {
             package_id: i.package_id,
             catalog_item_id: i.catalog_item_id,
             credits: i.credits,
+            months: i.months,
             title: i.title,
             unit_price: i.unit_price,
             quantity: i.quantity,
             amount: i.amount,
-            meta: { project_id: i.project_id },
+            meta: { project_id: i.project_id, months: i.months },
           })),
         )
         if (itemsRes.error) throw new Error('items_failed')

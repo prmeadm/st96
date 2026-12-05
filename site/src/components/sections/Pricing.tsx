@@ -85,8 +85,8 @@ export default function Pricing({ service }: { service: Service }) {
   const lang = useLang()
   const navigate = useNavigate()
   const t = copy[lang]
-  const cartHref = (kind: 'package' | 'topup', value: string | number) =>
-    localePath(lang, '/cabinet') + '?add=' + kind + ':' + value
+  const cartHref = (kind: 'package' | 'topup', value: string | number, months = 1) =>
+    localePath(lang, '/cabinet') + '?add=' + kind + ':' + value + (months > 1 ? '&months=' + months : '')
   const goCart = (href: string) => (e: React.MouseEvent) => {
     e.preventDefault()
     navigate(href)
@@ -278,8 +278,8 @@ export default function Pricing({ service }: { service: Service }) {
                   <div className="relative mt-6">
                     <MagneticButton
                       as="a"
-                      href={cartHref('package', dbCode(plan.key))}
-                      onClick={goCart(cartHref('package', dbCode(plan.key)))}
+                      href={cartHref('package', dbCode(plan.key), yearly ? 12 : 1)}
+                      onClick={goCart(cartHref('package', dbCode(plan.key), yearly ? 12 : 1))}
                       className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 font-display text-sm font-semibold text-black transition-colors hover:bg-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     >
                       {t.cta}

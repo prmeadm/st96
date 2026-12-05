@@ -32,7 +32,8 @@ export function buildSaleKnowledge(): string {
     lines.push('• ' + name + ' — ' + s.tagline)
     if (s.offers?.length) lines.push('  Направления: ' + s.offers.map((o) => o.title).join('; '))
     const plans = s.pricing?.plans
-    if (plans?.length) {
+    // Тарифы самого агента уже перечислены выше — не выдаём их за тарифы поддержки.
+    if (plans?.length && s.slug !== 'sale-ai-agent') {
       lines.push('  Тарифы поддержки сайтов (BYN/мес): ' + plans.map((p) => p.name + ' — ' + p.price).join('; '))
       if (s.pricing?.enterprise) lines.push('  Интерпрайс поддержки — по запросу')
       const t = s.pricing?.topups

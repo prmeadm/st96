@@ -15,6 +15,8 @@ type CartItem = {
   /** Английское название позиции (crm.packages.title_en / crm.catalog_items.title_en). */
   title_en?: string | null
   credits: number | null
+  /** период пакета: 1 — месяц, 12 — год (−20%) */
+  months?: number
   catalog_item_id: string | null
   amount: number
   quantity: number
@@ -137,6 +139,7 @@ const T = {
     invoiceNote: 'Счёт появится в разделе «Документы»; оплата — по счёту, менеджер подтвердит её и активирует пакет.',
     cart: 'Корзина',
     packageMonthly: 'Пакет на месяц',
+    packageYearly: 'Пакет на год',
     creditTopup: 'Докупка кредитов',
     serviceLabel: 'Услуга',
     byRequest: 'по запросу',
@@ -255,6 +258,7 @@ const T = {
     invoiceNote: 'The invoice will appear in the "Documents" section; payment is by invoice, a manager will confirm it and activate the package.',
     cart: 'Cart',
     packageMonthly: 'Monthly package',
+    packageYearly: 'Annual package',
     creditTopup: 'Credit top-up',
     serviceLabel: 'Service',
     byRequest: 'by request',
@@ -444,7 +448,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const [accepted, setAccepted] = useState(false)
   const checkoutKeyRef = useRef('cab-' + Date.now() + '-' + Math.random().toString(16).slice(2))
   const [orderResult, setOrderResult] = useState<OrderResult | null>(null)
-  const [pendingAdd, setPendingAdd] = useState<{ kind: string; value: string } | null>(null)
+  const [pendingAdd, setPendingAdd] = useState<{ kind: string; value: string; months?: number } | null>(null)
   const [payNotice, setPayNotice] = useState<'checking' | 'paid' | 'pending' | 'failed' | null>(null)
   const [payBusyId, setPayBusyId] = useState<string | null>(null)
 
@@ -504,6 +508,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       if (add && !addRef.current) {
         addRef.current = true
         const [kind, value] = add.split(':')
+        const months = Number(params.get('months')) === 12 ? 12 : 1
         window.history.replaceState({}, '', window.location.pathname)
         if (kind === 'service' && value) {
           await api('cart_add', {
@@ -511,13 +516,13 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
             body: JSON.stringify({ kind: 'service', slug: value, title: params.get('title') || undefined }),
           })
         } else if (sum.projects.length > 1) {
-          if (kind === 'package' || kind === 'topup') setPendingAdd({ kind, value })
+          if (kind === 'package' || kind === 'topup') setPendingAdd({ kind, value, months })
         } else {
           const projectId = sum.projects[0]?.id || null
           if (kind === 'package' && value) {
             await api('cart_add', {
               method: 'POST',
-              body: JSON.stringify({ kind: 'package', package_code: value, project_id: projectId }),
+              body: JSON.stringify({ kind: 'package', package_code: value, project_id: projectId, months }),
             })
           } else if (kind === 'topup' && value) {
             await api('cart_add', {
@@ -683,7 +688,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     if (!session || !pendingAdd) return
     try {
       const body = pendingAdd.kind === 'package'
-        ? { kind: 'package', package_code: pendingAdd.value, project_id: projectId }
+        ? { kind: 'package', package_code: pendingAdd.value, project_id: projectId, months: pendingAdd.months ?? 1 }
         : { kind: 'topup', credits: Number(pendingAdd.value), project_id: projectId }
       setCart(await api<CartView>('cart_add', { method: 'POST', body: JSON.stringify(body) }))
       setPendingAdd(null)
@@ -994,7 +999,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                     <div>
                       <p className="text-sm text-paper">{lang === 'en' && item.title_en ? item.title_en : localizeTitle(item.title, lang) ?? item.title}</p>
                       <p className="mt-1 text-xs text-paper-dim">
-                        {item.kind === 'package' ? t.packageMonthly : item.kind === 'service' ? t.serviceLabel : t.creditTopup}
+                        {item.kind === 'package' ? (item.months === 12 ? t.packageYearly : t.packageMonthly) : item.kind === 'service' ? t.serviceLabel : t.creditTopup}
                         {item.project_title ? ' · ' + item.project_title : ' · ' + t.withoutProject}
                       </p>
                     </div>
