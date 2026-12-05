@@ -546,7 +546,7 @@ export const servicesEn: Record<string, ServiceText> = {
           key: 'agent-basic',
           name: 'Basic',
           tagline: 'For a small store',
-          price: 249,
+          price: 250,
           units: 1000,
           features: [
             { label: 'Websites', value: '1' },

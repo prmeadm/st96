@@ -710,7 +710,7 @@ export const services: Service[] = [
           key: 'agent-basic',
           name: 'Базовый',
           tagline: 'Для небольшого магазина',
-          price: 249,
+          price: 250,
           units: 1000,
           features: [
             { label: 'Сайты', value: '1' },
