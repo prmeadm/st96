@@ -10,7 +10,9 @@
 задержки в воронках через pg_cron; админ st96adm@gmail.com.
 
 ## Стек и адреса
-- Сайт: Vite/React 19, Vercel `prmeadm/st96`, репозиторий `prmeadm/st96`. Пуш в `main` = деплой на прод (st96.by).
+- Сайт: Vite/React 19, репозиторий `prmeadm/st96`. Статика st96.by — nginx на VPS Hoster.by
+  (`/var/www/st96.by`), выкладка `bash scripts/deploy-static.sh` (сборка + rsync); `/api` — Vercel
+  (`st96.vercel.app`) за nginx-прокси, обновляется пушем в `main`.
 - Памятка стенда: отдельный проект Vercel `prmeadm/st96-booth-guide` (папка `../Stend Atom Expo/booth-guide/site`).
 - БД: Supabase `st96_platform`, ref `ljatihrxiuouukakbdtb` (Postgres, Auth, RLS, pg_cron, pg_net).
 - Бот: `@st96_leads_bot`, вебхук `https://st96.by/api/telegram`.

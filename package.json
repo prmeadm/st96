@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build && tsx scripts/prerender.ts",
     "prerender": "tsx scripts/prerender.ts",
+    "deploy:static": "bash scripts/deploy-static.sh",
     "lint": "oxlint",
     "preview": "vite preview",
     "test:server": "tsx --test \"crm/server/**/*.test.ts\" \"st96_leads_bot/**/*.test.ts\""
