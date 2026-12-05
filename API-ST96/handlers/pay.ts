@@ -6,6 +6,7 @@ import { openConfig, sanitizeConfig } from '../../crm/server/paymentSecrets.js'
 import { mapBankStatus, paymentStatus, registerPayment, toMinor, type AcquiringConfig } from '../../crm/server/acquiring.js'
 import { confirmOrderPaid } from '../../crm/server/paymentConfirm.js'
 import { notifyPaymentReceived } from '../../crm/server/notifyAdmins.js'
+import { publicOrigin, publicUrl } from '../../crm/server/publicUrl.js'
 
 export const config = { runtime: 'edge' }
 
@@ -49,7 +50,8 @@ export default async function handler(req: Request) {
     const id = sp.get('id') || ''
     const failed = sp.get('failed') === '1'
     const target = '/cabinet?payment=' + encodeURIComponent(id) + (failed ? '&payment_failed=1' : '')
-    return Response.redirect(new URL(target, new URL(req.url).origin).toString(), 303)
+    // Абсолютный боевой домен: старые платежи могли зарегистрировать возврат на *.vercel.app
+    return Response.redirect(publicUrl(req, target), 303)
   }
 
   const session = await readSession(req)
@@ -128,7 +130,7 @@ export default async function handler(req: Request) {
       .single()
     if (error || !created) return json({ error: 'insert_failed' }, 500)
 
-    const origin = new URL(req.url).origin
+    const origin = publicOrigin(req)
     const res = await registerPayment(settings.cfg, {
       orderNumber: 'ST96-' + String(created.id).replace(/-/g, '').slice(0, 18),
       amountMinor: amount,

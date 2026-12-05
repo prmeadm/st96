@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { createClient } from '@supabase/supabase-js'
+import { publicOrigin } from '../../crm/server/publicUrl.js'
 import {
   SESSION_COOKIE,
   SESSION_MAX_AGE,
@@ -53,14 +54,9 @@ function clearSessionCookie(secure: boolean): string {
   return cookieHeader(SESSION_COOKIE, '', 0, secure)
 }
 
-// Возвращает origin без доверия заголовку Host от клиента.
+// Публичный боевой origin: за прокси req.url может быть служебным *.vercel.app.
 function originOf(req: Request): string {
-  try {
-    return new URL(req.url).origin
-  } catch {
-    const host = req.headers.get('host') || 'st96.by'
-    return 'https://' + host
-  }
+  return publicOrigin(req)
 }
 
 export default async function handler(req: Request) {
