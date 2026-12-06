@@ -58,14 +58,49 @@ for probe in /assets/__smoke_nope__.css /fonts/__smoke_nope__.woff2; do
 done
 
 echo "-- страницы --"
-for p in / /privacy /offer /en /en/privacy /en/offer /book; do
+for p in / /privacy /offer /en /en/privacy /en/offer /book /cabinet /admin; do
   code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Cache-Control: no-cache' "$BASE$p")"
   if [ "$code" = "200" ]; then echo "OK   200 $p"; else say_fail "$code $p"; fi
 done
 
+echo "-- внедряемый виджет Sale AI-агента --"
+# Права 0600 в сборке дали прод-403: клиент не мог подключить скрипт к своему сайту.
+read -r code ctype < <(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$BASE/embed/sale-agent.js")
+if [ "$code" = "200" ] && printf '%s' "$ctype" | grep -q javascript; then
+  echo "OK   200 $ctype /embed/sale-agent.js"
+else
+  say_fail "$code $ctype /embed/sale-agent.js (ждали 200 + javascript)"
+fi
+
 echo "-- API (без БД-ошибок) --"
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/geo")"
 [ "$code" = "200" ] && echo "OK   200 /api/geo" || say_fail "$code /api/geo"
+
+echo "-- API Sale AI-агента --"
+# /api/sa отвечает 4xx на неправильный запрос — это нормально; 5xx и HTML-фолбэк — нет.
+sa="$(curl -s -w '\n%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/api/sa?action=product_list")"
+sa_code="$(printf '%s' "$sa" | tail -1)"
+sa_body="$(printf '%s' "$sa" | head -n -1)"
+case "$sa_code" in
+  5*) say_fail "$sa_code /api/sa — ошибка сервера" ;;
+  200|400|401|403|404)
+    if printf '%s' "$sa_body" | grep -q '"ok"'; then
+      echo "OK   $sa_code /api/sa (JSON)"
+    else
+      say_fail "$sa_code /api/sa — не JSON (фолбэк на index.html?)"
+    fi
+    ;;
+  *) say_fail "$sa_code /api/sa" ;;
+esac
+
+sas="$(curl -s -w '\n%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/api/sa-summary")"
+sas_code="$(printf '%s' "$sas" | tail -1)"
+sas_body="$(printf '%s' "$sas" | head -n -1)"
+if [ "$sas_code" = "200" ] && printf '%s' "$sas_body" | grep -q '"ok":true'; then
+  echo "OK   200 /api/sa-summary"
+else
+  say_fail "$sas_code /api/sa-summary — ${sas_body:0:120}"
+fi
 
 echo
 if [ "$fail" = "0" ]; then

@@ -77,7 +77,11 @@ echo "Точка входа сборки: $LOCAL_MAIN"
 # ───────── 4. Выкладка ─────────
 # --delete убирает старые хешированные файлы; .well-known не трогаем (ACME-сертификаты).
 echo "rsync dist/ → $HOSTER_SSH_USER@$HOSTER_SSH_HOST:$REMOTE_DIR${DRY:+ (dry-run)}"
+# --chmod: файлы на сервере всегда читаемы для nginx (www-data), независимо от umask
+# машины сборки. Иначе локальные 0600 дают прод-403 на статике (так отвалился
+# /embed/sale-agent.js — виджет загрузки клиентам).
 SSHPASS="$HOSTER_SSH_PASSWORD" sshpass -e rsync -az $DRY --delete --exclude '.well-known' \
+  --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r \
   -e "ssh -p $HOSTER_SSH_PORT -o StrictHostKeyChecking=accept-new" \
   dist/ "$HOSTER_SSH_USER@$HOSTER_SSH_HOST:$REMOTE_DIR/"
 
