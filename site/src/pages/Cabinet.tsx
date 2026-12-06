@@ -91,6 +91,7 @@ const ERR_MSG: Record<string, { ru: string; en: string }> = {
   period_required: { ru: 'Пакет агента не активен — продлите или смените тариф.', en: 'The agent package is not active — renew or change the plan.' },
   email_required: { ru: 'Добавьте хотя бы один email для заявок.', en: 'Add at least one email for leads.' },
   telegram_chat_required: { ru: 'Укажите chat_id для Telegram.', en: 'Provide the Telegram chat_id.' },
+  webhook_url_required: { ru: 'Укажите URL, чтобы включить webhook.', en: 'Provide a URL to enable the webhook.' },
   telegram_token_required: { ru: 'Вставьте токен бота, чтобы включить Telegram.', en: 'Paste the bot token to enable Telegram.' },
   invalid_telegram_token: { ru: 'Токен бота выглядит неправильно.', en: 'The bot token looks invalid.' },
   no_channels: { ru: 'Сначала настройте хотя бы один канал доставки.', en: 'Set up at least one delivery channel first.' },

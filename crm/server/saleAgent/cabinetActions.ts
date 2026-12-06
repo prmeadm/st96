@@ -13,6 +13,7 @@ import {
   normalizeConfig,
   normalizeDelivery,
   normalizeSiteUrl,
+  type DeliveryConfig,
 } from './settings'
 import { sealConfig } from '../paymentSecrets'
 
@@ -80,6 +81,28 @@ type SaveBody = {
   clear_secrets?: unknown
 }
 
+/**
+ * Клиент явно включил канал, но реквизитов не хватает.
+ *
+ * normalizeDelivery() гасит такой канал молча — для клиента это выглядит так, будто
+ * переключатель «сам» вернулся в «выключено», а заявки при этом никуда не уходят.
+ * Поэтому намерение из сырого запроса проверяем отдельно и отвечаем понятным кодом
+ * (в кабинете для этих кодов уже есть переводы).
+ */
+export function deliveryIntentError(raw: unknown, next: DeliveryConfig): { code: string; message: string } | null {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>
+  if (r.email?.enabled === true && !next.email.addresses.length) {
+    return { code: 'email_required', message: 'Добавьте хотя бы один email' }
+  }
+  if (r.telegram?.enabled === true && !next.telegram.chat_id) {
+    return { code: 'telegram_chat_required', message: 'Укажите chat_id' }
+  }
+  if (r.webhook?.enabled === true && !next.webhook.url) {
+    return { code: 'webhook_url_required', message: 'Укажите адрес webhook' }
+  }
+  return null
+}
+
 export async function productSaveResponse(db: Db, clientId: string, body: SaveBody): Promise<{ product: CabinetProductDetail }> {
   const agent = await loadAgent(db, clientId, typeof body.id === 'string' ? body.id : '')
   const patch: Record<string, unknown> = {}
@@ -99,9 +122,8 @@ export async function productSaveResponse(db: Db, clientId: string, body: SaveBo
   if (body.delivery !== undefined) {
     const prev = normalizeDelivery(agent.delivery, null)
     const next = normalizeDelivery(body.delivery, prev)
-    // Включённый канал должен быть реально настроен: иначе заявки молча теряются.
-    if (next.email.enabled && !next.email.addresses.length) throw new CabinetError('email_required', 422, 'Добавьте хотя бы один email')
-    if (next.telegram.enabled && !next.telegram.chat_id) throw new CabinetError('telegram_chat_required', 422, 'Укажите chat_id')
+    const bad = deliveryIntentError(body.delivery, next)
+    if (bad) throw new CabinetError(bad.code, 422, bad.message)
     patch.delivery = next
   }
 
