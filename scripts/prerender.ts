@@ -131,8 +131,8 @@ try {
       path: '/offer',
       lang: 'ru',
       out: 'offer/index.html',
-      title: 'Оферта на услуги поддержки — ST96',
-      description: `Публичная оферта ${OPERATOR.short} на услуги поддержки и доработок (пакеты и кредиты) ${OPERATOR.site}.`,
+      title: 'Публичная оферта на оказание услуг — ST96',
+      description: `Публичная оферта ${OPERATOR.short} на оказание услуг (продукты, поддержка, доработки, пакеты и кредиты) ${OPERATOR.site}.`,
     },
     {
       path: '/',
@@ -152,8 +152,8 @@ try {
       path: '/offer',
       lang: 'en',
       out: 'en/offer/index.html',
-      title: 'Service Offer — ST96',
-      description: `Public offer of KINGSGARDEN LLC for support and development services (packages and credits) at ${OPERATOR.site}.`,
+      title: 'Public Offer for the Provision of Services — ST96',
+      description: `Public offer of KINGSGARDEN LLC for the provision of services (products, support, development, packages and credits) at ${OPERATOR.site}.`,
     },
   ]
 

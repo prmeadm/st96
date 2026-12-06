@@ -106,3 +106,99 @@ export type CabinetSummary = {
 }
 
 export type CabinetApiError = { error: { code: string; message: string } }
+// ── Модули продуктов и услуг (кабинет v2) ─────────────────────────────────────
+// Модуль — оплаченный экземпляр продукта ИЛИ услуги, привязанный к проекту.
+// Детали по типу продукта (config/knowledge/delivery и т.п.) добавляются в CabinetModuleDetail
+// на следующих фазах; здесь — общий контракт списка и карточки.
+export type ProductType =
+  | 'sale_agent'
+  | 'support'
+  | 'ai_agents'
+  | 'web_apps'
+  | 'saas'
+  | 'custom'
+  | 'service'
+
+export type ModuleStatus = 'draft' | 'active' | 'paused' | 'expired' | 'done'
+
+export type ModuleCredits = {
+  period_left: number
+  topup_left: number
+  total_left: number
+  /** Сколько кредитов входит в оплаченный пакет (из Каталога). */
+  included: number
+  period_end: string | null
+}
+
+export type ModuleDocument = {
+  id: string
+  kind: 'invoice' | 'act' | 'receipt'
+  number: string
+  status: 'draft' | 'issued' | 'void'
+}
+
+/** Проект внутри модуля (модуль = оплаченный продукт, проектов может быть несколько). */
+export type ModuleProject = {
+  id: string
+  title: string | null
+  auto_renew: boolean
+  period_end: string | null
+  credits_left: number
+  status: ModuleStatus
+}
+
+export type CabinetModule = {
+  module_id: string
+  product_type: ProductType
+  product_title: string
+  product_title_en: string | null
+  /** Первичный (первый) проект — для обратной совместимости; полный список в projects. */
+  project_id: string | null
+  project_title: string | null
+  projects: ModuleProject[]
+  status: ModuleStatus
+  /** Конец оплаченного периода (продукты). */
+  period_end: string | null
+  /** Дедлайн (разовые услуги); null для продуктов. */
+  deadline: string | null
+  auto_renew: boolean
+  credits: ModuleCredits
+  documents: ModuleDocument[]
+  stats: {
+    leads?: number
+    messages?: number
+    tasks?: number
+  }
+}
+
+export type CabinetModulesResponse = { modules: CabinetModule[] }
+
+// ── Клиентский статус заказа (единый для дашборда, списка и карточки) ──────────
+export type ClientOrderStatus =
+  | 'pending_payment'
+  | 'paid_processing'
+  | 'paid'
+  | 'fulfilled'
+  | 'cancelled'
+  | 'expired'
+
+/**
+ * Производный статус для клиента: учитывает и статус заказа, и статус платежа.
+ * pending_payment + payment.paid → paid_processing («Оплата получена, обрабатываем»),
+ * чтобы клиент не видел «Ожидает оплаты» после списания денег.
+ */
+export function orderDisplayStatus(
+  order: { status: string },
+  payment: { status: string } | null | undefined,
+): ClientOrderStatus {
+  if (order.status === 'cancelled') return 'cancelled'
+  if (order.status === 'expired') return 'expired'
+  if (order.status === 'fulfilled') return 'fulfilled'
+  if (order.status === 'paid') return 'paid'
+  if (order.status === 'pending_payment') {
+    if (payment && payment.status === 'paid') return 'paid_processing'
+    return 'pending_payment'
+  }
+  return 'pending_payment'
+}
+

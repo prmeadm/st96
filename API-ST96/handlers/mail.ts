@@ -4,6 +4,8 @@ import nodemailer from 'nodemailer'
 import { Bot } from 'grammy'
 import { dbSchema } from '../../crm/server/env.js'
 import { byKey, outboxVars, replaceVars, stripVars } from '../../crm/server/emailTemplates.js'
+import { renderPdf, type PdfKind } from '../../crm/server/cabinet/pdf.js'
+import { resolveOrderLines, lineDisplayTitle } from '../../crm/server/cabinet/orderLines.js'
 
 export const config = { runtime: 'nodejs' }
 
@@ -30,23 +32,43 @@ const subjectFor = (template: string, payload: Record<string, unknown>) => {
   if (template === 'docs_ready') return 'Документы по заявке ' + n + ' готовы — ST96'
   if (template === 'renewal_soon') return 'Пакет продлится автоматически — ST96'
   if (template === 'expired') return 'Заявка ' + n + ' отменена — ST96'
+  if (template === 'agent_lead') return 'Новая заявка с сайта — ' + (typeof payload.agent_name === 'string' ? payload.agent_name : 'AI-агент')
+  if (template === 'agent_summary') return 'Сводка работы AI-агента — ' + (typeof payload.agent_name === 'string' ? payload.agent_name : 'AI-агент')
   if (template === 'staff_invite') return 'Доступ в админ-панель ST96'
   if (template === 'admin_order_created') return 'Новая заявка ' + n + ' — ST96'
   if (template === 'admin_payment_received') return 'Поступила оплата по заявке ' + n + ' — ST96'
   return 'ST96 — уведомление'
 }
 
+const unescapeEntities = (v: string): string =>
+  v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+
 const textFor = (template: string, payload: Record<string, unknown>) => {
   const n = typeof payload.order_number === 'string' ? payload.order_number : ''
   const amount = payload.amount != null ? String(payload.amount) + ' ' + String(payload.currency || 'BYN') : ''
   if (template === 'order_created') {
-    return 'Здравствуйте!\n\nЗаявка ' + n + ' создана на сумму ' + amount + '.\nСчёт и документы появятся в личном кабинете: /cabinet → «Документы».\n\nST96'
+    const items = typeof payload.items_text === 'string' && payload.items_text ? '\n' + payload.items_text + '\n' : ''
+    return 'Здравствуйте!\n\nЗаявка ' + n + ' создана на сумму ' + amount + '.\n' + items + 'Счёт и документы появятся в личном кабинете: /cabinet → «Документы».\n\nST96'
   }
   if (template === 'invoice_ready') return 'Счёт по заявке ' + n + ' готов. Откройте личный кабинет: /cabinet → «Документы».\n\nST96'
-  if (template === 'paid') return 'Оплата по заявке ' + n + ' подтверждена, пакет активирован.\n\nST96'
+  if (template === 'paid') {
+    const items = typeof payload.items_text === 'string' && payload.items_text ? '\n' + payload.items_text + '\n' : ''
+    return 'Оплата по заявке ' + n + ' подтверждена, пакет активирован.\n' + items + '\nST96'
+  }
   if (template === 'docs_ready') return 'Акт и закрывающие документы по заявке ' + n + ' готовы в кабинете.\n\nST96'
   if (template === 'renewal_soon') return 'Пакет продлится автоматически, заявка и счёт уже в кабинете.\n\nST96'
   if (template === 'expired') return 'Заявка ' + n + ' отменена: срок оплаты истёк. Пакет не продлён, документы аннулированы.\n\nST96'
+  if (template === 'agent_lead') {
+    // payload экранирован для HTML-версии; в тексте показываем исходные символы
+    return 'Новая заявка с сайта ' + String(payload.site_url || '') + '\n\nИмя: ' + unescapeEntities(String(payload.lead_name || '—')) +
+      '\nКонтакт: ' + unescapeEntities(String(payload.contact || '—')) + '\nКонтекст: ' + unescapeEntities(String(payload.context || '—')) +
+      '\nСтраница: ' + unescapeEntities(String(payload.page || '—')) + '\n\nЗаявка сохранена в кабинете ST96.'
+  }
+  if (template === 'agent_summary') {
+    return 'Сводка работы AI-агента «' + unescapeEntities(String(payload.agent_name || 'AI-агент')) + '»' +
+      (payload.site_url ? ' на сайте ' + String(payload.site_url) : '') + ':\n\n' +
+      unescapeEntities(String(payload.summary_text || ''))
+  }
   if (template === 'staff_invite') return 'Здравствуйте!\n\nВам выдан доступ в админ-панель ST96.\nЛогин: ' + (payload.email || '') + '\nПароль: ' + (payload.password || '') + '\nОткройте: ' + (payload.admin_url || 'https://st96.by/admin') + '\n\nST96'
   if (template === 'admin_order_created') return 'Новая заявка ' + n + '.\nКлиент: ' + (payload.client || '—') + '\nУслуга: ' + (payload.service || '—') + '\nСумма: ' + amount + '\nПлательщик: ' + (payload.payer_type || '') + '\nДальше: ' + (payload.next_step || '') + '\nОткройте: ' + (payload.admin_url || 'https://st96.by/admin/support')
   if (template === 'admin_payment_received') return 'Поступила оплата по заявке ' + n + '.\nКлиент: ' + (payload.client || '—') + '\nУслуга: ' + (payload.service || '—') + '\nСумма: ' + amount + '\nДальше: ' + (payload.next_step || '') + '\nОткройте: ' + (payload.admin_url || 'https://st96.by/admin/payments')
@@ -112,11 +134,21 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         ...(html ? { html } : {}),
       })
       await db.from('email_outbox').update({ status: 'sent', sent_at: new Date().toISOString(), attempts: row.attempts + 1 }).eq('id', row.id)
+      if (row.template === 'agent_lead' && typeof row.payload?.lead_id === 'string') {
+        await db.from('sale_agent_deliveries')
+          .update({ status: 'sent', sent_at: new Date().toISOString(), last_error: null })
+          .eq('lead_id', row.payload.lead_id).eq('channel', 'email').eq('status', 'pending').eq('target', row.to_email)
+      }
       sent += 1
     } catch (e) {
       const message = e instanceof Error ? e.message.slice(0, 500) : 'send failed'
       const attempts = row.attempts + 1
       await db.from('email_outbox').update({ status: attempts >= 5 ? 'failed' : 'queued', attempts, last_error: message }).eq('id', row.id)
+      if (row.template === 'agent_lead' && attempts >= 5 && typeof row.payload?.lead_id === 'string') {
+        await db.from('sale_agent_deliveries')
+          .update({ status: 'failed', last_error: message })
+          .eq('lead_id', row.payload.lead_id).eq('channel', 'email').eq('status', 'pending').eq('target', row.to_email)
+      }
       failed += 1
     }
   }
@@ -155,5 +187,108 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       }
     }
   }
-  return send(res, 200, { sent, failed, tg_sent: tgSent, tg_failed: tgFailed })
+  // Документы: рендер PDF и письмо с вложением (счёт/акт/чек).
+  let docSent = 0
+  let docFailed = 0
+  const { data: docRows } = await db
+    .from('document_outbox')
+    .select('id, document_id, attempts')
+    .in('status', ['queued', 'failed'])
+    .lt('attempts', 5)
+    .order('created_at', { ascending: true })
+    .limit(10)
+  for (const d of (docRows ?? []) as { id: string; document_id: string; attempts: number }[]) {
+    try {
+      const { data: docRaw } = await db
+        .from('billing_documents')
+        .select('client_id, kind, number, status, amount, currency, order_id, issued_at')
+        .eq('id', d.document_id)
+        .maybeSingle()
+      const doc = docRaw as {
+        client_id: string
+        kind: PdfKind
+        number: string
+        status: string
+        amount: number
+        currency: string
+        order_id: string | null
+        issued_at: string | null
+      } | null
+      if (!doc || doc.status === 'void') {
+        await db.from('document_outbox').update({ status: 'failed', last_error: 'document_missing_or_void' }).eq('id', d.id)
+        docFailed += 1
+        continue
+      }
+      const [{ data: orderRaw }, { data: clientRaw }] = await Promise.all([
+        doc.order_id
+          ? db.from('orders').select('id, number, payer_type, buyer, created_at, expires_at').eq('id', doc.order_id).maybeSingle()
+          : Promise.resolve({ data: null }),
+        db.from('clients').select('name, company, email, phone, legal_name, unp, legal_address, bank_details, contact_position, contact_name, language').eq('id', doc.client_id).maybeSingle(),
+      ])
+      const order = orderRaw as {
+        id: string
+        number: string
+        payer_type: 'individual' | 'legal'
+        buyer: Record<string, unknown> | null
+        created_at: string
+        expires_at: string | null
+      } | null
+      const client = (clientRaw || {}) as {
+        name: string | null
+        company: string | null
+        email: string | null
+        phone: string | null
+        legal_name: string | null
+        unp: string | null
+        legal_address: string | null
+        bank_details: string | null
+        contact_position?: string | null
+        contact_name?: string | null
+        language?: string | null
+      }
+      if (!client.email) {
+        await db.from('document_outbox').update({ status: 'failed', last_error: 'no_client_email', attempts: d.attempts + 1 }).eq('id', d.id)
+        docFailed += 1
+        continue
+      }
+      const lines = order ? await resolveOrderLines(db, order.id) : []
+      const rawItems = lines.length
+        ? lines.map((l) => ({ title: lineDisplayTitle(l), quantity: l.quantity, amount: l.amount, credits: l.credits }))
+        : [{ title: 'Услуги ST96', quantity: 1, amount: Number(doc.amount), credits: null }]
+      const bytes = await renderPdf({
+        kind: doc.kind,
+        number: doc.number,
+        date: doc.issued_at ? new Date(doc.issued_at) : new Date(),
+        orderNumber: order?.number || '—',
+        amount: Number(doc.amount),
+        currency: doc.currency || 'BYN',
+        payerType: order?.payer_type || 'individual',
+        buyer: (order?.buyer || {}) as Record<string, unknown>,
+        client,
+        items: rawItems,
+        expiresAt: order?.expires_at || null,
+        language: client.language === 'en' ? 'en' : 'ru',
+      })
+      await transporter.sendMail({
+        from: 'ST96 <' + from + '>',
+        to: client.email,
+        replyTo: 'support@st96.by',
+        subject: 'Документ ' + doc.number + ' — ST96',
+        text: 'Здравствуйте!\n\nВо вложении документ ' + doc.number + ' по заявке ' + (order?.number || '—') + '.\n\nST96',
+        attachments: [{ filename: doc.number + '.pdf', content: Buffer.from(bytes) }],
+      })
+      await db
+        .from('document_outbox')
+        .update({ status: 'rendered', rendered_at: new Date().toISOString(), attempts: d.attempts + 1, last_error: null })
+        .eq('id', d.id)
+      docSent += 1
+    } catch (e) {
+      const message = e instanceof Error ? e.message.slice(0, 500) : 'render failed'
+      const attempts = d.attempts + 1
+      await db.from('document_outbox').update({ status: attempts >= 5 ? 'failed' : 'queued', attempts, last_error: message }).eq('id', d.id)
+      docFailed += 1
+    }
+  }
+
+  return send(res, 200, { sent, failed, tg_sent: tgSent, tg_failed: tgFailed, doc_sent: docSent, doc_failed: docFailed })
 }

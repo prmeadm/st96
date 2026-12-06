@@ -13,8 +13,10 @@
    больше не используют Supabase; site/src/lib/supabase.ts удалён.
 3. **Сервер принимает cookie** — cabinet.ts (getUser) и cabinet-pdf.ts читают cookie (Bearer остался
    для обратной совместимости с админкой).
-4. **Hardening сборки/заголовков** — source maps выключены (vite.config.ts); vercel.json: nosniff,
-   X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS; noindex на /cabinet, /succes.
+4. **Hardening сборки/заголовков** — source maps выключены (vite.config.ts); заголовки статики
+   задаёт nginx (`scripts/nginx/st96-headers.conf`): nosniff, X-Frame-Options, Referrer-Policy,
+   Permissions-Policy, HSTS; noindex на /cabinet, /succes. Vercel (`vercel.json`) оставлен только
+   для `/api/*`.
 
 Результат: в JS-бандле публичного сайта нет ни «supabase», ни «supabase.co», ни «rest/v1», ни
 anon-ключа, ни sb- токена. Браузер посетителя общается только с st96.by.

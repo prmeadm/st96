@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EMAIL_TEMPLATES, byKey, outboxVars, replaceVars, stripVars } from './emailTemplates.js'
 
-const ORDER_KEYS = ['order_created', 'invoice_ready', 'paid', 'docs_ready', 'renewal_soon', 'expired']
+const ORDER_KEYS = ['order_created', 'invoice_ready', 'paid', 'docs_ready', 'renewal_soon', 'expired', 'agent_lead', 'agent_summary']
 const STAFF_KEYS = ['staff_invite', 'admin_order_created', 'admin_payment_received']
 const AUTH_KEYS = [
   'confirmation', 'recovery', 'magic_link', 'invite', 'email_change', 'reauthentication',
@@ -63,9 +63,9 @@ test('каталог: переменные в теме и HTML согласов�
   }
 })
 
-// Какие ключи реально кладут продюсеры в payload email_outbox (0024_cabinet.sql + crm/api/cabinet.ts).
+// Какие ключи реально кладут продюсеры в payload email_outbox (0024_cabinet.sql + API-ST96/handlers/cabinet.ts).
 const PRODUCER_KEYS: Record<string, string[]> = {
-  order_created: ['order_id', 'order_number', 'amount', 'currency'],
+  order_created: ['order_id', 'order_number', 'amount', 'currency', 'items_html'],
   renewal_soon: ['order_id', 'project_id', 'amount'],
   expired: ['order_id', 'order_number', 'amount'],
   paid: ['order_id', 'order_number', 'amount', 'currency'],
@@ -79,7 +79,7 @@ test('каталог: переменные писем-заказов сущес�
       if (v === 'cabinet_url' || v === 'currency') continue // всегда подставляются outboxVars (currency — дефолт BYN)
       assert.ok(allowed.includes(v), t.key + ': переменная ' + v + ' отсутствует в payload продюсера')
     }
-    const vars = outboxVars({ order_id: 'o', project_id: 'p', order_number: 'ST-1', amount: 1500, currency: 'BYN' })
+    const vars = outboxVars({ order_id: 'o', project_id: 'p', order_number: 'ST-1', amount: 1500, currency: 'BYN', items_html: '—' })
     const left = names(replaceVars(t.html, vars))
     assert.equal(left.size, 0, t.key + ': в письме остались подстановки ' + [...left].join(', '))
   }

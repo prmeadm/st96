@@ -3,6 +3,7 @@ import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthGate, useAuth } from './auth'
 import ClientsPage from './pages/ClientsPage'
 import ClientPage from './pages/ClientPage'
+import ModulesPage from './pages/ModulesPage'
 import LeadsPage from './pages/LeadsPage'
 import NotesPage from './pages/NotesPage'
 import FunnelsPage from './pages/FunnelsPage'
@@ -19,6 +20,7 @@ import BookingPage from './pages/BookingPage'
 import CatalogPage from './pages/CatalogPage'
 import PaymentPage from './pages/PaymentPage'
 import StaffPage from './pages/StaffPage'
+import TechErrorsPage from './pages/TechErrorsPage'
 import { Icon } from './ui/Icon'
 import { QuickNav } from './ui/QuickNav'
 import { NotificationsBell } from './ui/NotificationsBell'
@@ -81,6 +83,7 @@ function Shell() {
           </button>
         </div>
         {item('/clients', 'clients', 'Клиенты')}
+        {item('/modules', 'catalog', 'Модули')}
         {item('/leads', 'leads', 'Заявки')}
         {item('/funnels', 'funnels', 'Воронки')}
         {item('/broadcasts', 'send', 'Рассылки')}
@@ -90,6 +93,7 @@ function Shell() {
         {item('/catalog', 'catalog', 'Каталог')}
         {item('/support', 'support', 'Поддержка')}
         {item('/agent', 'agent', 'Агент')}
+        {item('/errors', 'warning', 'Ошибки')}
         {item('/payments', 'pay', 'Оплата')}
         {item('/analytics', 'chart', 'Аналитика')}
         {item('/notes', 'notes', 'Заметки')}
@@ -111,6 +115,7 @@ function Shell() {
             <Route path="/" element={<Navigate to="/clients" replace />} />
             <Route path="/clients" element={<ClientsPage />} />
             <Route path="/clients/:id" element={<ClientPage />} />
+            <Route path="/modules" element={<ModulesPage />} />
             <Route path="/leads" element={<LeadsPage />} />
             <Route path="/funnels" element={<FunnelsPage />} />
             <Route path="/funnels/:id" element={<FunnelPage />} />
@@ -123,6 +128,7 @@ function Shell() {
             <Route path="/support" element={<SupportPage />} />
             <Route path="/agent" element={<AgentPage />} />
             <Route path="/agent/:id" element={<AgentPage />} />
+            <Route path="/errors" element={<TechErrorsPage />} />
             <Route path="/payments" element={<PaymentPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/settings" element={<SettingsPage />} />

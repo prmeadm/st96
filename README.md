@@ -43,6 +43,10 @@ npm run dev
 npm run build
 ```
 
+Статика (`dist/`) выкладывается на VPS Hoster.by (nginx) скриптом `bash scripts/deploy-static.sh`
+(сборка + rsync + проверка). Vercel собирает и обслуживает только `/api/*` — см. `vercel.json`
+и `docs/hosting-migration.md`.
+
 ## Заявки с сайта
 
 Форма заявки (`site/src/components/sections/LeadCapture.tsx`) отправляет данные на серверную функцию

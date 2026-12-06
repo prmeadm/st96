@@ -1,0 +1,136 @@
+// Общие типы модуля Sale AI-агента (кабинет клиента, API и админка).
+// snake_case как в БД/API — UI переводит подписи сам.
+
+export type ProductStatus = 'draft' | 'active' | 'paused' | 'expired'
+
+export type AgentCredits = {
+  period_left: number
+  topup_left: number
+  total_left: number
+  period_end: string | null
+}
+
+/** Короткая карточка продукта в списке «Продукты» кабинета. */
+export type CabinetProduct = {
+  agent_id: string
+  client_id: string
+  project_id: string | null
+  project_title: string | null
+  package_code: string | null
+  package_title: string | null
+  package_title_en: string | null
+  site_url: string | null
+  status: ProductStatus
+  /** null — пакет агента не оплачен (агент остался после окончания периода). */
+  period_end: string | null
+  auto_renew: boolean
+  credits: AgentCredits
+  /** Готовность к работе: установлен скрипт, настроена доставка заявок, заполнена база знаний. */
+  readiness: {
+    install: boolean
+    delivery: boolean
+    knowledge: boolean
+  }
+  leads_total: number
+  messages_total: number
+  last_activity_at: string | null
+  created_at: string
+}
+
+export type AgentDeliveryEmail = { enabled: boolean; addresses: string[] }
+export type AgentDeliveryTelegram = {
+  enabled: boolean
+  chat_id: string | null
+  thread_id: string | null
+  /** Токен бота клиента хранится на сервере зашифрованным; в браузер не отдаётся. */
+  has_token: boolean
+  bot_username: string | null
+}
+export type AgentDeliveryWebhook = { enabled: boolean; url: string | null; has_secret: boolean }
+export type AgentDeliverySummary = { enabled: boolean; interval: 'daily' | 'weekly' }
+export type AgentDelivery = {
+  email: AgentDeliveryEmail
+  telegram: AgentDeliveryTelegram
+  webhook: AgentDeliveryWebhook
+  summary: AgentDeliverySummary
+}
+
+export type Platform = 'custom' | 'tilda' | 'wordpress' | 'bitrix24'
+export type SalesMethodology =
+  | 'consultative' | 'spin' | 'aida' | 'challenger' | 'pas' | 'fab' | 'strict_script' | 'custom'
+export type Persona = 'friendly' | 'expert' | 'business' | 'youth' | 'premium' | 'humorous'
+export type DialogDepth = 'quick_lead' | 'balanced' | 'deep'
+
+export type AgentWidgetConfig = {
+  name: string
+  greeting: string
+  tone: 'friendly' | 'expert' | 'concise' | 'sales'
+  accent: string
+  position: 'right' | 'left'
+  lang: 'ru' | 'en'
+  privacy_url: string | null
+  platform: Platform
+  methodology: SalesMethodology
+  persona: Persona
+  /** 0 — мягкий консультант, 10 — активный продавец. */
+  persistence: number
+  depth: DialogDepth
+  forbidden: string[]
+  custom_prompt: string | null
+}
+
+/** Данные установки: платформа, список платформ, пошаговая инструкция. */
+export type AgentInstall = {
+  platform: Platform
+  platforms: { key: Platform; label: string }[]
+  steps: string[]
+}
+
+export type CabinetProductDetail = CabinetProduct & {
+  public_key: string
+  embed_snippet: string
+  config: AgentWidgetConfig
+  install: AgentInstall
+  knowledge_text: string
+  delivery: AgentDelivery
+  limits: { messages_per_min: number; credits_per_message: number }
+  usage: {
+    messages_today: number
+    messages_total: number
+    leads_total: number
+    last_7d: { day: string; messages: number; leads: number }[]
+  }
+  leads_recent: {
+    id: string
+    name: string | null
+    contact: string | null
+    context: string | null
+    status: string
+    source_page: string | null
+    created_at: string
+    delivered: string[]
+    failed: string[]
+  }[]
+}
+
+export type CabinetProductSave = {
+  id: string
+  site_url?: string | null
+  knowledge_text?: string | null
+  config?: Partial<AgentWidgetConfig>
+  delivery?: {
+    email?: { enabled?: boolean; addresses?: string[] }
+    telegram?: { enabled?: boolean; chat_id?: string | null; thread_id?: string | null }
+    webhook?: { enabled?: boolean; url?: string | null }
+    summary?: { enabled?: boolean; interval?: 'daily' | 'weekly' }
+  }
+  /** Секреты пишутся только на сервер; пустая строка = не менять. */
+  secrets?: {
+    telegram_bot_token?: string
+    webhook_secret?: string
+  }
+  clear_secrets?: ('telegram_bot_token' | 'webhook_secret')[]
+}
+
+export type CabinetProductsResponse = { products: CabinetProduct[] }
+export type CabinetProductResponse = { product: CabinetProductDetail }

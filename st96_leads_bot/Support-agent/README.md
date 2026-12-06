@@ -7,7 +7,7 @@ support_jobs, классифицирует обращение, при «ready» 
 ## Запуск
 
 SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… DEEPSEEK_API_KEY=… \
-  npx tsx crm/server/support/worker.ts
+  npx tsx st96_leads_bot/Support-agent/worker.ts
 
 ## systemd-юнит (образец)
 
@@ -18,7 +18,7 @@ After=network-online.target
 [Service]
 WorkingDirectory=/home/dsh/work/CRM-ST96
 EnvironmentFile=/etc/st96/support-worker.env
-ExecStart=/usr/bin/npx tsx crm/server/support/worker.ts
+ExecStart=/usr/bin/npx tsx st96_leads_bot/Support-agent/worker.ts
 Restart=always
 RestartSec=15
 
@@ -31,7 +31,7 @@ WantedBy=multi-user.target
 выпадающий список «Workspace» в модалке проекта берёт список папок из `crm.app_settings[WORKSPACE_FOLDERS_KEY]`
 (`support.workspace_folders`). Индекс пишет только worker:
 
-- `crm/server/support/workspaceFolders.ts` — `scanWorkspaceFolders()` (чистое сканирование корней),
+- `st96_leads_bot/Support-agent/workspaceFolders.ts` — `scanWorkspaceFolders()` (чистое сканирование корней),
   `withProjectFolders()` (добавляет существующие папки проектов вне корней), `saveWorkspaceFolderIndex()`;
 - служебные папки (`_template` — шаблон нового проекта) в индекс не попадают: `HIDDEN_WORKSPACE_FOLDER_NAMES`;
 - корни — `SUPPORT_WORKSPACE_ROOTS` (переменная окружения воркера, по умолчанию `/home/dsh/work/KLIENTS`); второй корень

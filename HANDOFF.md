@@ -1,6 +1,6 @@
 # Передача проекта ST96 в новую сессию
 
-> Обновлено: 2026-11-08. Проект на сервере: `/home/dsh/work/CRM-ST96` (на маке владельца — `/Users/dmitriy/Documents/Cloude/St96`). Ветка `main`, всё выложено на прод (st96.by), последний коммит `9de5b63`.
+> Обновлено: 2026-12-05. Проект на сервере: `/home/dsh/work/CRM-ST96` (на маке владельца — `/Users/dmitriy/Documents/Cloude/St96`). Ветка `main`; статика st96.by — nginx на VPS Hoster.by, `/api/*` — скрытый origin Vercel.
 > Начать так: прочитать `CLAUDE.md`, затем `site/BRAND.md` (бренд — стиль «бредовый» по умолчанию, обязателен перед любой вёрсткой), затем `docs/PLATFORM.md` (архитектура, секреты, подробные заметки по каждой доработке), затем этот файл.
 
 ## Что это
@@ -20,14 +20,14 @@
 ## Как запустить и проверить
 - `npm install`, `npm run dev` (сайт), сборка `npm run build`.
 - Типы: `npx tsc -b` и `npx tsc -p tsconfig.node.json --noEmit`.
-- Тесты серверной логики: 117 проходят. Общий `npm run test:server` может зависнуть, надёжнее по файлам: `npx tsx --test crm/server/booking/booking.test.ts` и так далее (`agent`, `bot`, `funnels/engine`, `leads/*`, `broadcasts`, `translate`, `usage`).
-- Деплой: пуш в `main` = прод на Vercel (`prmeadm/st96`). Каждый пуш согласовывался с владельцем отдельно.
-- **Перед коммитом:** стейджить только точные пути (`git add <path>`) и смотреть `git diff --cached --name-status`. В этом репо НИКОГДА `git add -A` / `git commit -a`: в рабочем дереве живёт полуготовая реорганизация (`crm/api/*` → `API-ST96/handlers`, `crm/server/*` → `st96_leads_bot/*`, ~128 удалений + ~120 untracked). В коммите — только ожидаемые файлы (`git show --stat HEAD`). Именно случайно застейдженные переименования с необновлёнными импортами уронили сборку Vercel 2026-11-30.
+- Тесты серверной логики: `npm run test:server` — 310 проходят (проверено 2026-12-05).
+- Деплой: статика — `bash scripts/deploy-static.sh` (сборка + rsync `dist` на VPS), только это обновляет st96.by; `/api/*` — деплой Vercel из `main`. Пуш в `main` статику на VPS не обновляет. Каждый деплой согласовывается с владельцем отдельно.
+- **Перед коммитом:** стейджить только точные пути (`git add <path>`) и смотреть `git diff --cached --name-status`. В этом репо НИКОГДА `git add -A` / `git commit -a`: в рабочем дереве бывают чужие незакоммиченные правки (`graphify-out/`, `docs/cabinet/*.png`). В коммите — только ожидаемые файлы (`git show --stat HEAD`). Случайно застейдженные файлы с необновлёнными импортами уже роняли сборку Vercel 2026-11-30.
 - **Перед пушем:** сборка зелёная (`npm run build`), `origin/main` сверен с `HEAD`. Упавшая сборка на Vercel алиас не переключает — прод остаётся на прошлом рабочем деплое.
 - **После деплоя:** `./scripts/smoke-deploy.sh` → `SMOKE OK` (все `/assets/*` из HTML — 200 + правильный MIME, ключевые страницы, `/api/geo`). Проверять публичный `https://st96.by`, а не `*.vercel.app` (там Deployment Protection → 302).
-- **Кэш ассетов:** на `/assets/*` и `/fonts/*` нельзя вешать `immutable`: catch-all `/(.*) → /index.html` отдаёт `index.html` на отсутствующий файл, и браузер кэширует `text/html` вместо CSS на год (инцидент 2026-11-30, прод был без стилей). Сейчас — `public, max-age=0, must-revalidate`. При смене состава классов Tailwind хэш имени файла меняется сам, и браузер подтянет новый CSS без ручной чистки кэша.
+- **Кэш ассетов:** на `/assets/*` и `/fonts/*` нельзя вешать `immutable`: catch-all в nginx (`try_files … /index.html`) отдаёт `index.html` на отсутствующий файл, и браузер кэширует `text/html` вместо CSS на год (инцидент 2026-11-30, прод был без стилей). Сейчас — `public, max-age=0, must-revalidate`. При смене состава классов Tailwind хэш имени файла меняется сам, и браузер подтянет новый CSS без ручной чистки кэша.
 - Миграции Supabase (ref `ljatihrxiuouukakbdtb`) применены по `0024` включительно (2026-11-26, agent через pooler `aws-0-eu-west-1.pooler.supabase.com`, креды `~/.dsh/supabase.env`). `0022` исправлен (`to_jsonb(…::text)`). Кабинет: таблицы, функции `cabinet_confirm_payment`/`cabinet_void_order`/`create_renewal_orders`/`expire_cabinet_orders`/`activate_pending_periods`, cron `st96-*`.
-- Граф кода: перед вопросом по коду `graphify query "<вопрос>"`, после правок `graphify update .`.
+- Граф кода: перед вопросом по коду `graphify-ds query "<вопрос>"`, после правок `graphify-ds . --update --no-viz` и `python3 scripts/graph-sections.py`.
 
 ## Секреты (только в Vercel, в код и чат не попадают)
 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `INGEST_SECRET`, `LLM_API_KEY` (`LLM_BASE_URL`, `LLM_MODEL` необязательны, свои модели `LLM_KEY_*`), реклама: `META_*`, `TIKTOK_*`. Для сайта и админки: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TG_GROUP_ID`. После изменения переменной нужен новый деплой.
@@ -51,8 +51,118 @@
 - Тестовые данные в базе: клиент `@studia96` (аккаунт владельца), тестовые записи на 20–22 октября (в том числе отменённые).
 - Шумное логирование `tracedRepo` можно убрать.
 
+## Sale AI-агент как продукт под клиента (2026-12-05, не задеплоено)
+
+Код готов, миграция `0051_sale_agent_module.sql` **применена в проде** Supabase. На прод ещё не выложено:
+нужен апрув владельца на push в `main` (Vercel поднимет `/api/sa`) и `bash scripts/deploy-static.sh`
+(статика + `/embed/sale-agent.js`).
+
+- Публичный API `/api/sa`: `config|chat|lead|event`, ключ `sa_…`, CORS, лимиты, коды
+  `bad_key/agent_paused/insufficient_credits/rate_limited/llm_error`.
+- Доставка заявок клиенту: email (`email_outbox`, шаблон `agent_lead`), Telegram его бота, webhook с
+  HMAC-SHA256. В ST96 заявки не уходят.
+- Экземпляр создаётся сам после оплаты пакета `kind='agent'` (`ensureAgentForOrder` →
+  `crm.sale_agent_provision`), повторный вызов идемпотентен.
+- Кабинет: вкладка «Продукты» (`#cabinet-products`, экран `#cabinet-product-<id>`) с подтабами
+  Подключение / Заявки / База знаний и виджет / Тариф и кредиты / Поддержка.
+- Админка: блок «Продукты Sale AI-агента» в карточке клиента + страница `/errors` (техжурнал
+  `sale_agent_errors`, клиенту недоступен).
+- Embed: `site/public/embed/sale-agent.js` (Shadow DOM, без eval/CDN), демо — `/embed/demo.html`.
+- Кредиты: `crm.sale_agent_balance` / `sale_agent_charge` (период → докупка, без частичного списания).
+- Проверки: `npx tsc -b` = 0, `npm run test:server` = 328 pass / 0 fail; `node --check` embed — ok.
+- Независимое ревью (второй круг): **ACCEPT**, открытых блокеров нет. Закрыты 12 замечаний первого
+  круга: статус «активен» вычисляется по оплате+готовности (без ручной активации), ручное продление
+  (`renew_agent` → счёт + заказ → подтверждение оплаты), списание кредита до выдачи ответа,
+  контракт §3 = фактический конверт, тело 32 КБ в байтах, тестовая заявка с `lead_id = null`,
+  plain-text письма без HTML-сущностей, фильтр по датам в `/errors`, события `message/lead`,
+  закрытие email-строк журнала воркером, маска `sa_…last4`.
+- Квартальные пакеты и фильтр `target` в журнале email — исправлены после ревью (сейчас
+  `order_items.months` только 1/12).
+- Перед выкладкой обязателен живой smoke: оплата пакета → продукт «активен»; чат → ответ и −1 кредит;
+  0 кредитов → 402; тестовая заявка → строка журнала; «Продлить вручную» → заказ → подтверждение
+  → период вырос.
+- Контракт и приёмка: `docs/SALE-AGENT-MODULE.md`.
+
+Проверить после деплоя: оплата тестового пакета агента → продукт в кабинете без действий админа;
+вставка сниппета на тестовую страницу → чат отвечает, кредит списывается, при 0 — понятное сообщение;
+заявка приходит на email/Telegram клиента и не приходит в ST96; /errors наполняется только при сбоях.
+
+### Расширение бекенда Sale AI-агента под две вкладки кабинета (2026-12-06, не задеплоено)
+
+Под постановку «Настройки» + «Интеграция» добавлен бекенд (фронт — отдельным шагом):
+
+- **Настройки технологии продаж** в `sale_agents.config` (jsonb, без миграции колонок): `platform`
+  (custom/tilda/wordpress/bitrix24), `methodology` (consultative/spin/aida/challenger/pas/fab/
+  strict_script/custom), `persona`, `persistence` (0–10), `depth` (quick_lead/balanced/deep),
+  `forbidden[]`, `custom_prompt`. Нормализация в `settings.ts`, применение в системном промпте —
+  `knowledge.ts buildSystemPrompt`. Настройки видят и меняют только клиенты в кабинете; применяются
+  live к агенту на его сайте (конфиг грузится при каждой сессии, как и было).
+- **Скрипт по платформе**: `product` возвращает `install {platform, platforms[], steps[]}` —
+  пошаговая инструкция под платформу и язык (`installInstructions`/`platformOptions`). Сниппет тот же
+  `<script>`, меняется только «куда вставить».
+- **Сводка работы агента** (уведомление «проделанная работа»): `delivery.summary {enabled, interval
+  daily|weekly}`; cron `st96-agent-summary` (pg_cron → `POST /api/sa-summary`, миграция
+  `0060_sale_agent_summary.sql`) шлёт сводку в Telegram-бот и/или email клиента (шаблон
+  `agent_summary`). Модуль `crm/server/saleAgent/summary.ts`, эндпоинт `API-ST96/handlers/sa-summary.ts`.
+- Заявки в бот/email клиента — без изменений (`delivery.ts`, уже было).
+
+Проверки: `npx tsc -b` = 0, `npx tsc -p tsconfig.node.json --noEmit` = 0, `npm run test:server` =
+339 pass / 0 fail. Миграция `0060` в прод ещё не применялась.
+
+### Фронт двух вкладок Sale AI-агента в «Мои покупки» (2026-12-06, не задеплоено)
+
+Две вкладки реализованы **внутри модуля Sale AI-агента** на экране «Мои покупки»
+(`tab === 'modules'` в `site/src/pages/Cabinet.tsx`), а не отдельным разделом сайдбара.
+Экран детали — `site/src/components/cabinet/products/ProductScreen.tsx`, 4 подтаба:
+
+- **«Настройки»** (`SettingsTab.tsx`): установка скрипта (сниппет, адрес сайта, проверка, перевыпуск
+  ключа — `ConnectTab` + выбор платформы и пошаговая инструкция из `install.steps`), технология продаж
+  (методика, персона, настойчивость 0–10, глубина, запреты-пресеты + свои правила, свой промпт),
+  база знаний и виджет (`KnowledgeTab`).
+- **«Интеграции»** (`IntegrationTab.tsx`): периодическая сводка (`delivery.summary`) и доставка
+  заявок email/Telegram/webhook + тестовая заявка (`LeadsTab`).
+- **«Тариф и кредиты»** (`BillingTab`), **«Поддержка»** (`SupportTab`) — без изменений.
+
+Вход в деталь: у модуля с `product_type === 'sale_agent'` на карточке «Мои покупки» появилась кнопка
+«Открыть» → `openAgentModule`: `GET ?action=products` → найти агента по `project_id` модуля →
+`GET ?action=product&id=<agent_id>` → `ProductScreen`. Выход — «← Все продукты» (`onBack`).
+Тип подтаба `ProductSubTab = 'settings' | 'integration' | 'billing' | 'support'`; `CabinetTab` в
+`products/types.ts` приведён к реальным разделам кабинета (`modules` вместо `projects/products`).
+Подписи RU/EN — в `products/i18n.ts`. Старая статическая инструкция Tilda/WP/Bitrix из `ConnectTab`
+убрана (теперь платформенные шаги динамические в «Настройках»).
+
+Проверки: `npx tsc -b` = 0, `npx tsc -p tsconfig.node.json --noEmit` = 0, `npx vite build` = ok,
+`npx oxlint` по изменённым файлам = 0 errors (1 старое предупреждение `set-state-in-effect` в
+`ProductScreen`), `npm run test:server` = 339 pass / 0 fail. Dev-сервер отдаёт изменённые модули 200.
+Живой прогон в кабинете под логином владельца — не выполнялся (нужен вход владельца).
+
+## Фикс возврата с оплаты на домен st96.by (2026-12-05, задеплоено)
+
+Коммит `61dcd0b` (`main`, Vercel задеплоил API; статика не менялась): после оплаты банк возвращал на
+служебный `https://st96.vercel.app/auth?next=…/cabinet…`, потому что `returnUrl` собирался из
+`new URL(req.url).origin`, а за nginx-прокси `/api/` туда попадает служебный хост Vercel.
+
+- `crm/server/publicUrl.ts`: `publicOrigin()` — `PUBLIC_SITE_URL`/`SITE_URL` → `x-forwarded-host`/`host`
+  (кроме `*.vercel.app`) → `https://st96.by`; `publicUrl()` — абсолютная ссылка.
+- `API-ST96/handlers/pay.ts`: `returnUrl`/`failUrl` при регистрации платежа и редирект
+  `action=return` — только боевой домен; `API-ST96/handlers/auth.ts` OAuth-редирект — тоже.
+- Тесты `crm/server/publicUrl.test.ts` (4 шт.), `npm run test:server` = 332 pass.
+- Проверено на проде: `https://st96.by/api/pay?action=return&id=…` → `Location: https://st96.by/cabinet…`
+  (в т.ч. `&failed=1`); прямой заход на `st96.vercel.app/api/pay…` с bypass → тоже `st96.by`;
+  OAuth → `redirect_to=https://st96.by/succes`; сайт/кабинет 200, `/api/pay` без сессии 401.
+- Витрина на служебном домене закрыта: `vercel.json` — только API (`buildCommand`-заглушка,
+  `outputDirectory: vercel-api-only`, без rewrite-правил сайта), `vercel-api-only/.gitkeep`.
+  Коммиты `d3e833f` + `76bef93` (в первом был недопустимый `framework: "other"` — Vercel отклонял
+  конфиг, деплой падал; ключ убран). Проверено: `st96.by` — `/`, `/cabinet`, `/admin`, `/book`,
+  `/catalog` = 200, `/api/*` работает, возврат с оплаты = `https://st96.by/cabinet…`;
+  `st96.vercel.app` — `/`, `/cabinet`, `/auth`, `/admin` = 404, `/api/*` = работает.
+- Ограничение: у уже зарегистрированных в банке платежей (например `d2e4b41e-…`, заказ
+  `ST-2026-000007`, статус `registered`) `returnUrl` сохранён на стороне банка — для них нужен
+  новый платёж из кабинета.
+
 ## Что дальше (по приоритету, по согласованию с владельцем)
-1. Живой сквозной прогон воронки (опубликовать демо, `/start`, кнопки, handoff, отложенный шаг, запись из воронки).
+1. Выложить модуль Sale AI-агента (апрув владельца): push в `main` + `bash scripts/deploy-static.sh`, затем живой прогон из блока выше.
+2. Живой сквозной прогон воронки (опубликовать демо, `/start`, кнопки, handoff, отложенный шаг, запись из воронки).
 2. Узел ИИ-консультанта в воронке; статистика воронок как в ChatPlace.
 3. Фаза 3–4 редизайна админки (общие Modal/Seg/TemplatePicker, фокус, страницы без инлайн-стилей): план в `crm/docs/design-is-2026-10-20/05-redesign-plan.md`.
 4. Загрузка файлов и камера в блоке «Сообщение» воронки (сейчас там только ссылки).

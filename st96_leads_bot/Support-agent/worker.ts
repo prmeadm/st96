@@ -1,7 +1,7 @@
 // Worker поддержки: опрашивает support_jobs, классифицирует обращение, при «ready» запускает
 // агента (dsh headless "<задача>") в workspace проекта, пишет результат + аудит и отвечает клиенту в Telegram.
 // Запуск (по образцу systemd-сервиса ST96/bot):
-//   SUPABASE_DB_URL=… DEEPSEEK_API_KEY=… LEADS_BOT_TOKEN=… ADMIN_GROUP_ID=… npx tsx crm/server/support/worker.ts
+//   SUPABASE_DB_URL=… DEEPSEEK_API_KEY=… LEADS_BOT_TOKEN=… ADMIN_GROUP_ID=… npx tsx st96_leads_bot/Support-agent/worker.ts
 
 import { execFile } from 'node:child_process'
 import { mkdirSync } from 'node:fs'

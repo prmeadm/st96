@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { LayoutDashboard, ListChecks, FolderKanban, ReceiptText, FileText, UserRound, LogOut } from 'lucide-react'
+import { LayoutDashboard, ListChecks, Layers, ReceiptText, FileText, UserRound, LogOut } from 'lucide-react'
 import { getSession, onAuthChange, refreshSession, signOut as authSignOut, type AuthUser } from '../lib/auth'
 import { localePath } from '../lib/i18n'
-import type { CabinetBootstrap, CabinetSummary } from '../../../crm/shared/cabinet'
+import { orderDisplayStatus, type CabinetBootstrap, type CabinetModule, type CabinetSummary, type ClientOrderStatus, type ModuleProject } from '../../../crm/shared/cabinet'
+import ProductScreen from '../components/cabinet/products/ProductScreen'
+import { PRODUCTS_T } from '../components/cabinet/products/i18n'
+import type { ProductCtx } from '../components/cabinet/products/types'
+import type { CabinetProduct, CabinetProductDetail } from '../../../crm/shared/saleAgent'
 
 type ApiError = { error?: { code?: string; message?: string } }
 type Lang = 'ru' | 'en'
@@ -25,11 +29,10 @@ type CartItem = {
 type CartView = { items: CartItem[]; total: number; currency: string }
 type OrderResult = { id: string; number: string; amount: number; currency: string; status: string; expires_at: string }
 type TaskItem = { id: string; request_text: string; status: string; st_credits: number; created_at: string; project_title: string | null }
-type ProjectItem = { id: string; title: string | null; domain: string | null; package_title: string | null; package_title_en?: string | null; period_end: string | null; credits_left: number; auto_renew: boolean; status: string }
 type PaymentRef = { id: string; status: string; amount_minor: number; currency: string; provider: string; paid_at: string | null; created_at: string; md_order_id: string | null; bank_status: number | null }
 type OrderItem = { id: string; number: string; kind: string; status: string; amount: number; payer_type: string; created_at: string; documents_count: number; items: string[]; items_en?: (string | null)[]; receipt_id: string | null; payment: PaymentRef | null }
 type DocItem = { id: string; kind: string; number: string; status: string; amount: number; issued_at: string | null; order_number: string | null; file_available: boolean }
-type Tab = 'overview' | 'tasks' | 'projects' | 'orders' | 'documents' | 'profile'
+type Tab = 'overview' | 'tasks' | 'modules' | 'orders' | 'documents' | 'profile'
 
 const fmtMoney = (n: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(n) + ' BYN'
 const fmtCredits = (n: number, locale: string) => new Intl.NumberFormat(locale).format(n)
@@ -81,6 +84,20 @@ const ERR_MSG: Record<string, { ru: string; en: string }> = {
   payment_failed: { ru: 'Оплата не прошла.', en: 'Payment failed.' },
   provider_not_configured: { ru: 'Онлайн-оплата пока недоступна. Напишите нам.', en: 'Online payment is not available yet. Please contact us.' },
   checkout_failed: { ru: 'Не удалось оформить заказ.', en: "Couldn't place the order." },
+  // Sale AI-агент: коды crm/server/saleAgent/cabinetActions.ts.
+  product_not_found: { ru: 'Продукт не найден.', en: 'Product not found.' },
+  invalid_url: { ru: 'Укажите корректный адрес сайта.', en: 'Please provide a valid website address.' },
+  secrets_not_configured: { ru: 'Сохранение ключей временно недоступно. Напишите в поддержку.', en: 'Saving keys is temporarily unavailable. Please contact support.' },
+  period_required: { ru: 'Пакет агента не активен — продлите или смените тариф.', en: 'The agent package is not active — renew or change the plan.' },
+  email_required: { ru: 'Добавьте хотя бы один email для заявок.', en: 'Add at least one email for leads.' },
+  telegram_chat_required: { ru: 'Укажите chat_id для Telegram.', en: 'Provide the Telegram chat_id.' },
+  telegram_token_required: { ru: 'Вставьте токен бота, чтобы включить Telegram.', en: 'Paste the bot token to enable Telegram.' },
+  invalid_telegram_token: { ru: 'Токен бота выглядит неправильно.', en: 'The bot token looks invalid.' },
+  no_channels: { ru: 'Сначала настройте хотя бы один канал доставки.', en: 'Set up at least one delivery channel first.' },
+  rotate_failed: { ru: 'Не удалось перевыпустить ключ.', en: "Couldn't rotate the key." },
+  insufficient_credits: { ru: 'Не хватает кредитов — докупите их в разделе «Тариф и кредиты».', en: 'Not enough credits — top them up in "Plan & credits".' },
+  pause_failed: { ru: 'Не удалось приостановить агента.', en: "Couldn't pause the agent." },
+  resume_failed: { ru: 'Не удалось возобновить агента.', en: "Couldn't resume the agent." },
 }
 
 /** Код ошибки или уже готовую фразу превращает в человекочитаемое сообщение на языке страницы. */
@@ -119,7 +136,17 @@ const T = {
     cabinetKicker: 'Личный кабинет',
     client: 'Клиент',
     signOut: 'Выйти',
-    tabs: { overview: 'Обзор', tasks: 'Задачи', projects: 'Проекты', orders: 'Заявки', documents: 'Документы', profile: 'Профиль' },
+    tabs: { overview: 'Обзор', tasks: 'Задачи', modules: 'Мои покупки', orders: 'Заявки', documents: 'Документы', profile: 'Профиль' },
+    modulesUi: {
+      title: 'Мои покупки',
+      note: 'Оплаченные продукты и услуги. Внутри модуля можно добавлять и переименовывать проекты.',
+      empty: 'Пока нет оплаченных покупок.',
+      rename: 'Название проекта',
+      addProject: 'Добавить проект',
+      open: 'Открыть',
+      loading: 'Загружаем покупки…',
+      status: { active: 'Активен', draft: 'Ждёт активации', paused: 'Приостановлен', expired: 'Просрочен', done: 'Завершён' },
+    },
     tabsLabel: 'Разделы кабинета',
     pendingAddTitle: 'К какому проекту добавить?',
     pendingAddText: 'Кредиты и пакет будут привязаны к выбранному проекту.',
@@ -152,6 +179,8 @@ const T = {
     unpLabel: 'УНП (9 цифр)',
     legalAddress: 'Юридический адрес',
     bankDetails: 'Банковские реквизиты',
+    contactPosition: 'Должность ответственного лица',
+    contactName: 'ФИО ответственного лица',
     autoRenewLabel: 'Продлевать пакет автоматически (заявка и счёт за 7 дней до конца)',
     checkingOut: 'Оформляем…',
     submitRequest: 'Оформить заявку',
@@ -169,6 +198,7 @@ const T = {
     activeProjects: 'Активные проекты на поддержке',
     projectsEmptyOverview: 'Проектов пока нет. Подключим после первой покупки пакета.',
     remainingCredits: (n: number) => 'осталось ' + n + ' кр.',
+    includedCredits: (n: number) => 'в пакете ' + n + ' кр.',
     credAbbr: 'кр.',
     noPackageShort: 'Без пакета',
     recentTasks: 'Последние задачи',
@@ -238,7 +268,17 @@ const T = {
     cabinetKicker: 'Personal cabinet',
     client: 'Client',
     signOut: 'Sign out',
-    tabs: { overview: 'Overview', tasks: 'Tasks', projects: 'Projects', orders: 'Requests', documents: 'Documents', profile: 'Profile' },
+    tabs: { overview: 'Overview', tasks: 'Tasks', modules: 'My purchases', orders: 'Requests', documents: 'Documents', profile: 'Profile' },
+    modulesUi: {
+      title: 'My purchases',
+      note: 'Paid products and services. Add and rename projects inside a module.',
+      empty: 'No paid purchases yet.',
+      rename: 'Project name',
+      addProject: 'Add project',
+      open: 'Open',
+      loading: 'Loading purchases…',
+      status: { active: 'Active', draft: 'Awaiting activation', paused: 'Paused', expired: 'Expired', done: 'Done' },
+    },
     tabsLabel: 'Cabinet sections',
     pendingAddTitle: 'Which project to add to?',
     pendingAddText: 'Credits and the package will be linked to the selected project.',
@@ -271,6 +311,8 @@ const T = {
     unpLabel: 'UNP (9 digits)',
     legalAddress: 'Legal address',
     bankDetails: 'Bank details',
+    contactPosition: 'Responsible person position',
+    contactName: 'Responsible person full name',
     autoRenewLabel: 'Auto-renew the package (request and invoice 7 days before the end)',
     checkingOut: 'Submitting…',
     submitRequest: 'Submit request',
@@ -288,6 +330,7 @@ const T = {
     activeProjects: 'Active projects under support',
     projectsEmptyOverview: 'No projects yet. We will connect one after your first package purchase.',
     remainingCredits: (n: number) => n + ' cred. left',
+    includedCredits: (n: number) => n + ' cred. included',
     credAbbr: 'cred.',
     noPackageShort: 'No package',
     recentTasks: 'Recent tasks',
@@ -356,9 +399,15 @@ class CabinetApiError extends Error {
   }
 }
 
-async function api<T>(action: string, init?: RequestInit): Promise<T> {
+async function api<T>(action: string, init?: RequestInit, query?: Record<string, string | undefined>): Promise<T> {
+  const params = new URLSearchParams({ action })
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, value)
+    }
+  }
   const doFetch = () =>
-    fetch('/api/cabinet?action=' + encodeURIComponent(action), {
+    fetch('/api/cabinet?' + params.toString(), {
       ...init,
       headers: {
         'Content-Type': 'application/json',
@@ -382,10 +431,10 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const money = (n: number) => fmtMoney(n, locale)
   const credits = (n: number) => fmtCredits(n, locale)
   const date = (s: string | null) => fmtDate(s, locale)
-  const orderStatusLabel = (status: string) =>
+  const orderStatusLabel = (status: ClientOrderStatus) =>
     (lang === 'ru'
-      ? { pending_payment: 'Ждёт оплаты', paid: 'Оплачено', fulfilled: 'Выполнен', cancelled: 'Отменён', expired: 'Истёк' }
-      : { pending_payment: 'Awaiting payment', paid: 'Paid', fulfilled: 'Fulfilled', cancelled: 'Cancelled', expired: 'Expired' })[status] ?? status
+      ? { pending_payment: 'Ожидает оплаты', paid_processing: 'Оплата получена, обрабатываем', paid: 'Оплачено', fulfilled: 'Выполнен', cancelled: 'Отменён', expired: 'Просрочен' }
+      : { pending_payment: 'Awaiting payment', paid_processing: 'Payment received, processing', paid: 'Paid', fulfilled: 'Fulfilled', cancelled: 'Cancelled', expired: 'Expired' })[status] ?? status
   // Статусы задач поддержки (crm.support_jobs.status) — коды в БД, подписи на языке страницы.
   const jobStatusLabel = (status: string) =>
     (lang === 'ru'
@@ -408,21 +457,22 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       : null
   // Заявка оплачена, но активация ещё не выполнена: показываем «Оплачено · Ожидает активации»
   // с подсказкой. Проверка payment.status — страховка, если заказ ещё не перевели в paid на сервере.
-  const isOrderPaid = (o: { status: string; payment: PaymentRef | null }) =>
-    o.status === 'paid' || o.status === 'fulfilled' || o.payment?.status === 'paid'
+  const isOrderPaid = (o: { status: string; payment: PaymentRef | null }) => {
+    const s = orderDisplayStatus(o, o.payment)
+    return s === 'paid' || s === 'paid_processing' || s === 'fulfilled'
+  }
   const orderStatusNode = (o: { status: string; payment: PaymentRef | null }) => {
-    const awaitingActivation = o.status === 'paid' || (o.status === 'pending_payment' && o.payment?.status === 'paid')
-    if (!awaitingActivation) return <span className="text-xs text-paper-dim">{orderStatusLabel(o.status)}</span>
+    const s = orderDisplayStatus(o, o.payment)
+    if (s !== 'paid' && s !== 'paid_processing') {
+      return <span className="text-xs text-paper-dim">{orderStatusLabel(s)}</span>
+    }
     return (
       <span
         tabIndex={0}
         title={t.activationHint}
         className="group relative inline-flex cursor-help items-center rounded text-xs text-paper-dim focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid"
       >
-        <span>
-          {t.paidStatus} ·{' '}
-          <span className="border-b border-dotted border-paper-dim/60 pb-px">{t.activationPending}</span>
-        </span>
+        <span className="border-b border-dotted border-paper-dim/60 pb-px">{orderStatusLabel(s)}</span>
         <span
           role="tooltip"
           className="pointer-events-none absolute right-0 top-full z-30 mt-2 w-[min(260px,calc(100vw-2rem))] rounded-xl border border-ink-line bg-ink-soft px-3 py-2 text-left text-xs font-normal leading-relaxed text-paper opacity-0 shadow-2xl transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 max-sm:hidden"
@@ -442,7 +492,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const [tgBusy, setTgBusy] = useState(false)
   const [cart, setCart] = useState<CartView | null>(null)
   const [payer, setPayer] = useState<'individual' | 'legal'>('individual')
-  const [legal, setLegal] = useState({ legal_name: '', unp: '', legal_address: '', bank_details: '' })
+  const [legal, setLegal] = useState({ legal_name: '', unp: '', legal_address: '', bank_details: '', contact_position: '', contact_name: '' })
   const [autoRenew, setAutoRenew] = useState(true)
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const [accepted, setAccepted] = useState(false)
@@ -473,9 +523,13 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   }
   const [tab, setTab] = useState<Tab>('overview')
   const [tasks, setTasks] = useState<TaskItem[]>([])
-  const [projectsList, setProjectsList] = useState<ProjectItem[]>([])
   const [ordersList, setOrdersList] = useState<OrderItem[]>([])
   const [docsList, setDocsList] = useState<DocItem[]>([])
+  const [modulesList, setModulesList] = useState<CabinetModule[]>([])
+  const [modulesBusy, setModulesBusy] = useState(false)
+  const [openProduct, setOpenProduct] = useState<CabinetProductDetail | null>(null)
+  const [productBusy, setProductBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const pollRef = useRef<number | null>(null)
   const payHandledRef = useRef(false)
   const addRef = useRef(false)
@@ -543,14 +597,15 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   // Открытие раздела по ссылке: #cabinet-documents и т.п. (агент может вести сразу в нужный раздел).
   useEffect(() => {
     if (!summary) return
-    const readHash = (): Tab | null => {
-      const m = /^#cabinet-(overview|tasks|projects|orders|documents|profile)$/.exec(window.location.hash)
-      return m ? (m[1] as Tab) : null
+    type HashTarget = { tab: Tab }
+    const readHash = (): HashTarget | null => {
+      const m = /^#(?:cabinet-)?(overview|tasks|modules|orders|documents|profile)$/.exec(window.location.hash)
+      return m ? { tab: m[1] as Tab } : null
     }
-    const apply = (next: Tab | null) => {
+    const apply = (next: HashTarget | null) => {
       if (!next) return
-      void openTab(next)
-      const el = document.getElementById('cabinet-' + next)
+      void openTab(next.tab)
+      const el = document.getElementById('cabinet-' + next.tab)
       if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }))
     }
     apply(readHash())
@@ -638,9 +693,22 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       .map((word) => word[0]?.toUpperCase() || '')
       .join('') || 'ST'
 
+  const loadModules = useCallback(async () => {
+    setModulesBusy(true)
+    try {
+      const d = await api<{ modules: CabinetModule[] }>('modules')
+      setModulesList(d.modules)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'request_failed')
+    } finally {
+      setModulesBusy(false)
+    }
+  }, [])
+
   const openTab = async (next: Tab) => {
     setTab(next)
     setError(null)
+    setNotice(null)
     // раздел можно открыть ссылкой: /cabinet#cabinet-documents (агент ведёт клиента сразу туда)
     try {
       window.history.replaceState({}, '', window.location.pathname + window.location.search + '#cabinet-' + next)
@@ -652,15 +720,14 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       if (next === 'tasks') {
         const d = await api<{ items: TaskItem[] }>('tasks')
         setTasks(d.items)
-      } else if (next === 'projects') {
-        const d = await api<{ items: ProjectItem[] }>('projects')
-        setProjectsList(d.items)
       } else if (next === 'orders') {
         const d = await api<{ items: OrderItem[] }>('orders')
         setOrdersList(d.items)
       } else if (next === 'documents') {
         const d = await api<{ items: DocItem[] }>('documents')
         setDocsList(d.items)
+      } else if (next === 'modules') {
+        await loadModules()
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'request_failed')
@@ -697,18 +764,108 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
     }
   }
 
-  const toggleAutoRenew = async (p: ProjectItem) => {
+  const moduleStatusLabel = (s: string) => {
+    const map = t.modulesUi.status as Record<string, string>
+    return map[s] ?? s
+  }
+
+  const renameProject = async (projectId: string, title: string) => {
+    if (!session) return
+    const clean = title.trim()
+    if (!clean) return
+    try {
+      await api('project_rename', { method: 'POST', body: JSON.stringify({ project_id: projectId, title: clean }) })
+      setModulesList((list) => list.map((m) => ({
+        ...m,
+        projects: m.projects.map((p) => (p.id === projectId ? { ...p, title: clean } : p)),
+        ...(m.project_id === projectId ? { project_title: clean } : {}),
+      })))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'save_failed')
+    }
+  }
+
+  const toggleProjectAutoRenew = async (m: CabinetModule, p: ModuleProject) => {
     if (!session) return
     try {
       await api('project_auto_renew', {
         method: 'POST',
         body: JSON.stringify({ project_id: p.id, enabled: !p.auto_renew }),
       })
-      setProjectsList((list) => list.map((x) => (x.id === p.id ? { ...x, auto_renew: !p.auto_renew } : x)))
+      setModulesList((list) => list.map((x) => (x.module_id === m.module_id
+        ? { ...x, projects: x.projects.map((pp) => (pp.id === p.id ? { ...pp, auto_renew: !pp.auto_renew } : pp)) }
+        : x)))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'renewal_failed')
     }
   }
+
+  const addProjectToModule = async (m: CabinetModule) => {
+    if (!session) return
+    const packageId = m.module_id.startsWith('pkg:') ? m.module_id.slice(4) : null
+    try {
+      await api('project_add', { method: 'POST', body: JSON.stringify({ package_id: packageId }) })
+      await loadModules()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'project_add_failed')
+    }
+  }
+
+  // Детальный экран Sale AI-агента: модуль «Мои покупки» → агент по проекту → карточка продукта.
+  const openAgentModule = async (m: CabinetModule) => {
+    setProductBusy(true)
+    setError(null)
+    try {
+      const d = await api<{ products: CabinetProduct[] }>('products')
+      const projectIds = new Set<string>([...(m.project_id ? [m.project_id] : []), ...m.projects.map((p) => p.id)])
+      const agent = d.products.find((p) => p.project_id && projectIds.has(p.project_id))
+      if (!agent) {
+        setError('product_not_found')
+        return
+      }
+      const det = await api<{ product: CabinetProductDetail }>('product', undefined, { id: agent.agent_id })
+      setOpenProduct(det.product)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'request_failed')
+    } finally {
+      setProductBusy(false)
+    }
+  }
+
+  const reloadProduct = async (): Promise<CabinetProductDetail | null> => {
+    if (!openProduct) return null
+    try {
+      const det = await api<{ product: CabinetProductDetail }>('product', undefined, { id: openProduct.agent_id })
+      setOpenProduct(det.product)
+      return det.product
+    } catch {
+      return null
+    }
+  }
+
+  const buyProductCredits = async (credits: number): Promise<void> => {
+    if (!openProduct?.project_id) throw new Error('project_required')
+    setCart(await api<CartView>('cart_add', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'topup', credits, project_id: openProduct.project_id }),
+    }))
+    await openTab('overview')
+  }
+
+  const productCtx: ProductCtx | null = openProduct
+    ? {
+        api,
+        errText,
+        t: PRODUCTS_T[lang],
+        lang,
+        date,
+        onChanged: (p) => setOpenProduct(p),
+        onReload: reloadProduct,
+        onBack: () => setOpenProduct(null),
+        goTab: (next) => void openTab(next),
+        onTopup: buyProductCredits,
+      }
+    : null
 
   const removeCartItem = async (id: string) => {
     if (!session) return
@@ -883,6 +1040,15 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
         </div>
       )}
 
+      {notice && (
+        <div role="status" className="mt-6 flex items-start gap-3 rounded-2xl border border-acid/50 bg-acid/10 p-4 text-sm text-paper">
+          <span aria-hidden="true" className="mt-0.5">
+            ✓
+          </span>
+          <span>{notice}</span>
+        </div>
+      )}
+
       {summary && (
         <div className="mt-8 lg:grid lg:grid-cols-[216px_minmax(0,1fr)] lg:items-start lg:gap-10">
           <nav
@@ -893,7 +1059,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
               {([
                 ['overview', t.tabs.overview, LayoutDashboard],
                 ['tasks', t.tabs.tasks, ListChecks],
-                ['projects', t.tabs.projects, FolderKanban],
+                ['modules', t.tabs.modules, Layers],
                 ['orders', t.tabs.orders, ReceiptText],
                 ['documents', t.tabs.documents, FileText],
                 ['profile', t.tabs.profile, UserRound],
@@ -1044,6 +1210,8 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                         ['unp', t.unpLabel],
                         ['legal_address', t.legalAddress],
                         ['bank_details', t.bankDetails],
+                        ['contact_position', t.contactPosition],
+                        ['contact_name', t.contactName],
                       ] as const).map(([key, label]) => (
                         <input
                           key={key}
@@ -1237,35 +1405,101 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
         </section>
       )}
 
-      {summary && tab === 'projects' && (
+      {summary && tab === 'modules' && (
+        openProduct && productCtx ? (
+          <ProductScreen product={openProduct} ctx={productCtx} />
+        ) : (
         <section className="mt-8">
-          <h2 className="font-display text-2xl font-semibold">{t.myProjects}</h2>
-          {projectsList.length === 0 ? (
-            <p className="mt-3 text-sm text-paper-dim">{t.projectsEmptyTab}</p>
+          <h2 className="font-display text-2xl font-semibold">{t.modulesUi.title}</h2>
+          <p className="mt-2 text-sm text-paper-dim">{t.modulesUi.note}</p>
+          {modulesBusy && !modulesList.length ? (
+            <p className="mt-3 text-sm text-paper-dim">{t.modulesUi.loading}</p>
+          ) : modulesList.length === 0 ? (
+            <p className="mt-3 text-sm text-paper-dim">{t.modulesUi.empty}</p>
           ) : (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {projectsList.map((p) => (
-                <div key={p.id} className="rounded-2xl border border-ink-line bg-ink-soft p-5">
-                  <p className="font-display font-semibold">{p.title || p.domain || t.project}</p>
-                  <p className="mt-1 text-sm text-paper-dim">{p.domain || '—'}</p>
-                  <p className="mt-2 text-xs text-paper-dim">
-                    {(lang === 'en' && p.package_title_en ? p.package_title_en : localizeTitle(p.package_title, lang)) || t.noPackageShort} · {t.remainingCredits(p.credits_left)} · {t.until} {date(p.period_end)}
-                  </p>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <p className="text-xs text-paper-dim">{t.autoRenewStatus}: {p.auto_renew ? t.on : t.off}</p>
+              {modulesList.map((m) => (
+                <div key={m.module_id} className="rounded-2xl border border-ink-line bg-ink-soft p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words font-display font-semibold">
+                        {lang === 'en' && m.product_title_en ? m.product_title_en : m.product_title}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-ink-line px-2.5 py-1 text-xs text-paper-dim">
+                      {moduleStatusLabel(m.status)}
+                    </span>
+                  </div>
+                  {m.product_type === 'sale_agent' && (
                     <button
                       type="button"
-                      onClick={() => void toggleAutoRenew(p)}
-                      className="rounded-full border border-ink-line px-3 py-1 text-xs text-paper-dim transition hover:text-paper"
+                      onClick={() => void openAgentModule(m)}
+                      disabled={productBusy}
+                      className="mt-3 inline-flex min-h-9 items-center rounded-full border border-acid/60 bg-acid/10 px-3.5 text-sm text-acid transition hover:bg-acid/20 disabled:opacity-60"
                     >
-                      {p.auto_renew ? t.disable : t.enable}
+                      {t.modulesUi.open}
                     </button>
-                  </div>
+                  )}
+                  {m.period_end && <p className="mt-2 text-xs text-paper-dim">{t.until} {date(m.period_end)}</p>}
+                  {(m.credits.included > 0 || m.credits.total_left > 0) && (
+                    <p className="mt-1 text-xs text-paper-dim">
+                      {m.credits.included > 0 ? t.includedCredits(m.credits.included) : ''}
+                      {m.credits.included > 0 && m.credits.total_left > 0 ? ' · ' : ''}
+                      {m.credits.total_left > 0 ? t.remainingCredits(m.credits.total_left) : ''}
+                    </p>
+                  )}
+                  {m.projects.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      {m.projects.map((p) => (
+                        <div key={p.id} className="flex items-center gap-2">
+                          <input
+                            defaultValue={p.title || ''}
+                            onBlur={(e) => void renameProject(p.id, e.target.value)}
+                            className="min-w-0 flex-1 rounded-xl border border-ink-line bg-ink px-3 py-2 text-sm text-paper"
+                            maxLength={120}
+                            aria-label={t.modulesUi.rename}
+                          />
+                          <span className="shrink-0 text-xs text-paper-dim">{t.remainingCredits(p.credits_left)}</span>
+                          <button
+                            type="button"
+                            onClick={() => void toggleProjectAutoRenew(m, p)}
+                            className="shrink-0 rounded-full border border-ink-line px-3 py-1 text-xs text-paper-dim transition hover:text-paper"
+                          >
+                            {p.auto_renew ? t.disable : t.enable}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {m.module_id.startsWith('pkg:') && (
+                    <button
+                      type="button"
+                      onClick={() => void addProjectToModule(m)}
+                      className="mt-3 rounded-full border border-ink-line px-3 py-1 text-xs text-paper-dim transition hover:text-paper"
+                    >
+                      + {t.modulesUi.addProject}
+                    </button>
+                  )}
+                  {m.documents.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {m.documents.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => void openDocument(d.id)}
+                          className="rounded-full border border-ink-line px-3 py-1 text-xs text-paper-dim transition hover:text-paper"
+                        >
+                          {d.kind === 'invoice' ? (lang === 'en' ? 'Invoice' : 'Счёт') : d.kind === 'act' ? (lang === 'en' ? 'Act' : 'Акт') : (lang === 'en' ? 'Receipt' : 'Чек')} {d.number}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           )}
         </section>
+        )
       )}
 
       {summary && tab === 'orders' && (

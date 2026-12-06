@@ -1,0 +1,294 @@
+// Юнит-тесты чистых частей модуля Sale AI-агента: настройки, промпт, санитайзинг, ошибки рантайма.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { chargeCredits } from './balance.js'
+import { chat } from './chat.js'
+import { sanitizeMeta } from './errors.js'
+import { buildChips, buildSystemPrompt, buildTranscript } from './knowledge.js'
+import {
+  embedSnippet,
+  installInstructions,
+  maskKey,
+  normalizeConfig,
+  normalizeDelivery,
+  normalizeLimits,
+  normalizeSiteUrl,
+  platformOptions,
+  productStatus,
+  readiness,
+} from './settings.js'
+
+const db0 = {} as never
+
+test('normalizeConfig: дефолты, валидация тона, акцента и языка', () => {
+  const cfg = normalizeConfig(null)
+  assert.equal(cfg.name, 'AI-агент')
+  assert.equal(cfg.tone, 'friendly')
+  assert.equal(cfg.lang, 'ru')
+  assert.equal(cfg.position, 'right')
+  assert.match(cfg.accent, /^#[0-9a-f]{6}$/i)
+
+  const bad = normalizeConfig({ tone: 'hacker', accent: 'red', lang: 'de', position: 'top' })
+  assert.equal(bad.tone, 'friendly')
+  assert.equal(bad.accent, cfg.accent)
+  assert.equal(bad.lang, 'ru')
+  assert.equal(bad.position, 'right')
+
+  const ok = normalizeConfig({ name: '  Помощник  ', tone: 'sales', accent: '#123ABC', lang: 'en', position: 'left', greeting: 'Привет' })
+  assert.equal(ok.name, 'Помощник')
+  assert.equal(ok.tone, 'sales')
+  assert.equal(ok.accent, '#123abc')
+  assert.equal(ok.lang, 'en')
+  assert.equal(ok.position, 'left')
+  assert.equal(ok.greeting, 'Привет')
+})
+
+test('normalizeConfig: предыдущие значения сохраняются, пустые строки — нет', () => {
+  const prev = { name: 'Старый', greeting: 'Здравствуйте!' }
+  const next = normalizeConfig({ name: '   ' }, prev)
+  assert.equal(next.name, 'AI-агент')
+  assert.equal(next.greeting, 'Здравствуйте!')
+})
+
+test('normalizeConfig: технология продаж (платформа, методика, персона, настойчивость, глубина, запреты)', () => {
+  const d = normalizeConfig(null)
+  assert.equal(d.platform, 'custom')
+  assert.equal(d.methodology, 'consultative')
+  assert.equal(d.persona, 'friendly')
+  assert.equal(d.persistence, 5)
+  assert.equal(d.depth, 'balanced')
+  assert.deepEqual(d.forbidden, [])
+  assert.equal(d.custom_prompt, null)
+
+  const ok = normalizeConfig({
+    platform: 'wordpress',
+    methodology: 'spin',
+    persona: 'business',
+    persistence: 9,
+    depth: 'deep',
+    forbidden: ['не обещать скидку', 'не обещать скидку', 'не упоминать бренды'],
+    custom_prompt: '  Веди по шагам.  ',
+  })
+  assert.equal(ok.platform, 'wordpress')
+  assert.equal(ok.methodology, 'spin')
+  assert.equal(ok.persona, 'business')
+  assert.equal(ok.persistence, 9)
+  assert.equal(ok.depth, 'deep')
+  assert.deepEqual(ok.forbidden, ['не обещать скидку', 'не упоминать бренды'])
+  assert.equal(ok.custom_prompt, 'Веди по шагам.')
+
+  const bad = normalizeConfig({
+    platform: 'wix',
+    methodology: 'hypnosis',
+    persona: 'robot',
+    persistence: 999,
+    depth: 'infinite',
+    forbidden: 'not-array',
+    custom_prompt: 'x'.repeat(5000),
+  })
+  assert.equal(bad.platform, 'custom')
+  assert.equal(bad.methodology, 'consultative')
+  assert.equal(bad.persona, 'friendly')
+  assert.equal(bad.persistence, 10)
+  assert.equal(bad.depth, 'balanced')
+  assert.deepEqual(bad.forbidden, [])
+  assert.ok((bad.custom_prompt ?? '').length <= 2000)
+})
+
+test('platformOptions и installInstructions: инструкция подстраивается под платформу и язык', () => {
+  const ru = platformOptions('ru')
+  assert.equal(ru.length, 4)
+  assert.equal(ru[0].key, 'custom')
+  assert.ok(ru.some((p) => p.key === 'tilda'))
+
+  const custom = installInstructions('custom', 'ru')
+  const tilda = installInstructions('tilda', 'ru')
+  const en = installInstructions('wordpress', 'en')
+  assert.ok(custom.length > 0)
+  assert.ok(tilda.some((s) => s.includes('T123')))
+  assert.ok(en.some((s) => /wordpress|plugin/i.test(s)))
+})
+
+test('normalizeSiteUrl: только http(s), без мусора', () => {
+  assert.equal(normalizeSiteUrl('client.by'), 'https://client.by')
+  assert.equal(normalizeSiteUrl(' https://client.by/path '), 'https://client.by/path')
+  assert.equal(normalizeSiteUrl('javascript:alert(1)'), null)
+  assert.equal(normalizeSiteUrl(''), null)
+  assert.equal(normalizeSiteUrl(null), null)
+})
+
+test('normalizeDelivery: адреса фильтруются, лимит 5, канал без адреса выключается', () => {
+  const d = normalizeDelivery({
+    email: { enabled: true, addresses: ['a@b.by', 'bad', 'a@b.by', 'c@d.com', 'e@f.ru', 'g@h.by', 'i@j.by', 'k@l.by'] },
+  })
+  assert.equal(d.email.addresses.length, 5)
+  assert.ok(d.email.addresses.includes('a@b.by'))
+  assert.ok(!d.email.addresses.includes('bad'))
+  assert.equal(d.email.enabled, true)
+
+  const empty = normalizeDelivery({ email: { enabled: true, addresses: ['bad'] } })
+  assert.equal(empty.email.enabled, false)
+
+  const tg = normalizeDelivery({ telegram: { enabled: true, chat_id: '-1001234567890', thread_id: '42' } })
+  assert.equal(tg.telegram.chat_id, '-1001234567890')
+  assert.equal(tg.telegram.thread_id, '42')
+
+  const badTg = normalizeDelivery({ telegram: { enabled: true, chat_id: 'hello' } })
+  assert.equal(badTg.telegram.chat_id, null)
+
+  const hook = normalizeDelivery({ webhook: { enabled: true, url: 'http://insecure.example/hook' } })
+  assert.equal(hook.webhook.enabled, false)
+})
+
+test('normalizeDelivery: prev сохраняется, точечное обновление не сбрасывает остальное', () => {
+  const prev = normalizeDelivery({ email: { enabled: true, addresses: ['a@b.by'] }, telegram: { enabled: true, chat_id: '123456' } })
+  const next = normalizeDelivery({ email: { addresses: ['new@b.by'] } }, prev)
+  assert.deepEqual(next.email.addresses, ['new@b.by'])
+  assert.equal(next.email.enabled, true)
+  assert.equal(next.telegram.chat_id, '123456')
+})
+
+test('normalizeLimits: в допустимых границах', () => {
+  assert.deepEqual(normalizeLimits(null), { messages_per_min: 20, credits_per_message: 1 })
+  assert.deepEqual(normalizeLimits({ messages_per_min: 0, credits_per_message: 0 }), { messages_per_min: 1, credits_per_message: 1 })
+  assert.deepEqual(normalizeLimits({ messages_per_min: 999, credits_per_message: 99 }), { messages_per_min: 120, credits_per_message: 10 })
+})
+
+test('embedSnippet и maskKey: без утечки полного ключа', () => {
+  const key = 'sa_' + 'a'.repeat(32)
+  const snippet = embedSnippet(key, 'ru')
+  assert.ok(snippet.includes('https://st96.by/embed/sale-agent.js'))
+  assert.ok(snippet.includes('data-agent-key="' + key + '"'))
+  assert.ok(snippet.includes('data-lang="ru"'))
+  assert.ok(snippet.endsWith('defer></script>'))
+  assert.ok(!maskKey(key).includes(key))
+  assert.ok(maskKey(key).startsWith('sa_aaa'))
+  assert.equal(maskKey(null), '—')
+})
+
+test('readiness: установка, доставка, база знаний', () => {
+  assert.deepEqual(readiness({}), { install: false, delivery: false, knowledge: false })
+  assert.equal(readiness({ last_seen_at: new Date().toISOString() }).install, true)
+  assert.equal(readiness({ delivery: { email: { enabled: true, addresses: ['a@b.by'] } } }).delivery, true)
+  assert.equal(readiness({ delivery: { email: { enabled: false, addresses: ['a@b.by'] } } }).delivery, false)
+  assert.equal(readiness({ delivery: { telegram: { enabled: true, chat_id: '123' } } }).delivery, true)
+  assert.equal(readiness({ knowledge_text: 'x'.repeat(200) }).knowledge, true)
+  assert.equal(readiness({ knowledge_text: 'x'.repeat(199) }).knowledge, false)
+  assert.equal(readiness({}, 3).knowledge, true)
+})
+
+test('productStatus: пауза важнее периода, без периода — expired', () => {
+  assert.equal(productStatus({ status: 'paused' }, true), 'paused')
+  assert.equal(productStatus({ status: 'paused' }, false), 'paused')
+  assert.equal(productStatus({ status: 'active' }, false), 'expired')
+  assert.equal(productStatus({ status: 'active' }, true), 'active')
+  assert.equal(productStatus({ status: 'draft' }, true, false), 'draft')
+})
+
+test('productStatus: активен = есть период и продукт готов, без ручной активации админом', () => {
+  // status в БД хранит только паузу: «черновик» после оплаты сам становится активным, когда готов
+  assert.equal(productStatus({ status: 'draft' }, true, true), 'active')
+  assert.equal(productStatus({ status: 'draft' }, true, false), 'draft')
+  assert.equal(productStatus({ status: 'draft' }, false, true), 'expired')
+  assert.equal(productStatus({ status: 'paused' }, true, true), 'paused')
+})
+
+test('buildSystemPrompt: правила, компания и база знаний', () => {
+  const prompt = buildSystemPrompt(
+    { name: 'AI-агент', site_url: 'https://client.by', config: { tone: 'expert', lang: 'ru' }, client_name: 'ООО Ромашка' },
+    [{ kind: 'product', title: 'Стол', description: 'Дубовый стол', price: '500', currency: 'BYN', url: null, availability: 'в наличии', category: 'Мебель' }],
+  )
+  assert.ok(prompt.includes('ООО Ромашка'))
+  assert.ok(prompt.includes('expert') === false)
+  assert.ok(prompt.includes('эксперт'))
+  assert.ok(prompt.includes('База знаний'))
+  assert.ok(prompt.includes('Стол'))
+  assert.ok(prompt.includes('не ST96') || prompt.includes('Не упоминай ST96'))
+  assert.ok(prompt.length < 12000)
+})
+
+test('buildSystemPrompt: пустая база знаний даёт запрет на цены', () => {
+  const prompt = buildSystemPrompt({ name: 'Агент' }, [])
+  assert.ok(prompt.includes('База знаний пока пуста'))
+  assert.ok(prompt.includes('не называй конкретные цены'))
+})
+
+test('buildSystemPrompt: технология продаж попадает в промпт (методика, персона, запреты, свой промпт)', () => {
+  const prompt = buildSystemPrompt(
+    {
+      name: 'Помощник',
+      config: {
+        methodology: 'spin',
+        persona: 'premium',
+        persistence: 8,
+        depth: 'quick_lead',
+        forbidden: ['не обещать скидку'],
+        custom_prompt: 'Всегда здоровайся по имени.',
+      },
+    },
+    [],
+  )
+  assert.ok(prompt.includes('SPIN'))
+  assert.ok(prompt.includes('премиальный'))
+  assert.ok(prompt.includes('8 из 10'))
+  assert.ok(prompt.includes('быстрый лид'))
+  assert.ok(prompt.includes('не обещать скидку'))
+  assert.ok(prompt.includes('Всегда здоровайся по имени.'))
+})
+
+test('buildTranscript: только последние 12 реплик, с ролями, обрезка', () => {
+  const msgs = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content: 'm' + i }))
+  const t = buildTranscript([...msgs, { role: 'system', content: 'секрет' }])
+  const lines = t.split('\n')
+  assert.equal(lines.length, 12)
+  assert.ok(!t.includes('секрет'))
+  assert.ok(t.startsWith('Клиент: m8'))
+  assert.ok(buildTranscript([{ role: 'user', content: 'x'.repeat(5000) }]).length <= 1220)
+})
+
+test('buildChips: не больше четырёх, язык переключается', () => {
+  const rows = [{ kind: 'product', title: 'Стол', description: null, price: null, currency: null, url: null, availability: null, category: null }]
+  const ru = buildChips(rows, 'ru')
+  const en = buildChips(rows, 'en')
+  assert.ok(ru.length <= 4)
+  assert.ok(en.length <= 4)
+  assert.notDeepEqual(ru, en)
+})
+
+test('sanitizeMeta: ограничивает ключи, длины и убирает секреты из строк', () => {
+  const meta = sanitizeMeta({
+    a: 'x'.repeat(1000),
+    b: 'https://api.telegram.org/bot123456:AAHsecretTokenValue1234567890/sendMessage',
+    c: 5,
+    d: null,
+    e: ['x', 'y'],
+  })
+  assert.ok(String(meta.a).length <= 500)
+  assert.ok(!String(meta.b).includes('AAHsecret'))
+  assert.equal(meta.c, 5)
+  assert.equal(meta.d, null)
+  assert.deepEqual(meta.e, ['x', 'y'])
+})
+
+test('chat: приостановленный агент не вызывает БД и не тратит кредиты', async () => {
+  const res = await chat(db0, { id: 'a', client_id: 'c', project_id: null, status: 'paused' } as never, {
+    visitor_id: 'v1', conversation_id: null, page: null, messages: [{ role: 'user', content: 'привет' }],
+  })
+  assert.ok('code' in res)
+  assert.equal(res.code, 'agent_paused')
+})
+
+test('chat: без активного периода — insufficient_credits, LLM не вызывается', async () => {
+  const res = await chat(db0, { id: 'a', client_id: 'c', project_id: null, status: 'active' } as never, {
+    visitor_id: 'v1', conversation_id: null, page: null, messages: [{ role: 'user', content: 'привет' }],
+  })
+  assert.ok('code' in res)
+  assert.equal(res.code, 'insufficient_credits')
+  assert.equal(res.status, 402)
+})
+
+test('chargeCredits: ошибка RPC не бросает исключение', async () => {
+  const res = await chargeCredits({ rpc: async () => ({ data: null, error: { message: 'boom' } }) } as never, 'a', 1)
+  assert.equal(res.ok, false)
+  assert.equal(res.ok === false ? res.error : '', 'rpc_failed')
+})

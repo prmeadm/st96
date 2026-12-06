@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { readSessionFromHeaders } from '../../crm/server/authSession.js'
 import { renderPdf, type PdfKind } from '../../crm/server/cabinet/pdf.js'
+import { resolveOrderLines, lineDisplayTitle } from '../../crm/server/cabinet/orderLines.js'
 
 export const config = { runtime: 'nodejs' }
 
@@ -12,19 +13,6 @@ type NodeReq = { method?: string; url?: string; headers: Record<string, string |
 type NodeRes = { status: (code: number) => { json: (body: unknown) => void } }
 
 const send = (res: NodeRes, status: number, body: unknown) => res.status(status).json(body)
-
-const PKG_EN: Record<string, string> = { 'Базовый': 'Basic', 'Стандартный': 'Standard', 'Профессиональный': 'Professional', 'Ультимейт': 'Ultimate' }
-const localizeTitle = (title: string, lang: string) => {
-  if (lang === 'en') {
-    if (PKG_EN[title]) return PKG_EN[title]
-    const topup = title.match(/^Докупка (\d+) кредитов$/)
-    if (topup) return 'Top-up ' + topup[1] + ' credits'
-    if (title === 'Покупка пакета') return 'Package purchase'
-    if (title === 'Докупка кредитов') return 'Credit top-up'
-    if (title === 'Покупка пакета и кредитов') return 'Package and credits'
-  }
-  return title
-}
 
 export default async function handler(req: NodeReq, res: NodeRes) {
   if (req.method !== 'GET' && req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' })
@@ -86,7 +74,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     doc.order_id
       ? db.from('orders').select('id, number, kind, payer_type, buyer, created_at, expires_at').eq('id', doc.order_id).maybeSingle()
       : Promise.resolve({ data: null }),
-    db.from('clients').select('name, company, email, phone, legal_name, unp, legal_address, bank_details, language').eq('id', clientId).maybeSingle(),
+    db.from('clients').select('name, company, email, phone, legal_name, unp, legal_address, bank_details, contact_position, contact_name, language').eq('id', clientId).maybeSingle(),
   ])
   const order = orderRaw as {
     id: string
@@ -106,14 +94,16 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     unp: string | null
     legal_address: string | null
     bank_details: string | null
+    contact_position?: string | null
+    contact_name?: string | null
     language?: string | null
   }
 
   const language = queryLang === 'en' || queryLang === 'ru' ? queryLang : client.language === 'en' ? 'en' : 'ru'
-  const rawItems = order
-    ? ((await db.from('order_items').select('title, quantity, amount').eq('order_id', order.id)).data ?? []) as { title: string; quantity: number; amount: number }[]
-    : [{ title: language === 'en' ? 'ST96 support services' : 'Услуги поддержки ST96', quantity: 1, amount: Number(doc.amount) }]
-  const items = rawItems.map((i) => ({ ...i, title: localizeTitle(i.title, language) }))
+  const lines = order ? await resolveOrderLines(db, order.id) : []
+  const items = lines.length
+    ? lines.map((l) => ({ title: lineDisplayTitle(l, language === 'en'), quantity: l.quantity, amount: l.amount, credits: l.credits }))
+    : [{ title: language === 'en' ? 'ST96 support services' : 'Услуги поддержки ST96', quantity: 1, amount: Number(doc.amount), credits: null }]
 
   if (items.length > 10) return send(res, 409, { error: 'too_many_items', message: 'Document supports at most 10 items' })
 

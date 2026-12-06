@@ -282,8 +282,8 @@ Telegram-боте, проекты — в админке, счета — в пе�
 - Миграция `0024_cabinet.sql`: `client_accounts`, `client_link_tokens`, `cart_items`,
   `orders`, `order_items`, `billing_documents`, `client_credit_topups`, `client_merges`;
   у `client_projects` — `title/domain/platform/public_url`.
-- API: `crm/api/cabinet.ts` (bootstrap, summary, tasks, projects, orders, documents, cart, checkout,
-  profile, telegram_start/status) и `crm/api/cabinet-admin.ts` (заказы, подтверждение оплаты, документы).
+- API: `API-ST96/handlers/cabinet.ts` (bootstrap, summary, tasks, projects, orders, documents, cart, checkout,
+  profile, telegram_start/status) и `API-ST96/handlers/cabinet-admin.ts` (заказы, подтверждение оплаты, документы).
 - Изменения в существующем коде (period.ts, repo.ts, packages.ts, bot.ts, jobs.ts, админка и сайт)
   перечислены в [data-api.md §20](cabinet/data-api.md).
 - Все клиентские записи — только через API с JWT; `client_id` берётся из токена; RLS — защита

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sale AI-агент — демо виджета</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #f5f4ef; color: #0b0b0f; }
+    main { max-width: 720px; margin: 0 auto; padding: 48px 20px 120px; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    p { line-height: 1.55; color: #4b4b52; }
+    .card { background: #fff; border: 1px solid #e6e4dc; border-radius: 16px; padding: 20px; margin: 20px 0; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+    input { width: 100%; padding: 11px 12px; border: 1px solid #e6e4dc; border-radius: 10px; font-size: 14px; font-family: inherit; }
+    button { margin-top: 12px; padding: 11px 18px; border: 0; border-radius: 10px; background: #d8ff3f; font-weight: 700; font-size: 14px; cursor: pointer; }
+    code { background: #eceade; padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+    .hint { font-size: 13px; color: #6b6b73; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Sale AI-агент — демо</h1>
+  <p>Страница для локальной проверки <code>/embed/sale-agent.js</code>. Введите публичный ключ агента
+    (из кабинета ST96 → «Продукты» → «Подключение») и адрес API. Виджет появится в правом нижнем углу.</p>
+
+  <div class="card">
+    <label for="key">data-agent-key</label>
+    <input id="key" placeholder="sa_…" autocomplete="off" spellcheck="false" />
+    <label for="host" style="margin-top:14px">data-host (API)</label>
+    <input id="host" value="https://st96.by" autocomplete="off" spellcheck="false" />
+    <button id="run" type="button">Показать виджет</button>
+    <p class="hint" id="status" style="margin:10px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <p class="hint" style="margin:0">Проверьте: приветствие, ответ на вопрос, чипы, форму заявки,
+      сообщение при 0 кредитов, закрытие по Esc, мобильный полноэкранный режим (уменьшите окно).</p>
+  </div>
+</main>
+
+<script>
+  (function () {
+    var keyInput = document.getElementById('key');
+    var hostInput = document.getElementById('host');
+    var status = document.getElementById('status');
+
+    function run() {
+      var key = (keyInput.value || '').trim();
+      var host = (hostInput.value || '').trim().replace(/\/+$/, '');
+      status.textContent = '';
+      if (!/^sa_[a-z0-9]{8,64}$/i.test(key)) {
+        status.textContent = 'Ключ должен начинаться с sa_ и содержать 8+ символов.';
+        return;
+      }
+      var old = document.querySelector('script[data-agent-key]');
+      if (old) old.remove();
+      if (window.__st96SaleAgent) {
+        try { window.__st96SaleAgent.close(); } catch (e) { /* noop */ }
+        delete window.__st96SaleAgent;
+      }
+      var hostEl = document.querySelector('[data-st96-sale-agent]');
+      if (hostEl) hostEl.remove();
+
+      var s = document.createElement('script');
+      s.src = '/embed/sale-agent.js';
+      s.defer = true;
+      s.setAttribute('data-agent-key', key);
+      if (host) s.setAttribute('data-host', host);
+      s.setAttribute('data-lang', 'ru');
+      status.textContent = 'Скрипт загружен. Откройте пузырь в правом нижнем углу.';
+      document.body.appendChild(s);
+      try {
+        localStorage.removeItem('st96_sa_conv_' + key);
+      } catch (e) { /* noop */ }
+    }
+
+    document.getElementById('run').addEventListener('click', run);
+    var prefill = new URLSearchParams(location.search).get('key');
+    if (prefill) {
+      keyInput.value = prefill;
+      run();
+    }
+  })();
+</script>
+</body>
+</html>

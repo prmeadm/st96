@@ -411,7 +411,7 @@ RLS включён; `storage.buckets` содержит `documents`; на про�
 ## 5. RLS и доступ
 
 - Браузер кабинета **не ходит в Supabase-таблицы напрямую**: все чтения/записи — через
-  `crm/api/cabinet.ts` с service-role после проверки JWT. Политики «client read own» есть только
+  `API-ST96/handlers/cabinet.ts` с service-role после проверки JWT. Политики «client read own» есть только
   у безопасных таблиц (аккаунт, корзина, заказы, позиции, документы, топ-апы); проекты, периоды,
   задачи и счета доступны клиенту только через API — в них есть внутренние поля.
 - Запись клиента — только API (service-role) с проверкой `client_accounts.user_id = auth.uid()`.
@@ -480,7 +480,7 @@ RLS включён; `storage.buckets` содержит `documents`; на про�
 1. Кабинет: `POST /api/cabinet action=telegram_start` → сервер создаёт
    `client_link_tokens` (`token` = 24 символа base64url, TTL 15 минут) и возвращает
    `https://t.me/st96_leads_bot?start=cab_<token>`.
-2. Клиент открывает ссылку; бот (`crm/server/bot/bot.ts`) в обработчике `/start`:
+2. Клиент открывает ссылку; бот (`st96_leads_bot/bot/bot.ts`) в обработчике `/start`:
 
 ~~~ts
 // псевдокод ветки, до обычной логики согласия/воронок
@@ -506,7 +506,7 @@ if (payload.startsWith('cab_')) {
 
 ## 9. API кабинета
 
-Файл `crm/api/cabinet.ts`, Edge runtime, один обработчик с `action` (по образцу `crm/api/booking.ts`).
+Файл `API-ST96/handlers/cabinet.ts`, Edge runtime, один обработчик с `action` (по образцу `API-ST96/handlers/booking.ts`).
 Аутентификация: `Authorization: Bearer <supabase access token>`; сопоставление
 `auth.uid() → client_accounts.client_id`; без токена — 401. Клиентские данные не кэшировать
 (`Cache-Control: no-store`).
@@ -542,7 +542,7 @@ if (payload.startsWith('cab_')) {
 Коды: `auth_required`, `cart_empty`, `project_required`, `project_forbidden`,
 `legal_requisites_required`, `price_changed`, `order_exists`, `renewal_exists`, `rate_limited`, `not_found`.
 
-Публичный `crm/api/packages.ts` расширить: `{ code, title, credits, price, currency, features_allowed, sort_order }`
+Публичный `API-ST96/handlers/packages.ts` расширить: `{ code, title, credits, price, currency, features_allowed, sort_order }`
 (цены уже не секрет — они на сайте).
 
 **Оформление заказа (`checkout`)** — одна транзакция (последовательно, с компенсацией):
@@ -572,7 +572,7 @@ if (payload.startsWith('cab_')) {
 1. Заказ `pending_payment` (иначе 409).
 2. `invoices.status='paid_confirmed'`, `confirmed_by`, `confirmed_at`.
 3. Пакет/апгрейд: если `orders.project_id is null` (0 проектов) — 409 `project_required`, админ
-   сначала вызывает `order_attach_project`; затем `startPeriod` (`crm/server/support/period.ts`) →
+   сначала вызывает `order_attach_project`; затем `startPeriod` (`st96_leads_bot/Support-agent/period.ts`) →
    `activatePeriod` / отложенная активация (см. §10), `orders.period_id`; докупка: запись в
    `client_credit_topups` (баланс, не сгорает); кредиты периода не трогаем.
 4. Документы: юрлицо — акт, физлицо — чек; оба создаются автоматически (`draft` → PDF-воркер →
@@ -581,7 +581,7 @@ if (payload.startsWith('cab_')) {
 5. `orders.status='paid'` → `fulfilled`; `paid_at`, `fulfilled_at`; уведомление клиенту в Telegram.
 6. `audit_log` (actor=admin), идемпотентность: повторный вызов на `fulfilled` — no-op.
 
-Админский API `crm/api/cabinet-admin.ts` (JWT админа + `crm.is_admin()`):
+Админский API `API-ST96/handlers/cabinet-admin.ts` (JWT админа + `crm.is_admin()`):
 `orders_list`, `order_confirm_payment`, `order_cancel`, `order_issue_invoice`, `order_attach_project`
 (создать `client_project` или привязать существующий к заказу, `package_id` — из позиции заказа),
 `document_upload_url`, `document_create`, `document_void`, `client_link_info` (для карточки клиента).
@@ -606,7 +606,7 @@ if (payload.startsWith('cab_')) {
   - тратятся **после** кредитов периода: сначала `package_periods.credits_used`, затем
     `client_credit_topups.credits_used` (от старых к новым); топ-ап без проекта годится
     для любого проекта клиента;
-  - `spendCredits` (`crm/server/support/period.ts`) расширяется: если остатка периода
+  - `spendCredits` (`st96_leads_bot/Support-agent/period.ts`) расширяется: если остатка периода
     не хватает — списывать из баланса топ-апов; проверка «исчерпан лимит» учитывает оба источника;
   - в конце периода сгорают только кредиты пакета; докупленные переносятся между периодами;
   - при смене пакета/периода баланс сохраняется.
@@ -627,6 +627,25 @@ if (payload.startsWith('cab_')) {
   - `auto_renew_changed_at` — для аудита; админ видит `renewal`-заявки и может отменить.
 
 ---
+
+## 10.1. Продукты Sale AI-агента
+
+`/api/cabinet` (cookie-сессия), действия:
+
+| Действие | Метод | Тело/параметры | Ответ |
+|---|---|---|---|
+| `products` | GET/POST | — | `{products: CabinetProduct[]}`; лениво вызывает `sale_agent_provision` для проектов клиента |
+| `product` | GET/POST | `?id=<agent_id>` | `{product: CabinetProductDetail}` |
+| `product_save` | POST | `CabinetProductSave` (`id`, `site_url`, `knowledge_text`, `config`, `delivery`, `secrets`, `clear_secrets`) | `{product}`; секреты только `has_token`/`has_secret` |
+| `product_key_rotate` | POST | `{id}` | `{public_key, embed_snippet, product}` |
+| `product_test_lead` | POST | `{id, channel?}` | `{results:[{channel,status,error?}]}` |
+| `product_set_status` | POST | `{id, status:'active'|'paused'}` | `{product}`; `active` требует активный период пакета |
+
+Типы — `crm/shared/saleAgent.ts`, реализация — `crm/server/saleAgent/{products,cabinetActions}.ts`.
+Ошибки: `product_not_found` (404), `invalid_url`/`email_required`/`telegram_chat_required`/
+`telegram_token_required`/`period_required`/`no_channels` (422), `secrets_not_configured` (503).
+Кредиты: `credits.total_left = period_left + topup_left` (см. §10 и `crm.sale_agent_balance`).
+Контракт и UX — [SALE-AGENT-MODULE.md](../SALE-AGENT-MODULE.md).
 
 ## 11. Документы: счёт, акт, чек
 
@@ -713,7 +732,7 @@ if (payload.startsWith('cab_')) {
 
 ## 14. Тесты
 
-Юнит/интеграционные (по образцу `crm/server/support/*.test.ts`, MemoryRepo):
+Юнит/интеграционные (по образцу `st96_leads_bot/Support-agent/*.test.ts`, MemoryRepo):
 
 1. `bootstrap`: новый email → создаётся `clients` + `client_accounts`; существующий email → привязка.
 2. Слияние: email-карточка + telegram-карточка с проектом → проект и задачи на «главной», аккаунт перепривязан.
@@ -845,19 +864,19 @@ Node-функция нужна, потому что Edge не тянет вст�
 | Файл | Что изменить | Зачем |
 | --- | --- | --- |
 | `crm/server/repo.ts`, `crm/server/leads/parse.ts` | `LeadInsert.source` / `Origin`: добавить `'cabinet'` | иначе checkout упадёт на CHECK `leads_source_check` (п. 11.1) |
-| `crm/server/support/period.ts` | `startPeriod`: `credits_limit: pkg.credits`; новый `activateQueuedPeriod`; `spendCredits`: списание из баланса топ-апов | остаток кредитов, продление без потери периода |
-| `crm/server/support/pgRepo.ts` (+ memory-repo в тестах) | `insertPeriod` с `credits_limit`; методы orders/cart/documents/topups/merges; выборки для API | новые таблицы 0024 |
-| `crm/api/packages.ts` | отдавать `price`, `currency`, `sort_order` | корзина и сайт считают по серверу |
-| `crm/server/bot/bot.ts` | ветка `cab_<token>` → `linkCabinetTelegram` | завершение регистрации |
-| `crm/api/jobs.ts` | sweep `pending_activation → active`; `pending_payment → expired`; автопродление за 7 дней; постановка писем/рендера в очередь | периоды, заказы, автопродление |
+| `st96_leads_bot/Support-agent/period.ts` | `startPeriod`: `credits_limit: pkg.credits`; новый `activateQueuedPeriod`; `spendCredits`: списание из баланса топ-апов | остаток кредитов, продление без потери периода |
+| `st96_leads_bot/Support-agent/pgRepo.ts` (+ memory-repo в тестах) | `insertPeriod` с `credits_limit`; методы orders/cart/documents/topups/merges; выборки для API | новые таблицы 0024 |
+| `API-ST96/handlers/packages.ts` | отдавать `price`, `currency`, `sort_order` | корзина и сайт считают по серверу |
+| `st96_leads_bot/bot/bot.ts` | ветка `cab_<token>` → `linkCabinetTelegram` | завершение регистрации |
+| `API-ST96/handlers/jobs.ts` | sweep `pending_activation → active`; `pending_payment → expired`; автопродление за 7 дней; постановка писем/рендера в очередь | периоды, заказы, автопродление |
 | `crm/server/docs/templates.ts`, `crm/server/docs/render.ts`, `api/render-docs.ts` | шаблоны и PDF-рендер, загрузка в Storage, статус `issued` | автоматические счёт/акт/чек |
 | `crm/server/mail/templates.ts`, `crm/server/mail/outbox.ts`, `api/mail.ts` | очередь и отправка писем через mail.ru SMTP | email-уведомления |
 | `site/src/pages/Privacy.tsx`, `PrivacyEn.tsx`, новые `Offer.tsx`/`OfferEn.tsx`, `Footer.tsx` | правки политики и оферта, ссылки в футере | юридические тексты |
 | `site/src/cabinet/i18n.ts`, `site/src/App.tsx`, `site/src/components/layout/Header.tsx` | словари RU/EN, маршруты `/en/cabinet/*`, переключатель языка | EN-версия |
-| `crm/api/cabinet-admin.ts` | `order_attach_project`: создать/привязать `client_project`, выставить `orders.project_id`; `order_confirm_payment` требует проект для пакета | покупка пакета при 0 проектов |
+| `API-ST96/handlers/cabinet-admin.ts` | `order_attach_project`: создать/привязать `client_project`, выставить `orders.project_id`; `order_confirm_payment` требует проект для пакета | покупка пакета при 0 проектов |
 | `crm/admin/pages/support/SupportPage.tsx` | вкладки «Заказы», «Документы»; блок «Личный кабинет» в карточке клиента; поля проекта `title/domain/public_url/platform` | работа админа |
 | `site/src/App.tsx`, `site/src/lib/auth.ts`, `site/src/lib/cabinetApi.ts`, `site/src/components/sections/Pricing.tsx`, шапка | маршруты `/cabinet/*`, Supabase Auth Google, CTA «в корзину», чип кредитов | клиентская часть |
-| `crm/api/lead.ts` → `crm/server/leads/notify.ts` | вынести `sendLeadNotification`, использовать в checkout | уведомление в группу без внутреннего HTTP |
+| `API-ST96/handlers/lead.ts` → `crm/server/leads/notify.ts` | вынести `sendLeadNotification`, использовать в checkout | уведомление в группу без внутреннего HTTP |
 
 ---
 

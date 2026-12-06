@@ -1,0 +1,204 @@
+// Действия кабинета клиента по продукту Sale AI-агента. Вызываются из /api/cabinet
+// (cookie-сессия), поэтому client_id всегда известен и чужие агенты недоступны.
+
+import type { CabinetProductDetail } from '../../shared/saleAgent'
+import { agentSecret, deliverLead } from './delivery'
+import { logTechError } from './errors'
+import { ensureAgentsForClient, ensureAgentForProject } from './provision'
+import { getProduct, listProducts } from './products'
+import {
+  embedSnippet,
+  hasTelegramSecret,
+  hasWebhookSecret,
+  normalizeConfig,
+  normalizeDelivery,
+  normalizeSiteUrl,
+} from './settings'
+import { sealConfig } from '../paymentSecrets'
+
+type Db = any
+
+export class CabinetError extends Error {
+  code: string
+  status: number
+  constructor(code: string, status: number, message: string) {
+    super(message)
+    this.code = code
+    this.status = status
+  }
+}
+
+type AgentRow = {
+  id: string
+  client_id: string
+  project_id: string | null
+  name: string | null
+  site_url: string | null
+  status: string
+  public_key: string
+  config: unknown
+  delivery: unknown
+  secrets_enc: Record<string, unknown> | null
+  knowledge_text: string | null
+}
+
+async function loadAgent(db: Db, clientId: string, agentId: string): Promise<AgentRow> {
+  if (!agentId || !/^[0-9a-f-]{36}$/i.test(agentId)) throw new CabinetError('bad_request', 400, 'id is required')
+  const { data } = await db
+    .from('sale_agents')
+    .select('id, client_id, project_id, name, site_url, status, public_key, config, delivery, secrets_enc, knowledge_text')
+    .eq('id', agentId)
+    .eq('client_id', clientId)
+    .maybeSingle()
+  if (!data) throw new CabinetError('product_not_found', 404, 'Product not found')
+  return data as AgentRow
+}
+
+/** Создаём экземпляры для всех оплаченных проектов клиента — без участия админа. */
+export async function listProductsResponse(db: Db, clientId: string): Promise<{ products: Awaited<ReturnType<typeof listProducts>> }> {
+  await ensureAgentsForClient(db, clientId)
+  return { products: await listProducts(db, clientId) }
+}
+
+export async function productResponse(db: Db, clientId: string, agentId: string): Promise<{ product: CabinetProductDetail }> {
+  const agent = await loadAgent(db, clientId, agentId)
+  await ensureAgentForProject(db, agent.project_id)
+  const product = await getProduct(db, clientId, agentId)
+  if (!product) throw new CabinetError('product_not_found', 404, 'Product not found')
+  return { product }
+}
+
+const clip = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, max) : '')
+
+type SaveBody = {
+  id?: string
+  site_url?: unknown
+  knowledge_text?: unknown
+  config?: unknown
+  delivery?: unknown
+  secrets?: { telegram_bot_token?: unknown; webhook_secret?: unknown }
+  clear_secrets?: unknown
+}
+
+export async function productSaveResponse(db: Db, clientId: string, body: SaveBody): Promise<{ product: CabinetProductDetail }> {
+  const agent = await loadAgent(db, clientId, typeof body.id === 'string' ? body.id : '')
+  const patch: Record<string, unknown> = {}
+
+  if (body.site_url !== undefined) {
+    const site = body.site_url === null || body.site_url === '' ? null : normalizeSiteUrl(body.site_url)
+    if (body.site_url !== null && body.site_url !== '' && !site) throw new CabinetError('invalid_url', 422, 'Укажите адрес сайта')
+    patch.site_url = site
+  }
+  if (body.knowledge_text !== undefined) {
+    patch.knowledge_text = clip(body.knowledge_text, 20000) || null
+  }
+  if (body.config !== undefined) {
+    const prev = normalizeConfig(agent.config, null)
+    patch.config = normalizeConfig(body.config, prev)
+  }
+  if (body.delivery !== undefined) {
+    const prev = normalizeDelivery(agent.delivery, null)
+    const next = normalizeDelivery(body.delivery, prev)
+    // Включённый канал должен быть реально настроен: иначе заявки молча теряются.
+    if (next.email.enabled && !next.email.addresses.length) throw new CabinetError('email_required', 422, 'Добавьте хотя бы один email')
+    if (next.telegram.enabled && !next.telegram.chat_id) throw new CabinetError('telegram_chat_required', 422, 'Укажите chat_id')
+    patch.delivery = next
+  }
+
+  const secretsPatch: Record<string, unknown> = { ...(agent.secrets_enc ?? {}) }
+  const clear = Array.isArray(body.clear_secrets) ? body.clear_secrets.filter((x): x is string => typeof x === 'string') : []
+  for (const name of clear) {
+    if (name === 'telegram_bot_token' || name === 'webhook_secret') delete secretsPatch[name]
+  }
+  const incoming: [string, unknown][] = [
+    ['telegram_bot_token', body.secrets?.telegram_bot_token],
+    ['webhook_secret', body.secrets?.webhook_secret],
+  ]
+  const toSeal = incoming.filter(([, v]) => typeof v === 'string' && (v as string).trim().length >= 10)
+  if (toSeal.length) {
+    const secret = agentSecret()
+    if (!secret) {
+      await logTechError(db, { level: 'error', scope: 'secrets', code: 'secrets_not_configured', message: 'Нет AGENT_SECRET/PAYMENTS_SECRET', client_id: agent.client_id, agent_id: agent.id })
+      throw new CabinetError('secrets_not_configured', 503, 'Сохранение ключей временно недоступно')
+    }
+    for (const [name, value] of toSeal) {
+      if (name === 'telegram_bot_token' && !/^\d{5,}:[A-Za-z0-9_-]{20,}$/.test((value as string).trim())) {
+        throw new CabinetError('invalid_telegram_token', 422, 'Токен бота выглядит неправильно')
+      }
+      secretsPatch[name] = await sealConfig({ value: (value as string).trim() }, secret)
+    }
+  }
+  if (JSON.stringify(secretsPatch) !== JSON.stringify(agent.secrets_enc ?? {})) patch.secrets_enc = secretsPatch
+
+  // Включённый Telegram без сохранённого токена — не ошибка сохранения доставки, но подсветим статусом.
+  const delivery = (patch.delivery ?? agent.delivery) as { telegram?: { enabled?: boolean } } | null
+  if (delivery?.telegram?.enabled && !secretsPatch.telegram_bot_token) {
+    throw new CabinetError('telegram_token_required', 422, 'Вставьте токен бота, чтобы включить Telegram')
+  }
+
+  if (Object.keys(patch).length) {
+    const { error } = await db.from('sale_agents').update(patch).eq('id', agent.id).eq('client_id', clientId)
+    if (error) throw new CabinetError('save_failed', 500, 'Не удалось сохранить настройки')
+  }
+  const product = await getProduct(db, clientId, agent.id)
+  if (!product) throw new CabinetError('product_not_found', 404, 'Product not found')
+  return { product }
+}
+
+export async function productKeyRotateResponse(db: Db, clientId: string, agentId: string): Promise<{ public_key: string; embed_snippet: string; product: CabinetProductDetail }> {
+  const agent = await loadAgent(db, clientId, agentId)
+  const key = 'sa_' + Array.from(crypto.getRandomValues(new Uint8Array(16))).map((b) => b.toString(16).padStart(2, '0')).join('')
+  const { error } = await db.from('sale_agents').update({ public_key: key }).eq('id', agent.id).eq('client_id', clientId)
+  if (error) throw new CabinetError('rotate_failed', 500, 'Не удалось перевыпустить ключ')
+  await logTechError(db, { level: 'info', scope: 'install', code: 'key_rotated', message: 'Клиент перевыпустил публичный ключ', client_id: clientId, agent_id: agent.id })
+  const product = await getProduct(db, clientId, agent.id)
+  if (!product) throw new CabinetError('product_not_found', 404, 'Product not found')
+  return { public_key: key, embed_snippet: embedSnippet(key, product.config.lang), product }
+}
+
+/** Тестовая заявка: проверяем каналы доставки, не дожидаясь реального клиента. */
+export async function productTestLeadResponse(db: Db, clientId: string, agentId: string, channel?: string): Promise<{ results: { channel: string; status: string; error?: string }[] }> {
+  const agent = await loadAgent(db, clientId, agentId)
+  const channels = channel === 'email' || channel === 'telegram' || channel === 'webhook' ? [channel] : undefined
+  const lead = {
+    // без фиктивного uuid: журнал доставки пишет lead_id = null
+    id: null,
+    name: 'Тестовая заявка',
+    contact_text: 'Проверка настроек из кабинета',
+    context: 'Это тестовая заявка из кабинета ST96. Подтверждает, что заявки с сайта приходят на этот канал.',
+    source_page: agent.site_url ?? 'https://st96.by/cabinet',
+    created_at: new Date().toISOString(),
+  }
+  const results = await deliverLead(db, {
+    id: agent.id,
+    client_id: agent.client_id,
+    name: agent.name,
+    site_url: agent.site_url,
+    delivery: normalizeDelivery(agent.delivery, null),
+    secrets_enc: agent.secrets_enc,
+  }, lead, channels ? { channels: channels as ('email' | 'telegram' | 'webhook')[] } : {})
+  if (!results.length) throw new CabinetError('no_channels', 422, 'Сначала настройте хотя бы один канал доставки')
+  return { results: results.map((r) => ({ channel: r.channel, status: r.status, ...(r.error ? { error: r.error } : {}) })) }
+}
+
+export async function productStatusResponse(db: Db, clientId: string, agentId: string, status: string): Promise<{ product: CabinetProductDetail }> {
+  if (status !== 'active' && status !== 'paused') throw new CabinetError('bad_request', 400, 'status must be active or paused')
+  const agent = await loadAgent(db, clientId, agentId)
+  if (status === 'active') {
+    const { data: periods } = await db
+      .from('package_periods')
+      .select('id, period_end, status')
+      .eq('project_id', agent.project_id)
+      .eq('status', 'active')
+      .gt('period_end', new Date().toISOString())
+      .limit(1)
+    if (!periods?.length) throw new CabinetError('period_required', 422, 'Пакет агента не активен — продлите или смените тариф')
+  }
+  const { error } = await db.from('sale_agents').update({ status }).eq('id', agent.id).eq('client_id', clientId)
+  if (error) throw new CabinetError('save_failed', 500, 'Не удалось изменить статус')
+  const product = await getProduct(db, clientId, agent.id)
+  if (!product) throw new CabinetError('product_not_found', 404, 'Product not found')
+  return { product }
+}
+
+export { hasTelegramSecret, hasWebhookSecret }

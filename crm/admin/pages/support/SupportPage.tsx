@@ -74,7 +74,7 @@ function ProjectsTab() {
   const [editing, setEditing] = useState<Partial<ClientProjectRow> & { client_id: string; system_prompt: string } | null>(null)
   const [msg, setMsg] = useState('')
   // Реальные папки на сервере. Админка живёт на Vercel и диск сервера не видит, поэтому индекс
-  // сканирует worker поддержки (crm/server/support/workspaceFolders.ts) и кладёт в app_settings.
+  // сканирует worker поддержки (st96_leads_bot/Support-agent/workspaceFolders.ts) и кладёт в app_settings.
   const [folders, setFolders] = useState<WorkspaceFolderIndex | null>(null)
   const applyFolders = (idx: WorkspaceFolderIndex | null) => { if (idx) setFolders(idx) }
   const loadFolders = async () => applyFolders(await fetchWorkspaceFolders())

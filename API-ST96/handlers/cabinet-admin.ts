@@ -1,8 +1,10 @@
 /// <reference types="node" />
 import { createClient } from '@supabase/supabase-js'
+import { ensureAgentForOrder } from '../../crm/server/saleAgent/provision.js'
 import { dbSchema } from '../../crm/server/env.js'
 import { requireAdmin, json } from '../../crm/server/adminAuth.js'
 import { paymentSummaryByOrder } from '../../crm/server/paymentSummary.js'
+import { buildModules } from '../../crm/server/cabinet/modules.js'
 
 export const config = { runtime: 'edge' }
 
@@ -69,6 +71,13 @@ export default async function handler(req: Request) {
       db.from('payments').select('id, status, amount_minor, currency, provider, paid_at, created_at, md_order_id, bank_status, error_code, error_message').eq('order_id', id).order('created_at', { ascending: false }),
     ])
     return json({ order, items: items ?? [], documents: docs ?? [], invoice: invoice ?? null, payments: payments ?? [] })
+  }
+
+  if (action === 'modules') {
+    if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405)
+    const clientId = new URL(req.url).searchParams.get('client_id') || ''
+    if (!clientId) return json({ error: 'client_id is required' }, 400)
+    return json({ modules: await buildModules(db, clientId) })
   }
 
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
@@ -138,7 +147,137 @@ export default async function handler(req: Request) {
             : 409
       return json({ error: result.error }, status)
     }
+    if (action === 'confirm_payment') await ensureAgentForOrder(db, orderId)
     return json(result)
+  }
+
+  // Ручное продление пакета Sale AI-агента: создаём заказ и счёт, оплату админ подтверждает
+  // обычным «Подтвердить оплату» (cabinet_confirm_payment активирует период и кредиты).
+  if (action === 'renew_agent') {
+    if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+    const body = (await req.json().catch(() => ({}))) as { agent_id?: string }
+    const agentId = typeof body.agent_id === 'string' ? body.agent_id : ''
+    if (!agentId) return json({ error: 'agent_id is required' }, 400)
+    const { data: agent } = await db.from('sale_agents').select('id, client_id, project_id, name').eq('id', agentId).maybeSingle()
+    if (!agent) return json({ error: 'agent_not_found' }, 404)
+    const projectId = (agent.project_id as string | null) ?? null
+    if (!projectId) return json({ error: 'project_required' }, 422)
+    const [{ data: period }, { data: project }] = await Promise.all([
+      db.from('package_periods').select('package_id').eq('project_id', projectId).eq('status', 'active')
+        .order('period_end', { ascending: false }).limit(1).maybeSingle(),
+      db.from('client_projects').select('package_id').eq('id', projectId).maybeSingle(),
+    ])
+    const packageId = period?.package_id ?? project?.package_id ?? null
+    if (!packageId) return json({ error: 'package_not_found' }, 422)
+    const { data: pkg } = await db.from('packages')
+      .select('id, title, price, currency, period, credits').eq('id', packageId).maybeSingle()
+    if (!pkg) return json({ error: 'package_not_found' }, 422)
+    // order_items.months допускает только 1 или 12 (CHECK 0049_annual_packages)
+    const months = pkg.period === 'year' ? 12 : 1
+    const amount = Number(pkg.price ?? 0)
+    const currency = (pkg.currency as string | null) ?? 'BYN'
+    const { data: inv, error: invErr } = await db.from('invoices').insert({
+      client_id: agent.client_id, project_id: projectId, kind: 'period',
+      amount, currency, status: 'sent', link_or_file: 'admin:renew',
+    }).select('id').single()
+    if (invErr || !inv) return json({ error: 'invoice_failed' }, 500)
+    const { data: order, error: orderErr } = await db.from('orders').insert({
+      client_id: agent.client_id, project_id: projectId, kind: 'renewal', payer_type: 'individual',
+      status: 'pending_payment', amount, currency, invoice_id: (inv as { id: string }).id,
+      buyer: {}, meta: { source: 'admin_manual_renewal', agent_id: agent.id },
+    }).select('id, number, amount, currency, status').single()
+    if (orderErr || !order) {
+      await db.from('invoices').delete().eq('id', (inv as { id: string }).id)
+      return json({ error: 'order_failed' }, 500)
+    }
+    const orderRow = order as { id: string; number: string; amount: number; currency: string; status: string }
+    const { error: itemErr } = await db.from('order_items').insert({
+      order_id: orderRow.id, kind: 'package', package_id: pkg.id, title: pkg.title,
+      unit_price: amount, quantity: 1, amount, months, meta: { project_id: projectId, months },
+    })
+    if (itemErr) {
+      await db.from('orders').delete().eq('id', orderRow.id)
+      await db.from('invoices').delete().eq('id', (inv as { id: string }).id)
+      return json({ error: 'items_failed' }, 500)
+    }
+    return json({ ok: true, order: orderRow })
+  }
+
+  if (action === 'project_rename') {
+    const projectId = typeof body.project_id === 'string' ? body.project_id : ''
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 120) : ''
+    if (!projectId || !title) return json({ error: 'project_id and title are required' }, 400)
+    const { data, error } = await db.from('client_projects').update({ title }).eq('id', projectId).select('id, title').maybeSingle()
+    if (error) return json({ error: 'rename_failed' }, 500)
+    if (!data) return json({ error: 'not_found' }, 404)
+    return json({ project: data })
+  }
+
+  if (action === 'period_extend') {
+    const periodId = typeof body.period_id === 'string' ? body.period_id : ''
+    const months = Number(body.months)
+    if (!periodId || !Number.isInteger(months) || months < 1 || months > 24) {
+      return json({ error: 'period_id and months (1..24) are required' }, 400)
+    }
+    const { data: p } = await db.from('package_periods').select('id, period_end').eq('id', periodId).maybeSingle()
+    if (!p) return json({ error: 'not_found' }, 404)
+    const next = new Date(String((p as { period_end: string }).period_end))
+    next.setMonth(next.getMonth() + months)
+    const { error } = await db.from('package_periods').update({ period_end: next.toISOString() }).eq('id', periodId)
+    if (error) return json({ error: 'extend_failed' }, 500)
+    return json({ ok: true, period_end: next.toISOString() })
+  }
+
+  if (action === 'credits_grant') {
+    const clientId = typeof body.client_id === 'string' ? body.client_id : ''
+    const projectId = typeof body.project_id === 'string' && body.project_id ? body.project_id : null
+    const credits = Number(body.credits)
+    if (!clientId || !Number.isInteger(credits) || credits <= 0 || credits > 100000) {
+      return json({ error: 'client_id and credits (>0) are required' }, 400)
+    }
+    const { data, error } = await db
+      .from('client_credit_topups')
+      .insert({ client_id: clientId, project_id: projectId, order_id: null, credits })
+      .select('id')
+      .single()
+    if (error) return json({ error: 'grant_failed' }, 500)
+    return json({ ok: true, id: (data as { id: string }).id })
+  }
+
+  if (action === 'module_pause' || action === 'module_resume') {
+    const projectId = typeof body.project_id === 'string' ? body.project_id : ''
+    if (!projectId) return json({ error: 'project_id is required' }, 400)
+    const { data: cur } = await db.from('client_projects').select('settings').eq('id', projectId).maybeSingle()
+    if (!cur) return json({ error: 'not_found' }, 404)
+    const prev = ((cur as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>
+    const next = { ...prev }
+    if (action === 'module_pause') next.paused = true
+    else delete next.paused
+    const { error } = await db.from('client_projects').update({ settings: next }).eq('id', projectId)
+    if (error) return json({ error: 'pause_failed' }, 500)
+    return json({ ok: true, paused: action === 'module_pause' })
+  }
+
+  if (action === 'document_requeue') {
+    const documentId = typeof body.document_id === 'string' ? body.document_id : ''
+    if (!documentId) return json({ error: 'document_id is required' }, 400)
+    const { data: doc } = await db.from('billing_documents').select('id, status').eq('id', documentId).maybeSingle()
+    if (!doc) return json({ error: 'not_found' }, 404)
+    if ((doc as { status: string }).status === 'void') return json({ error: 'document_void' }, 409)
+    const { error } = await db
+      .from('document_outbox')
+      .upsert({ document_id: documentId, status: 'queued', attempts: 0, last_error: null }, { onConflict: 'document_id' })
+    if (error) return json({ error: 'requeue_failed' }, 500)
+    return json({ ok: true })
+  }
+
+  if (action === 'document_void') {
+    const documentId = typeof body.document_id === 'string' ? body.document_id : ''
+    if (!documentId) return json({ error: 'document_id is required' }, 400)
+    const { error } = await db.from('billing_documents').update({ status: 'void' }).eq('id', documentId)
+    if (error) return json({ error: 'void_failed' }, 500)
+    await db.from('document_outbox').update({ status: 'failed', last_error: 'document_void' }).eq('document_id', documentId)
+    return json({ ok: true })
   }
 
   return json({ error: 'Unknown action' }, 404)

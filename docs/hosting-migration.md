@@ -1,10 +1,11 @@
 # Перенос публичной части ST96 на Hoster.by + регистрация в РБ
 
-> Статус: ПЛАН (согласовать с владельцем → реализация фазами).
-> Дата: 2026-12-02. Автор: Lead.
+> Статус: Фазы 0–2 и 4 выполнены (2026-12-05): статика на VPS Hoster.by, `/api/*` — скрытый origin
+> Vercel за nginx-прокси. Фаза 3 — ядро выполнено, остаток — кастомный домен Supabase `auth.st96.by`
+> (см. §8–§9). Дата: 2026-12-05. Автор: Lead.
 > Основано на: `docs/SECURITY.md` (требование №2 «нельзя понять, что подключены Supabase и Vercel»),
 > `docs/security-implementation.md` (Фаза 1 сделана, Фаза 2 не начата), `docs/payments.md` (эквайринг Альфа-Банк),
-> `docs/STRUCTURE.md` + `vercel.json` + `vite.config.ts` (сборка и роутинг).
+> `docs/STRUCTURE.md` + `vercel.json` + `vite.config.ts` (сборка, деплой и API-only).
 
 ## 0. Цель
 
@@ -21,17 +22,18 @@
 
 - **Сборка одна** (`vite.config.ts`): `dist/index.html` (сайт), `dist/admin/index.html` (админка),
   `dist/book/index.html` (запись). `site/public` → статика/шрифты/видео/каталог.
-- **Статика и API сейчас на Vercel**: `vercel.json` делает SPA-rewrite (`/admin` → `admin/index.html`,
-  всё остальное → `index.html`) и выставляет security-заголовки.
+- **Статика уже на VPS, API — на Vercel**: `dist/` (сайт, `/admin`, `/book`) раздаёт nginx на
+  Hoster.by (`/var/www/st96.by`, выкладка `scripts/deploy-static.sh`); `vercel.json` собирает и
+  обслуживает только `/api/*` (без SPA-rewrite и без статической сборки сайта).
 - **`/api/*`** — Vercel edge-функции (`api/*.ts` → `API-ST96/handlers/*.ts`): auth, cabinet, pay,
   pay-callback, lead, booking, mail, jobs, sale-agent, agent-core, `*-admin`, status, geo и вебхук бота.
   Ходят в Supabase по `service_role`; это **не** статика, на обычном shared-hosting не работает.
 - **Supabase**: БД + Auth + Storage + `pg_cron`/`pg_net`.
 - **Скрытие от публичного сайта сделано** (security-implementation.md, Фаза 1): клиентский сайт не
   ходит в Supabase, куки-сессия `st96_sid`, в бандле сайта нет `supabase`/anon-ключа.
-- **Осталось скрыть**: админка всё ещё ходит в Supabase напрямую (`crm/admin/supabase.ts` → PostgREST),
-  заголовки Vercel (`server`, `via`, `x-vercel-*`), `*.vercel.app`, OAuth-редирект Google показывает
-  `*.supabase.co`.
+- **Осталось**: кастомный домен Supabase `auth.st96.by`, чтобы OAuth-редирект Google не показывал
+  `*.supabase.co` (и, опционально, убрать `crm` из Exposed schemas); полный уход с Vercel — только
+  как Фаза B. Админка уже ходит через `/api/admin-db` и `/api/admin-storage`, не в PostgREST напрямую.
 
 ## 2. Ключевое решение: топология
 
@@ -43,10 +45,10 @@
         ▼
    Hoster.by VPS (nginx, BY-IP)
    ├─ статика: dist/* (сайт, /admin, /book) + SPA-fallback
-   ├─ /api/*, /book, вебхук бота → proxy_pass → Vercel origin (скрытый домен + secret-заголовок)
+   ├─ /api/* и вебхук бота → proxy_pass → Vercel origin (скрытый домен + secret-заголовок)
    │    • proxy_hide_header: server, via, x-vercel-id, x-vercel-cache, x-vercel-*
    │    • проброс реального IP клиента (X-Forwarded-For)
-   └─ TLS Let's Encrypt, HSTS, security-заголовки из vercel.json
+   └─ TLS Let's Encrypt, HSTS, security-заголовки (`scripts/nginx/st96-headers.conf`)
         │  (HTTPS, только с IP Hoster.by + shared-secret)
         ▼
    Vercel (API-only, скрыт) ──► Supabase (кастомный домен auth.st96.by)
@@ -60,6 +62,9 @@ Hoster.by VPS. Больше работы (портировать edge-функц
 cron и вебхук бота); делать только если владелец решит полностью отказаться от Vercel.
 
 ## 2.1 Факт по тарифу (ревизия 2026-12-02)
+
+> **Устарело:** ниже — проверка shared-тарифа, от которого отказались. В итоге взят **VPS**
+> (Debian 12, root, nginx) и Фаза A выполнена — факт в §8. Раздел оставлен как история решения.
 
 Выбранный «Облачный хостинг» Hoster.by — это **shared-хостинг**, не VPS. Проверено по SSH
 (`87.232.64.173`, `h223242`): CloudLinux + CageFS, Apache + PHP 8.0.30, домен `st96.by` уже привязан
@@ -114,7 +119,7 @@ cron и вебхук бота); делать только если владел�
 
 ### Фаза 1 — Статика на Hoster.by (без переключения DNS)
 - `npm run build` → `dist/`.
-- nginx-конфиг, воспроизводящий `vercel.json`:
+- nginx-конфиг (при переносе воспроизводил поведение старого `vercel.json`):
   - SPA-fallback: `/admin` и `/admin/*` → `admin/index.html`; `/book` → `book/index.html`;
     остальное без расширения → `index.html`; с расширением → файл из `dist`.
   - заголовки: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`,
@@ -175,21 +180,26 @@ cron и вебхук бота); делать только если владел�
 
 ## 5. Чек-лист «снаружи не видно Supabase и Vercel»
 
-- [ ] `st96.by` резолвится в белорусский IP; GeoIP — BY.
-- [ ] Заголовки ответов без `server: Vercel`, `via`, `x-vercel-id`, `x-vercel-cache`, `x-vercel-*`.
-- [ ] В HTML/JS сайта и админки нет `supabase`, `supabase.co`, `rest/v1`, anon-ключа, `sb-` токена.
-- [ ] Нет запросов браузера на `*.supabase.co` и `*.vercel.app`.
+Статус на 2026-12-05 (подробности — §8); неотмеченные пункты — остаток Фазы 3.
+
+- [x] `st96.by` резолвится в белорусский IP; GeoIP — BY.
+- [x] Заголовки ответов без `server: Vercel`, `via`, `x-vercel-id`, `x-vercel-cache`, `x-vercel-*`.
+- [x] В HTML/JS сайта и админки нет `supabase`, `supabase.co`, `rest/v1`, anon-ключа, `sb-` токена.
+- [x] Нет запросов браузера на `*.supabase.co` и `*.vercel.app`.
 - [ ] OAuth/email-ссылки Supabase идут через `auth.st96.by` (не `*.supabase.co`).
-- [ ] `*.vercel.app` закрыт; origin пускает только IP Hoster.by + `X-Origin-Secret`.
+- [x] `*.vercel.app` закрыт; origin пускает только IP Hoster.by + `X-Origin-Secret`.
 - [ ] Ошибки наружу generic, без PostgREST/«schema»/названий таблиц.
-- [ ] `robots.txt`/`X-Robots-Tag` noindex на `/admin`, `/api`, `/auth`, `/cabinet`, `/book`.
+- [x] `robots.txt`/`X-Robots-Tag` noindex на `/admin`, `/api`, `/auth`, `/cabinet`, `/book`.
 
 ## 6. Риски и откат
 
 - **Главный риск** — сломать `/api` (оплата/вебхук/cron) при переключении DNS. Порядок: статика и
   прокси проверяются на временном поддомене/`Host` ДО переключения A-записи; DNS меняем последним.
-- **Откат Фазы 4**: вернуть A-запись на Vercel, статика продолжает работать на Vercel (deploy-пайплайн
-  не удаляем до конца приёмки).
+- **Откат статики**: перед выкладкой сохранять предыдущий `/var/www/st96.by` (или его `dist`);
+  при сбое вернуть каталог/повторить rsync. A-запись на Vercel — **не** откат статики: Vercel
+  теперь раздаёт только `/api/*` (см. `vercel.json`).
+- **Откат API**: предыдущий успешный деплой Vercel (alias/rollback в dashboard); статика на VPS
+  при этом не затрагивается.
 - **`/api/geo`** теряет страну посетителя (Vercel видит IP прокси) — решается GeoIP на nginx или
   дефолтом BY (см. Фазу 2).
 - **Админка без прямого Supabase** — поведенчески ничего не меняется для сотрудников, но это
@@ -199,10 +209,10 @@ cron и вебхук бота); делать только если владел�
 
 31 роут (обёртки `api/*.ts` ↔ обработчики `API-ST96/handlers/*.ts`):
 
-`admin-payments`, `admin-staff`, `agent-model`, `agent`, `analytics-admin`, `auth`, `booking-admin`,
-`booking`, `broadcast`, `cabinet-admin`, `cabinet-pdf`, `cabinet`, `catalog`, `client-log`,
-`email-templates`, `geo`, `ingest`, `jobs`, `lead-admin`, `lead`, `mail`, `packages`, `pay-callback`,
-`pay`, `sale-agent`, `send-template`, `status`, `telegram`, `translate`.
+`admin-db`, `admin-payments`, `admin-staff`, `admin-storage`, `agent-model`, `agent`, `analytics-admin`,
+`auth`, `booking-admin`, `booking`, `broadcast`, `cabinet-admin`, `cabinet-pdf`, `cabinet`, `catalog`,
+`client-log`, `email-templates`, `geo`, `ingest`, `jobs`, `lead-admin`, `lead`, `mail`, `packages`,
+`pay-callback`, `pay`, `sale-agent`, `send-template`, `status`, `telegram`, `translate`.
 
 Особые точки:
 - **Вебхук бота** — `/api/telegram` (уточнить путь webhook в настройках бота).

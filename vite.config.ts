@@ -13,7 +13,7 @@ const pages = {
 
 const hasExt = (url: string) => /\.[a-z0-9]+$/i.test(url.split('?')[0])
 
-// В разработке адреса /admin/... и /book отдают свои страницы, остальное — сайт (в проде это делает vercel.json)
+// В разработке адреса /admin/... и /book отдают свои страницы, остальное — сайт (в проде это делает nginx, скрипт scripts/nginx/st96-locations.conf)
 const devRoutes = (): Plugin => ({
   name: 'dev-routes',
   configureServer(server) {

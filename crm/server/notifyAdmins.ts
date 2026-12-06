@@ -1,6 +1,8 @@
 // Рассылка email-уведомлений администраторам (раздел «Права»). Кладём строки в crm.email_outbox —
 // их отправляет воркер /api/mail. Не должна ломать основной поток, поэтому все ошибки глотаем.
 
+import { resolveOrderLines, lineDisplayTitle } from './cabinet/orderLines.js'
+
 type Db = any
 
 const ADMIN = 'https://st96.by/admin'
@@ -33,8 +35,10 @@ async function facts(db: Db, orderId: string): Promise<{ order: OrderFacts | nul
   const client = o
     ? ((await db.from('clients').select('name, email, phone').eq('id', o.client_id).maybeSingle()).data ?? null) as ClientFacts | null
     : null
-  const { data: items } = await db.from('order_items').select('title').eq('order_id', orderId)
-  const titles = ((items ?? []) as { title: string | null }[]).map((i) => i.title).filter((t): t is string => !!t).join(', ')
+  const lines = await resolveOrderLines(db, orderId)
+  const titles = lines.length
+    ? lines.map((l) => lineDisplayTitle(l) + (l.credits ? ' (' + l.credits + ' кр.)' : '')).join('; ')
+    : '—'
   return { order: o, client, titles }
 }
 

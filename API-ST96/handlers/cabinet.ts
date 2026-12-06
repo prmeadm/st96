@@ -4,7 +4,19 @@ import { dbSchema } from '../../crm/server/env.js'
 import { readSession } from '../../crm/server/authSession.js'
 import { paymentSummaryByOrder, type PaymentSummary } from '../../crm/server/paymentSummary.js'
 import { notifyOrderCreated } from '../../crm/server/notifyAdmins.js'
+import { buildModules } from '../../crm/server/cabinet/modules.js'
+import { resolveOrderLines, lineDisplayTitle } from '../../crm/server/cabinet/orderLines.js'
 import { renderDocumentText, type DocFacts, type DocKind } from '../../crm/shared/cabinet/docText'
+import { OFFER_VERSION } from '../../crm/shared/offer.js'
+import {
+  CabinetError,
+  listProductsResponse,
+  productResponse,
+  productSaveResponse,
+  productKeyRotateResponse,
+  productTestLeadResponse,
+  productStatusResponse,
+} from '../../crm/server/saleAgent/cabinetActions.js'
 import type {
   CabinetBootstrap,
   CabinetDocument,
@@ -581,24 +593,35 @@ async function cartView(db: Db, clientId: string): Promise<CartView> {
     ? await db.from('client_projects').select('id, title').in('id', projectIds)
     : { data: [] as { id: string; title: string | null }[] }
   const titles = new Map(((projects ?? []) as { id: string; title: string | null }[]).map((p) => [p.id, p.title]))
-  // Английские названия позиций для /en/cabinet: тариф из crm.packages, услуга из crm.catalog_items.
+  // Единый источник: название и кредиты из Каталога (packages / catalog_items), snapshot — fallback.
   const packageIds = Array.from(new Set(rows.map((r) => r.package_id).filter((id): id is string => !!id)))
   const catalogIds = Array.from(new Set(rows.map((r) => r.catalog_item_id).filter((id): id is string => !!id)))
   const [{ data: pkgRows }, { data: catRows }] = await Promise.all([
-    packageIds.length ? db.from('packages').select('id, title_en').in('id', packageIds) : Promise.resolve({ data: [] }),
-    catalogIds.length ? db.from('catalog_items').select('id, title_en').in('id', catalogIds) : Promise.resolve({ data: [] }),
+    packageIds.length ? db.from('packages').select('id, title, title_en, credits').in('id', packageIds) : Promise.resolve({ data: [] }),
+    catalogIds.length ? db.from('catalog_items').select('id, title, title_en').in('id', catalogIds) : Promise.resolve({ data: [] }),
   ])
-  const titleEn = new Map<string, string | null>([
-    ...((pkgRows ?? []) as { id: string; title_en: string | null }[]).map((p) => [p.id, p.title_en] as [string, string | null]),
-    ...((catRows ?? []) as { id: string; title_en: string | null }[]).map((c) => [c.id, c.title_en] as [string, string | null]),
-  ])
-  const items = rows.map((r) => ({
-    ...r,
-    unit_price: Number(r.unit_price),
-    amount: Number(r.unit_price) * Number(r.quantity),
-    project_title: r.project_id ? titles.get(r.project_id) ?? null : null,
-    title_en: (r.kind === 'package' && r.package_id ? titleEn.get(r.package_id) : r.kind === 'service' && r.catalog_item_id ? titleEn.get(r.catalog_item_id) : null) ?? null,
-  }))
+  const pkgMap = new Map<string, { title: string; title_en: string | null; credits: number | null }>(
+    ((pkgRows ?? []) as any[]).map((p) => [p.id, p]),
+  )
+  const catMap = new Map<string, { title: string; title_en: string | null }>(
+    ((catRows ?? []) as any[]).map((c) => [c.id, c]),
+  )
+  const items = rows.map((r) => {
+    const pkg = r.package_id ? pkgMap.get(r.package_id) : null
+    const cat = r.catalog_item_id ? catMap.get(r.catalog_item_id) : null
+    const title = r.kind === 'package' ? (pkg?.title ?? r.title) : r.kind === 'service' ? (cat?.title ?? r.title) : r.title
+    const titleEn = r.kind === 'package' ? (pkg?.title_en ?? null) : r.kind === 'service' ? (cat?.title_en ?? null) : null
+    const credits = r.kind === 'package' ? (pkg?.credits != null ? Number(pkg.credits) : r.credits) : r.credits
+    return {
+      ...r,
+      title,
+      unit_price: Number(r.unit_price),
+      amount: Number(r.unit_price) * Number(r.quantity),
+      project_title: r.project_id ? titles.get(r.project_id) ?? null : null,
+      title_en: titleEn,
+      credits,
+    }
+  })
   return { items, total: items.reduce((s, i) => s + i.amount, 0), currency: items[0]?.currency || 'BYN' }
 }
 
@@ -894,6 +917,10 @@ export default async function handler(req: Request) {
     'document_url',
     'cart',
     'telegram_status',
+    'products',
+    'product',
+    'modules',
+    'cabinet_modules',
   ])
   if (readActions.has(action)) {
     if (req.method !== 'GET' && req.method !== 'POST') return json({ error: { code: 'method_not_allowed', message: 'Method not allowed' } }, 405)
@@ -917,6 +944,12 @@ export default async function handler(req: Request) {
       const profile = await loadProfile(db, user.id)
       if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
       return json(await summary(db, profile))
+    }
+
+    if (action === 'modules' || action === 'cabinet_modules') {
+      const profile = await loadProfile(db, user.id)
+      if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
+      return json({ modules: await buildModules(db, profile.client_id) })
     }
 
     if (action === 'profile') {
@@ -1222,15 +1255,26 @@ export default async function handler(req: Request) {
           return json({ error: { code: 'project_required', message: 'Choose a project for the package' } }, 409)
         }
         const months = Number(body.months) === 12 ? 12 : 1
-        // один пакет в корзине: новый заменяет прежний
-        await db.from('cart_items').delete().eq('client_id', clientId).eq('kind', 'package')
+        // Несколько пакетов допустимы (разные проекты). Дедуп по (package_id, project_id, months).
+        const pkgBase = db.from('cart_items').select('id')
+          .eq('client_id', clientId).eq('kind', 'package')
+          .eq('package_id', p.id).eq('months', months)
+        const { data: existingPkg } = projectId
+          ? await pkgBase.eq('project_id', projectId).maybeSingle()
+          : await pkgBase.is('project_id', null).maybeSingle()
+        const pkgTitle = months === 12 ? p.title + ' · год' : p.title
+        const pkgPrice = packageAmount(Number(p.price), months)
+        if (existingPkg) {
+          await db.from('cart_items').update({ title: pkgTitle, unit_price: pkgPrice }).eq('id', (existingPkg as { id: string }).id)
+          return json(await cartView(db, clientId))
+        }
         const { error } = await db.from('cart_items').insert({
           client_id: clientId,
           kind: 'package',
           package_id: p.id,
           project_id: projectId,
-          title: months === 12 ? p.title + ' · год' : p.title,
-          unit_price: packageAmount(Number(p.price), months),
+          title: pkgTitle,
+          unit_price: pkgPrice,
           currency: p.currency || 'BYN',
           quantity: 1,
           months,
@@ -1260,16 +1304,24 @@ export default async function handler(req: Request) {
           }
         }
         if (!title) return json({ error: { code: 'bad_request', message: 'slug or title is required' } }, 400)
-        if (catalogItemId) {
-          await db.from('cart_items').delete().eq('client_id', clientId).eq('kind', 'service').eq('catalog_item_id', catalogItemId)
-        } else {
-          await db.from('cart_items').delete().eq('client_id', clientId).eq('kind', 'service').eq('title', title).is('catalog_item_id', null)
+        // Услуги можно покупать несколько раз под разные проекты. Дедуп по (catalog_item_id|title, project_id).
+        const svcBase = db.from('cart_items').select('id')
+          .eq('client_id', clientId).eq('kind', 'service')
+        const svcQ = catalogItemId
+          ? svcBase.eq('catalog_item_id', catalogItemId)
+          : svcBase.eq('title', title).is('catalog_item_id', null)
+        const { data: existingSvc } = projectId
+          ? await svcQ.eq('project_id', projectId).maybeSingle()
+          : await svcQ.is('project_id', null).maybeSingle()
+        if (existingSvc) {
+          await db.from('cart_items').update({ title, unit_price: price }).eq('id', (existingSvc as { id: string }).id)
+          return json(await cartView(db, clientId))
         }
         const { error } = await db.from('cart_items').insert({
           client_id: clientId,
           kind: 'service',
           catalog_item_id: catalogItemId,
-          project_id: null,
+          project_id: projectId,
           title,
           unit_price: price,
           currency: 'BYN',
@@ -1284,6 +1336,17 @@ export default async function handler(req: Request) {
         return json({ error: { code: 'bad_request', message: 'credits must be an integer between 100 and 10000' } }, 400)
       }
       const rate = await topupRate(db)
+      // Дедуп по (credits, project_id): повторное добавление увеличивает количество.
+      const tlBase = db.from('cart_items').select('id, quantity')
+        .eq('client_id', clientId).eq('kind', 'topup').eq('credits', creditsCount)
+      const { data: existingTl } = projectId
+        ? await tlBase.eq('project_id', projectId).maybeSingle()
+        : await tlBase.is('project_id', null).maybeSingle()
+      if (existingTl) {
+        const qty = Math.min(10, Number((existingTl as { quantity: number }).quantity || 1) + 1)
+        await db.from('cart_items').update({ quantity: qty }).eq('id', (existingTl as { id: string }).id)
+        return json(await cartView(db, clientId))
+      }
       const { error } = await db.from('cart_items').insert({
         client_id: clientId,
         kind: 'topup',
@@ -1333,11 +1396,10 @@ export default async function handler(req: Request) {
       if (packageItem && !projectId && (await clientHasProjects(db, profile.client_id))) {
         return json({ error: { code: 'project_required', message: 'Choose a project for the package' } }, 409)
       }
-      // Все позиции с проектом должны относиться к одному проекту.
+      // Заказ может содержать несколько проектов. orders.project_id заполняем,
+      // только если все позиции относятся к одному проекту (для совместимости).
       const projectIds = Array.from(new Set(cart.items.map((i) => i.project_id).filter((id): id is string => !!id)))
-      if (projectIds.length > 1 || (projectIds.length === 1 && projectId && projectIds[0] !== projectId)) {
-        return json({ error: { code: 'project_mismatch', message: 'All cart items must belong to one project' } }, 409)
-      }
+      const orderProjectId = projectIds.length === 1 ? projectIds[0] : null
 
       // Пересчёт по актуальным ценам: старые цены в корзине не оплачиваем.
       const priceChanges: { title: string; old_price: number; new_price: number }[] = []
@@ -1367,42 +1429,52 @@ export default async function handler(req: Request) {
 
       const total = cart.items.reduce((s, i) => s + Number(i.unit_price) * Number(i.quantity), 0)
 
-      if (projectId) {
-        const { count: openCount } = await db
-          .from('orders')
-          .select('id', { count: 'exact', head: true })
-          .eq('client_id', profile.client_id)
-          .eq('project_id', projectId)
-          .eq('status', 'pending_payment')
-        if ((openCount ?? 0) > 0) {
-          return json({ error: { code: 'order_exists', message: 'There is already an open order for this project' } }, 409)
-        }
-      }
-
       const buyer = (typeof body.buyer === 'object' && body.buyer ? body.buyer : {}) as Record<string, unknown>
       const maxLen = (v: unknown, n: number) => typeof v === 'string' ? v.trim().slice(0, n) : ''
       if (payerType === 'legal') {
         const { data: clientRaw } = await db
           .from('clients')
-          .select('legal_name, unp, legal_address, bank_details')
+          .select('legal_name, unp, legal_address, bank_details, iban, bic, bank_name, contact_position, contact_name')
           .eq('id', profile.client_id)
           .maybeSingle()
         const c = (clientRaw || {}) as Record<string, unknown>
         const legalName = maxLen(buyer.legal_name || c.legal_name, 200)
         const unp = maxLen(buyer.unp || c.unp, 9)
         const address = maxLen(buyer.legal_address || c.legal_address, 500)
+        // Структурированные банковские реквизиты (для счёта/акта) + свободный текст как fallback.
+        const iban = maxLen(buyer.iban || c.iban, 34).replace(/\s+/g, '').toUpperCase()
+        const bic = maxLen(buyer.bic || c.bic, 11).replace(/\s+/g, '').toUpperCase()
+        const bankName = maxLen(buyer.bank_name || c.bank_name, 200)
         const bank = maxLen(buyer.bank_details || c.bank_details, 500)
-        if (!legalName || !/^\d{9}$/.test(unp) || !address || !bank) {
-          return json({ error: { code: 'legal_requisites_required', message: 'Fill legal name, UNP, address and bank details' } }, 422)
+        const contactPosition = maxLen(buyer.contact_position || c.contact_position, 120)
+        const contactName = maxLen(buyer.contact_name || c.contact_name, 120)
+        const hasStructured = /^BY[0-9A-Z]{2}[0-9A-Z]{4}[0-9A-Z]{4}[0-9A-Z]{4}[0-9A-Z]{4}[0-9A-Z]{4}[0-9A-Z]{4}[0-9A-Z]{4}$/.test(iban)
+          && /^[A-Z0-9]{8,11}$/.test(bic) && !!bankName
+        if (!legalName || !/^\d{9}$/.test(unp) || !address || (!bank && !hasStructured) || !contactPosition || !contactName) {
+          return json({ error: { code: 'legal_requisites_required', message: 'Fill legal name, UNP, address, bank details and the responsible person (position, full name)' } }, 422)
         }
         buyer.legal_name = legalName
         buyer.unp = unp
         buyer.legal_address = address
-        buyer.bank_details = bank
-        const legalRes = await db
-          .from('clients')
-          .update({ client_kind: 'legal', legal_name: legalName, unp, legal_address: address, bank_details: bank })
-          .eq('id', profile.client_id)
+        buyer.bank_details = bank || [bankName, bic, iban].filter(Boolean).join(', ')
+        if (iban) buyer.iban = iban
+        if (bic) buyer.bic = bic
+        if (bankName) buyer.bank_name = bankName
+        buyer.contact_position = contactPosition
+        buyer.contact_name = contactName
+        const legalPatch: Record<string, unknown> = {
+          client_kind: 'legal',
+          legal_name: legalName,
+          unp,
+          legal_address: address,
+          bank_details: buyer.bank_details,
+        }
+        if (iban) legalPatch.iban = iban
+        if (bic) legalPatch.bic = bic
+        if (bankName) legalPatch.bank_name = bankName
+        legalPatch.contact_position = contactPosition
+        legalPatch.contact_name = contactName
+        const legalRes = await db.from('clients').update(legalPatch).eq('id', profile.client_id)
         if (legalRes.error) return json({ error: { code: 'profile_save_failed', message: 'Could not save legal requisites' } }, 500)
       }
 
@@ -1417,9 +1489,10 @@ export default async function handler(req: Request) {
         .from('orders')
         .insert({
           client_id: profile.client_id,
-          project_id: projectId,
+          project_id: orderProjectId,
           kind,
           payer_type: payerType,
+          offer_version: OFFER_VERSION,
           status: 'pending_payment',
           amount: total,
           currency: cart.currency,
@@ -1432,6 +1505,7 @@ export default async function handler(req: Request) {
               amount: i.amount,
               credits: i.credits,
               package_id: i.package_id,
+              project_id: i.project_id,
               months: i.months,
             })),
           },
@@ -1455,12 +1529,30 @@ export default async function handler(req: Request) {
       }
 
       const order = created as { id: string; number: string; amount: number; currency: string; status: string; expires_at: string; created_at: string }
+
+      // Аудит акцепта оферты: фиксируем версию, которую клиент принял при оформлении заказа.
+      // Оплата фиксируется отдельно триггером orders_log_offer_acceptance (source='payment').
+      try {
+        const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim().slice(0, 80) || null
+        const ua = req.headers.get('user-agent')?.slice(0, 300) || null
+        await db.from('offer_acceptances').insert({
+          client_id: profile.client_id,
+          order_id: order.id,
+          offer_version: OFFER_VERSION,
+          payer_type: payerType,
+          source: 'checkout',
+          ip,
+          user_agent: ua,
+        })
+      } catch {
+        // аудит не должен блокировать оформление
+      }
       let invoiceId: string | null = null
       let leadId: string | null = null
       let emailId: string | null = null
       let oldAutoRenew: boolean | null = null
-      if (projectId) {
-        const { data: pr } = await db.from('client_projects').select('auto_renew').eq('id', projectId).eq('client_id', profile.client_id).maybeSingle()
+      if (orderProjectId) {
+        const { data: pr } = await db.from('client_projects').select('auto_renew').eq('id', orderProjectId).eq('client_id', profile.client_id).maybeSingle()
         oldAutoRenew = (pr as { auto_renew?: boolean } | null)?.auto_renew ?? null
       }
 
@@ -1471,8 +1563,8 @@ export default async function handler(req: Request) {
         if (leadId) await db.from('leads').delete().eq('id', leadId)
         if (invoiceId) await db.from('invoices').delete().eq('id', invoiceId)
         await db.from('orders').delete().eq('id', order.id)
-        if (projectId && oldAutoRenew !== null) {
-          await db.from('client_projects').update({ auto_renew: oldAutoRenew }).eq('id', projectId).eq('client_id', profile.client_id)
+        if (orderProjectId && oldAutoRenew !== null) {
+          await db.from('client_projects').update({ auto_renew: oldAutoRenew }).eq('id', orderProjectId).eq('client_id', profile.client_id)
         }
       }
 
@@ -1489,6 +1581,7 @@ export default async function handler(req: Request) {
             unit_price: i.unit_price,
             quantity: i.quantity,
             amount: i.amount,
+            project_id: i.project_id,
             meta: { project_id: i.project_id, months: i.months },
           })),
         )
@@ -1499,7 +1592,7 @@ export default async function handler(req: Request) {
           .from('invoices')
           .insert({
             client_id: profile.client_id,
-            project_id: projectId,
+            project_id: orderProjectId,
             kind: invoiceKind,
             amount: order.amount,
             currency: order.currency,
@@ -1555,23 +1648,30 @@ export default async function handler(req: Request) {
         const leadOrderRes = await db.from('orders').update({ lead_id: leadId }).eq('id', order.id)
         if (leadOrderRes.error) throw new Error('lead_link_failed')
 
+        // Единый источник: наименование из Каталога/пакета, цена и кредиты — не snapshot.
+        const orderLines = await resolveOrderLines(db, order.id)
+        const fmtNum = (n: number) => new Intl.NumberFormat('ru-RU').format(n)
+        const lineText = (l: (typeof orderLines)[number]) =>
+          lineDisplayTitle(l) + ' — ' + fmtNum(l.amount) + ' ' + order.currency + (l.credits ? ' · ' + fmtNum(l.credits) + ' кредитов' : '')
+        const itemsText = orderLines.map(lineText).join('\n')
+        const itemsHtml = orderLines.map(lineText).map((s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')).join('<br>')
         const emailRes = await db.from('email_outbox').insert({
           client_id: profile.client_id,
           to_email: profile.email,
           template: 'order_created',
           status: profile.email ? 'queued' : 'skipped',
-          payload: { order_id: order.id, order_number: order.number, amount: order.amount, currency: order.currency },
+          payload: { order_id: order.id, order_number: order.number, amount: order.amount, currency: order.currency, items_text: itemsText, items_html: itemsHtml },
         }).select('id').single()
         if (emailRes.error || !emailRes.data) throw new Error('email_failed')
         emailId = (emailRes.data as { id: string }).id
         // Уведомляем администраторов о новой заявке (email со ссылкой и деталями).
         await notifyOrderCreated(db, order.id)
 
-        if (typeof body.auto_renew === 'boolean' && projectId) {
+        if (typeof body.auto_renew === 'boolean' && orderProjectId) {
           const renewRes = await db
             .from('client_projects')
             .update({ auto_renew: body.auto_renew, auto_renew_changed_at: new Date().toISOString() })
-            .eq('id', projectId)
+            .eq('id', orderProjectId)
             .eq('client_id', profile.client_id)
           if (renewRes.error) throw new Error('auto_renew_failed')
         }
@@ -1624,6 +1724,79 @@ export default async function handler(req: Request) {
         .eq('id', projectId)
         .eq('client_id', profile.client_id)
       return json({ project_id: projectId, auto_renew: body.enabled })
+    }
+
+    if (action === 'project_rename') {
+      const profile = await loadProfile(db, user.id)
+      if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+      const projectId = typeof body.project_id === 'string' ? body.project_id : ''
+      const title = typeof body.title === 'string' ? body.title.trim().slice(0, 120) : ''
+      if (!projectId || !title) {
+        return json({ error: { code: 'bad_request', message: 'project_id and title are required' } }, 400)
+      }
+      if (!(await assertProject(db, profile.client_id, projectId))) {
+        return json({ error: { code: 'project_forbidden', message: 'Project does not belong to the client' } }, 403)
+      }
+      const { data, error } = await db
+        .from('client_projects')
+        .update({ title })
+        .eq('id', projectId)
+        .eq('client_id', profile.client_id)
+        .select('id, title')
+        .maybeSingle()
+      if (error) return json({ error: { code: 'rename_failed', message: 'Could not rename project' } }, 500)
+      return json({ project: data })
+    }
+
+    if (action === 'project_add') {
+      const profile = await loadProfile(db, user.id)
+      if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+      const packageId = typeof body.package_id === 'string' && body.package_id ? body.package_id : null
+      const title = typeof body.title === 'string' ? body.title.trim().slice(0, 120) : ''
+      if (packageId) {
+        const { data: pkg } = await db.from('packages').select('id').eq('id', packageId).maybeSingle()
+        if (!pkg) return json({ error: { code: 'not_found', message: 'Package not found' } }, 404)
+      }
+      const { data, error } = await db
+        .from('client_projects')
+        .insert({ client_id: profile.client_id, title: title || 'Проект', package_id: packageId, status: 'active' })
+        .select('id, title, package_id, status, auto_renew')
+        .single()
+      if (error) return json({ error: { code: 'project_add_failed', message: 'Could not add project' } }, 500)
+      return json({ project: data })
+    }
+
+    if (action === 'project_settings' || action === 'project_settings_update') {
+      const profile = await loadProfile(db, user.id)
+      if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+      const projectId = typeof body.project_id === 'string' ? body.project_id : ''
+      const patch = body.settings
+      if (!projectId || typeof patch !== 'object' || patch === null || Array.isArray(patch)) {
+        return json({ error: { code: 'bad_request', message: 'project_id and settings object are required' } }, 400)
+      }
+      if (!(await assertProject(db, profile.client_id, projectId))) {
+        return json({ error: { code: 'project_forbidden', message: 'Project does not belong to the client' } }, 403)
+      }
+      const { data: cur } = await db
+        .from('client_projects')
+        .select('settings')
+        .eq('id', projectId)
+        .eq('client_id', profile.client_id)
+        .maybeSingle()
+      const prev = ((cur as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>
+      const merged = { ...prev, ...(patch as Record<string, unknown>) }
+      const { data, error } = await db
+        .from('client_projects')
+        .update({ settings: merged })
+        .eq('id', projectId)
+        .eq('client_id', profile.client_id)
+        .select('id, settings')
+        .maybeSingle()
+      if (error) return json({ error: { code: 'settings_failed', message: 'Could not save settings' } }, 500)
+      return json({ project: data })
     }
 
     if (action === 'telegram_start') {
@@ -1690,8 +1863,36 @@ export default async function handler(req: Request) {
       return json({ profile: next })
     }
 
+    if (action === 'products') {
+      const profile = await loadProfile(db, user.id)
+      if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
+      return json(await listProductsResponse(db, profile.client_id))
+    }
+
+    if (action === 'product') {
+      const profile = await loadProfile(db, user.id)
+      if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
+      return json(await productResponse(db, profile.client_id, url.searchParams.get('id') || ''))
+    }
+
+    if (action === 'product_save' || action === 'product_key_rotate' || action === 'product_test_lead' || action === 'product_set_status') {
+      const profile = await loadProfile(db, user.id)
+      if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+      const id = typeof body.id === 'string' ? body.id : ''
+      if (action === 'product_save') return json(await productSaveResponse(db, profile.client_id, body))
+      if (action === 'product_key_rotate') return json(await productKeyRotateResponse(db, profile.client_id, id))
+      if (action === 'product_test_lead') {
+        return json(await productTestLeadResponse(db, profile.client_id, id, typeof body.channel === 'string' ? body.channel : undefined))
+      }
+      return json(await productStatusResponse(db, profile.client_id, id, typeof body.status === 'string' ? body.status : ''))
+    }
+
     return json({ error: { code: 'unknown_action', message: 'Unknown action' } }, 400)
   } catch (e) {
+    if (e instanceof CabinetError) {
+      return json({ error: { code: e.code, message: e.message } }, e.status)
+    }
     const code = e instanceof Error ? e.message : 'server_error'
     return json({ error: { code, message: 'Cabinet request failed' } }, 500)
   }

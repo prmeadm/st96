@@ -43,6 +43,7 @@ const PATHS = {
   catalog: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
   staff: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 20c0-3 2.6-5 6-5s6 2 6 5M15 8a2.5 2.5 0 0 1 0 5M16 15c2.6.4 4.5 2.3 4.5 5',
+  warning: 'M12 3.5L22 20.5H2zM12 9v5M12 17.5h.01',
 } as const
 
 export type IconName = keyof typeof PATHS

@@ -152,6 +152,25 @@
   созданы кабинетные таблицы, функции `cabinet_confirm_payment`/`cabinet_void_order`/
   `create_renewal_orders`/`expire_cabinet_orders`/`activate_pending_periods` и cron-задания.
 
+## 5.1. Sale AI-агент (миграция `0051`)
+
+Применена в проде 2026-12-05. Расширяет таблицы `0033` и добавляет учёт доставки/ошибок:
+
+- `crm.sale_agents`: `public_key` (`sa_…`, unique, default), `delivery` (email/telegram/webhook),
+  `secrets_enc` (AES-GCM: токен бота, секрет webhook), `limits`, `knowledge_text`, `last_seen_at`,
+  `paused_reason`; один агент на проект (`sale_agents_project_uidx`).
+- `crm.sale_agent_leads`: `name`, `contact_text`, `source_page`, `utm`, `consent_at`.
+- `crm.sale_agent_conversations`: `last_message_at`, `credits_charged`;
+  `crm.sale_agent_usage`: `conversations`, `credits`.
+- `crm.sale_agent_deliveries` — журнал доставки заявок клиенту (email/telegram/webhook, `pending|sent|failed|skipped`).
+- `crm.sale_agent_errors` — технические ошибки модуля (только админка, клиенту не показываются).
+- Функции: `crm.sale_agent_balance(uuid)`, `crm.sale_agent_charge(uuid, int)` (атомарно: период → докупка,
+  без частичного списания), `crm.sale_agent_provision(uuid)` (идемпотентно создаёт агента по оплаченному
+  пакету `kind='agent'`, вызывается после подтверждения оплаты).
+- Доступ: RLS, `revoke all from anon, authenticated`, `grant all/execute to service_role`.
+
+Логика и API описаны в [SALE-AGENT-MODULE.md](SALE-AGENT-MODULE.md).
+
 ## 6. Как применять миграцию схемы (шаги `0015`; для `0022`/`0023` хватает шага 2)
 
 1. Бэкап: Supabase → Database → Backups (или `pg_dump`).
