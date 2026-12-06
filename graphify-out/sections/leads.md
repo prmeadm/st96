@@ -23,30 +23,30 @@
 - `crm/server/leads/filter.test.ts` — 5 узл.
 - `crm/admin/pages/NotesPage.tsx` — 4 узл.
 - `crm/server/leads/interests.ts` — 4 узл.
-- `crm/server/leads/ingest.test.ts` — 3 узл.
 - `crm/admin/pages/ClientPage.tsx` — 3 узл.
+- `crm/server/leads/ingest.test.ts` — 3 узл.
 - `crm/admin/ui/ContactLinks.tsx` — 3 узл.
 - `crm/admin/clientDelete.ts` — 2 узл.
-- `api/lead-admin.ts` — 2 узл.
-- `crm/server/leads/parse.test.ts` — 2 узл.
 - `api/lead.ts` — 2 узл.
+- `api/lead-admin.ts` — 2 узл.
 - `api/ingest.ts` — 2 узл.
+- `crm/server/leads/parse.test.ts` — 2 узл.
 - `crm/server/leads/manual.test.ts` — 1 узл.
 
 ## Главные узлы (больше всего связей)
 
 - `parseLead()` (crm/server/leads/parse.ts:L102)
 - `ingestLead()` (crm/server/leads/ingest.ts:L61)
+- `ClientPage()` (crm/admin/pages/ClientPage.tsx:L77)
 - `ClientsPage()` (crm/admin/pages/ClientsPage.tsx:L56)
-- `ingestGroupMessage()` (crm/server/leads/ingest.ts:L93)
 - `LeadsPage()` (crm/admin/pages/LeadsPage.tsx:L54)
-- `ClientPage()` (crm/admin/pages/ClientPage.tsx:L78)
+- `ingestGroupMessage()` (crm/server/leads/ingest.ts:L93)
 - `updateManualLead()` (crm/server/leads/manual.ts:L157)
 - `parseManualText()` (crm/server/leads/manual.ts:L43)
 - `normalizePhone()` (crm/server/leads/parse.ts:L58)
 - `createManualLead()` (crm/server/leads/manual.ts:L145)
 - `inferFields()` (crm/server/leads/filter.ts:L42)
-- `applyFilter()` (crm/server/leads/filter.ts:L156)
+- `clickablePhone()` (crm/server/leads/parse.ts:L71)
 
 ## От чего зависит (вызовы в другие разделы)
 
@@ -57,11 +57,10 @@
 
 ## Кто зависит от раздела (менять осторожно)
 
-- **Оболочка админки** (24): `ClientPage()`, `ClientPage.tsx`, `ClientsPage()`, `ClientsPage.tsx`, `Cond`, `CondValue`
+- **Оболочка админки** (25): `ClientPage()`, `ClientPage.tsx`, `ClientsPage()`, `ClientsPage.tsx`, `Cond`, `CondValue`
 - **Запись на встречу** (11): `ContactLinks()`, `ContactLinks.tsx`, `clickablePhone()`, `normalizePhone()`, `normalizeTelegram()`, `parse.ts`
 - **Агент, ИИ и аналитика** (11): `ParsedLead`, `clientKey()`, `ingestGroupMessage()`, `ingestLead()`, `leads/ingest.ts`, `parse.ts`
 - **Бот и диалоги** (10): `clickablePhone()`, `ingestGroupMessage()`, `ingestLead()`, `leads/ingest.ts`, `parse.ts`, `parseLead()`
-- **Рассылки** (1): `INTERESTS`
 
 ## Типичные задачи этого раздела
 

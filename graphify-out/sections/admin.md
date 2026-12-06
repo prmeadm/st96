@@ -2,7 +2,7 @@
 
 Каркас /admin: вход, навигация, общие UI-компоненты, стили, уведомление о новой версии.
 
-Граф раздела: `graphify-out/sections/admin/graph.json` (117 узлов, 232 внутренних связей).
+Граф раздела: `graphify-out/sections/admin/graph.json` (175 узлов, 333 внутренних связей).
 
 ## С чего начать сессию
 
@@ -13,50 +13,52 @@
 
 ## Файлы
 
+- `crm/admin/supabase.ts` — 39 узл.
 - `crm/admin/pages/support/SupportPage.tsx` — 28 узл.
-- `crm/admin/pages/CatalogPage.tsx` — 12 узл.
+- `crm/admin/pages/CatalogPage.tsx` — 14 узл.
 - `crm/admin/types.ts` — 12 узл.
 - `crm/admin/pages/support/shared.ts` — 11 узл.
-- `crm/admin/auth.tsx` — 7 узл.
-- `crm/admin/ui/Seg.tsx` — 6 узл.
+- `crm/admin/pages/PaymentPage.tsx` — 8 узл.
+- `crm/admin/auth.tsx` — 8 узл.
+- `crm/admin/ui/NotificationsBell.tsx` — 7 узл.
 - `crm/admin/ui/QuickNav.tsx` — 6 узл.
-- `crm/admin/AdminApp.tsx` — 5 узл.
+- `crm/admin/ui/Seg.tsx` — 6 узл.
 - `crm/admin/pages/FilterBar.tsx` — 5 узл.
+- `crm/admin/pages/StaffPage.tsx` — 5 узл.
+- `crm/admin/AdminApp.tsx` — 5 узл.
 - `crm/admin/pages/EmailsPage.tsx` — 4 узл.
 - `crm/admin/ui/Icon.tsx` — 4 узл.
 - `crm/admin/highlight.tsx` — 3 узл.
 - `crm/admin/ui/SaveButton.tsx` — 3 узл.
-- `crm/admin/supabase.ts` — 3 узл.
 - `crm/admin/api.ts` — 2 узл.
 - `crm/admin/ui/BackLink.tsx` — 2 узл.
 - `crm/admin/ui/RowActions.tsx` — 2 узл.
 - `crm/admin/main.tsx` — 1 узл.
-- `crm/admin/index.html` — 1 узл.
 
 ## Главные узлы (больше всего связей)
 
-- `Icon()` (crm/admin/ui/Icon.tsx:L47)
-- `supabase` (crm/admin/supabase.ts:L6)
-- `Shell()` (crm/admin/AdminApp.tsx:L50)
+- `Icon()` (crm/admin/ui/Icon.tsx:L50)
+- `Query` (crm/admin/supabase.ts:L7)
+- `Shell()` (crm/admin/AdminApp.tsx:L53)
+- `supabase` (crm/admin/supabase.ts:L71)
+- `.push()` (crm/admin/supabase.ts:L12)
 - `fmtDate()` (crm/admin/types.ts:L75)
-- `callApi()` (crm/admin/api.ts:L4)
-- `SupportPage()` (crm/admin/pages/support/SupportPage.tsx:L811)
+- `callApi()` (crm/admin/api.ts:L2)
+- `SupportPage()` (crm/admin/pages/support/SupportPage.tsx:L826)
 - `RowActions()` (crm/admin/ui/RowActions.tsx:L5)
 - `clientTitle()` (crm/admin/types.ts:L78)
 - `BackLink()` (crm/admin/ui/BackLink.tsx:L6)
 - `ProjectsTab()` (crm/admin/pages/support/SupportPage.tsx:L63)
-- `FilterBar()` (crm/admin/pages/FilterBar.tsx:L12)
-- `CatalogPage()` (crm/admin/pages/CatalogPage.tsx:L71)
 
 ## От чего зависит (вызовы в другие разделы)
 
-- **Заявки и клиенты** (24): `ClientPage()`, `ClientPage.tsx`, `ClientsPage()`, `ClientsPage.tsx`, `Cond`, `CondValue`
-- **Агент, ИИ и аналитика** (13): `AgentPage()`, `AgentPage.tsx`, `AnalyticsPage()`, `AnalyticsPage.tsx`, `DEFAULT_PRICES`, `PRICE_SETTING`
-- **Шаблоны и медиа** (6): `MediaField()`, `MediaField.tsx`, `TemplatesPage()`, `TemplatesPage.tsx`
+- **Заявки и клиенты** (25): `ClientPage()`, `ClientPage.tsx`, `ClientsPage()`, `ClientsPage.tsx`, `Cond`, `CondValue`
+- **Агент, ИИ и аналитика** (12): `AgentPage()`, `AgentPage.tsx`, `AnalyticsPage()`, `AnalyticsPage.tsx`, `DEFAULT_PRICES`, `PRICE_SETTING`
+- **Рассылки** (5): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`
+- **Шаблоны и медиа** (5): `MediaField()`, `MediaField.tsx`, `TemplatesPage()`, `TemplatesPage.tsx`
 - **Воронки** (4): `FunnelPage()`, `FunnelPage.tsx`, `FunnelsPage()`, `FunnelsPage.tsx`
-- **Рассылки** (4): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`
+- **Запись на встречу** (3): `BookingPage()`, `BookingPage.tsx`
 - **Данные и инфраструктура** (3): `SITE_OFFERS`, `SITE_SERVICES`, `server/catalog.ts`
-- **Запись на встречу** (2): `BookingPage()`, `BookingPage.tsx`
 - **Сайт st96.by** (2): `services`, `services.ts`
 
 ## Кто зависит от раздела (менять осторожно)
@@ -66,7 +68,7 @@
 - **Воронки** (32): `BackLink()`, `BackLink.tsx`, `Icon()`, `Icon.tsx`, `RowActions()`, `RowActions.tsx`
 - **Рассылки** (31): `BackLink()`, `BackLink.tsx`, `Icon()`, `Icon.tsx`, `PICK_KINDS`, `RowActions()`
 - **Шаблоны и медиа** (26): `Icon()`, `Icon.tsx`, `IconName`, `KIND_OPTIONS`, `PICK_KINDS`, `Seg()`
-- **Запись на встречу** (17): `Icon()`, `Icon.tsx`, `Seg()`, `Seg.tsx`, `admin/supabase.ts`, `admin/types.ts`
+- **Запись на встречу** (17): `Icon()`, `Icon.tsx`, `Seg()`, `Seg.tsx`, `admin/types.ts`, `api.ts`
 
 ## Типичные задачи этого раздела
 

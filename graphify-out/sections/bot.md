@@ -27,14 +27,14 @@
 - `sendContent()` (st96_leads_bot/bot/dialog.ts:L176)
 - `beginStart()` (st96_leads_bot/bot/bot.ts:L68)
 - `handleTopicMessage()` (st96_leads_bot/bot/dialog.ts:L80)
-- `sendTemplate()` (st96_leads_bot/bot/dialog.ts:L242)
 - `ensureClient()` (st96_leads_bot/bot/bot.ts:L34)
+- `sendTemplate()` (st96_leads_bot/bot/dialog.ts:L242)
 - `relayToAdmins()` (st96_leads_bot/bot/dialog.ts:L52)
 - `resumeAi()` (st96_leads_bot/bot/support.ts:L14)
 - `verifySiteRef()` (st96_leads_bot/bot/siteRef.ts:L41)
 - `ensureTopic()` (st96_leads_bot/bot/dialog.ts:L38)
+- `issueSiteRef()` (st96_leads_bot/bot/siteRef.ts:L60)
 - `cardText()` (st96_leads_bot/bot/dialog.ts:L23)
-- `linkLeadClient()` (st96_leads_bot/bot/bot.ts:L25)
 
 ## От чего зависит (вызовы в другие разделы)
 
@@ -46,9 +46,9 @@
 
 ## Кто зависит от раздела (менять осторожно)
 
-- **Воронки** (5): `notifyTopic()`, `sendContent()`, `st96_leads_bot/bot/dialog.ts`
-- **Рассылки** (3): `sendContent()`, `st96_leads_bot/bot/dialog.ts`
-- **Запись на встречу** (2): `createBot()`, `st96_leads_bot/bot/bot.ts`
+- **Воронки** (5): `dialog.ts`, `notifyTopic()`, `sendContent()`
+- **Рассылки** (3): `dialog.ts`, `sendContent()`
+- **Запись на встречу** (2): `bot.ts`, `createBot()`
 
 ## Типичные задачи этого раздела
 

@@ -21,18 +21,18 @@
 
 ## Главные узлы (больше всего связей)
 
-- `tickBroadcasts()` (crm/server/broadcasts.ts:L57)
 - `BroadcastPage()` (crm/admin/pages/BroadcastPage.tsx:L19)
+- `tickBroadcasts()` (crm/server/broadcasts.ts:L57)
 - `startBroadcast()` (crm/server/broadcasts.ts:L102)
 - `BroadcastRow` (crm/server/broadcasts.ts:L9)
-- `Segment` (crm/server/broadcasts.ts:L7)
 - `inAudience()` (crm/server/broadcasts.ts:L34)
-- `validateBroadcast()` (crm/server/broadcasts.ts:L44)
+- `Segment` (crm/server/broadcasts.ts:L7)
 - `BroadcastsPage()` (crm/admin/pages/BroadcastsPage.tsx:L11)
+- `validateBroadcast()` (crm/server/broadcasts.ts:L44)
 - `AudienceClient` (crm/server/broadcasts.ts:L25)
-- `BROADCAST_STATUS` (crm/server/broadcasts.ts:L27)
 - `fromRow()` (crm/admin/pages/BroadcastPage.tsx:L16)
-- `STATUS_CHIP` (crm/admin/pages/BroadcastsPage.tsx:L9)
+- `BROADCAST_STATUS` (crm/server/broadcasts.ts:L27)
+- `MEDIA_CAPTION_LIMIT` (crm/server/broadcasts.ts:L29)
 
 ## От чего зависит (вызовы в другие разделы)
 
@@ -40,13 +40,12 @@
 - **Данные и инфраструктура** (17): `.claimRecipients()`, `.finishRecipient()`, `.getBroadcast()`, `.insertMessage()`, `.insertRecipients()`, `.listActiveBroadcasts()`
 - **Шаблоны и медиа** (11): `MediaField()`, `MediaField.tsx`, `TPL_VARS`, `TemplateKind`, `TemplateRow`, `fillTemplate()`
 - **Агент, ИИ и аналитика** (3): `TranslateButton()`, `TranslateButton.tsx`
-- **Бот и диалоги** (3): `sendContent()`, `st96_leads_bot/bot/dialog.ts`
-- **Заявки и клиенты** (1): `INTERESTS`
+- **Бот и диалоги** (3): `dialog.ts`, `sendContent()`
 
 ## Кто зависит от раздела (менять осторожно)
 
 - **Данные и инфраструктура** (11): `AudienceClient`, `BroadcastRow`, `Segment`, `broadcasts.ts`
-- **Оболочка админки** (4): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`
+- **Оболочка админки** (5): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`
 - **Агент, ИИ и аналитика** (3): `Segment`, `broadcasts.ts`, `startBroadcast()`
 
 ## Типичные задачи этого раздела

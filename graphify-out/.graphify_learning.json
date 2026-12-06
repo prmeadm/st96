@@ -1,0 +1,149 @@
+{
+  "generated_at": "2026-12-01T18:12:04.124010+00:00",
+  "nodes": {
+    "api_st96_handlers_admin_payments": {
+      "code_fingerprint": "2dc76102907ce78d80f9934bc9f977de51a6453c93f8a6c153dc17f073fc4006",
+      "label": "handlers/admin-payments.ts",
+      "last": "2026-12-01T18:11:59.180166+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-01T18:11:59.180166+00:00",
+          "outcome": "useful",
+          "q": "Где хранятся доступы эквайринга и как они защищены?"
+        }
+      ],
+      "score": 0.999998678,
+      "source_file": "API-ST96/handlers/admin-payments.ts",
+      "status": "tentative",
+      "uses": 1
+    },
+    "api_st96_handlers_pay": {
+      "code_fingerprint": "13a687321bf2c52630e9a13fb25aefcaa346d4d06c20cc77b55c861fe1a18ca1",
+      "label": "handlers/pay.ts",
+      "last": "2026-12-01T18:12:00.852159+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-01T18:12:00.852159+00:00",
+          "outcome": "useful",
+          "q": "Что нужно знать перед следующей правкой платежей (грабли)?"
+        },
+        {
+          "date": "2026-12-01T18:11:58.333518+00:00",
+          "outcome": "useful",
+          "q": "Как работает приём оплат интернет-эквайринга в ST96?"
+        }
+      ],
+      "score": 1.999997577,
+      "source_file": "API-ST96/handlers/pay.ts",
+      "status": "preferred",
+      "uses": 2
+    },
+    "api_st96_handlers_pay_callback": {
+      "code_fingerprint": "1c1ce883cf5fe35fc90767839ac86133974f0f77663814a21e44b3474daa2c8b",
+      "label": "handlers/pay-callback.ts",
+      "last": "2026-12-01T18:11:58.333518+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-01T18:11:58.333518+00:00",
+          "outcome": "useful",
+          "q": "Как работает приём оплат интернет-эквайринга в ST96?"
+        }
+      ],
+      "score": 0.999998452,
+      "source_file": "API-ST96/handlers/pay-callback.ts",
+      "status": "tentative",
+      "uses": 1
+    },
+    "crm_admin_pages_paymentpage_paymentpage": {
+      "code_fingerprint": "9468c3d1dfea135923d172c8a1fdd7c5590a4ecf69b536b75a50a1edd26d0a25",
+      "label": "PaymentPage()",
+      "last": "2026-12-01T18:11:59.180166+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-01T18:11:59.180166+00:00",
+          "outcome": "useful",
+          "q": "Где хранятся доступы эквайринга и как они защищены?"
+        },
+        {
+          "date": "2026-12-01T18:11:58.333518+00:00",
+          "outcome": "useful",
+          "q": "Как работает приём оплат интернет-эквайринга в ST96?"
+        }
+      ],
+      "score": 1.999997129,
+      "source_file": "crm/admin/pages/PaymentPage.tsx",
+      "status": "preferred",
+      "uses": 2
+    },
+    "crm_server_acquiring": {
+      "code_fingerprint": "8f394780b42ab64b0ec688488cabb3531676743a0fd843e2732b923e1ed138c3",
+      "label": "acquiring.ts",
+      "last": "2026-12-01T18:12:00.852159+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-01T18:12:00.852159+00:00",
+          "outcome": "useful",
+          "q": "Что нужно знать перед следующей правкой платежей (грабли)?"
+        },
+        {
+          "date": "2026-12-01T18:11:58.333518+00:00",
+          "outcome": "useful",
+          "q": "Как работает приём оплат интернет-эквайринга в ST96?"
+        }
+      ],
+      "score": 1.999997577,
+      "source_file": "crm/server/acquiring.ts",
+      "status": "preferred",
+      "uses": 2
+    },
+    "crm_server_paymentsecrets_openconfig": {
+      "code_fingerprint": "dc384cb49058b60a4f334ce412370037d74b0ab9956bf589b19acec4054fcc7b",
+      "label": "openConfig()",
+      "last": "2026-12-01T18:11:59.180166+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-01T18:11:59.180166+00:00",
+          "outcome": "useful",
+          "q": "Где хранятся доступы эквайринга и как они защищены?"
+        }
+      ],
+      "score": 0.999998678,
+      "source_file": "crm/server/paymentSecrets.ts",
+      "status": "tentative",
+      "uses": 1
+    },
+    "crm_server_paymentsecrets_sanitizeconfig": {
+      "code_fingerprint": "dc384cb49058b60a4f334ce412370037d74b0ab9956bf589b19acec4054fcc7b",
+      "label": "sanitizeConfig()",
+      "last": "2026-12-01T18:11:59.180166+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-01T18:11:59.180166+00:00",
+          "outcome": "useful",
+          "q": "Где хранятся доступы эквайринга и как они защищены?"
+        }
+      ],
+      "score": 0.999998678,
+      "source_file": "crm/server/paymentSecrets.ts",
+      "status": "tentative",
+      "uses": 1
+    },
+    "crm_server_paymentsecrets_sealconfig": {
+      "code_fingerprint": "dc384cb49058b60a4f334ce412370037d74b0ab9956bf589b19acec4054fcc7b",
+      "label": "sealConfig()",
+      "last": "2026-12-01T18:11:58.333518+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-01T18:11:58.333518+00:00",
+          "outcome": "useful",
+          "q": "Как работает приём оплат интернет-эквайринга в ST96?"
+        }
+      ],
+      "score": 0.999998452,
+      "source_file": "crm/server/paymentSecrets.ts",
+      "status": "tentative",
+      "uses": 1
+    }
+  },
+  "version": 1
+}
