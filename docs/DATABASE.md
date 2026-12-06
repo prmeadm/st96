@@ -171,6 +171,26 @@
 
 Логика и API описаны в [SALE-AGENT-MODULE.md](SALE-AGENT-MODULE.md).
 
+## 5.2. Кабинет v2 и сводка агента (миграции `0052`–`0060`)
+
+Состояние прода (`ljatihrxiuouukakbdtb`, проверено 2026-12-07 запросом к `information_schema`
+и `cron.job`): **все применены**.
+
+| Миграция | Что добавляет | Проверка на проде |
+|---|---|---|
+| `0052_cabinet_modules` | `order_items.project_id`, индекс `order_items_project_idx` | колонка и индекс есть |
+| `0053_billing` | `clients.iban/bic/bank_name`, `crm.document_outbox`, реквизиты студии в `app_settings` | таблица и колонки есть |
+| `0054_confirm_payment_per_line` | `order_items.period_id`, per-line `cabinet_confirm_payment`/`cabinet_void_order` | колонка есть |
+| `0055_project_settings` | `client_projects.settings` (jsonb) | колонка есть |
+| `0056_document_outbox_trigger` | триггер `billing_documents_queue_render` | триггер есть |
+| `0057_signer` | `clients.contact_position`, `clients.contact_name` | колонки есть |
+| `0058_backfill_orders` | проект у существующих заказов/позиций, `client_credit_topups` | 0 позиций и 0 заказов без `project_id` |
+| `0059_offer_acceptances` | `orders.offer_version`, `crm.offer_acceptances` + триггер `orders_log_offer_acceptance` | таблица и триггер есть |
+| `0060_sale_agent_summary` | cron `st96-agent-summary` (`30 8 * * *` → `POST /api/sa-summary`) | задание активно |
+
+Порядок деплоя этого контура: сначала выкладка кода (Vercel `/api/*` и статика на VPS),
+затем `0060` — иначе cron стучится в ещё не существующий эндпоинт.
+
 ## 6. Как применять миграцию схемы (шаги `0015`; для `0022`/`0023` хватает шага 2)
 
 1. Бэкап: Supabase → Database → Backups (или `pg_dump`).
