@@ -89,17 +89,30 @@ async function fetchText(url: string, maxBytes = MAX_FEED_BYTES): Promise<string
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
   try {
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      redirect: 'follow',
-      headers: { 'User-Agent': 'ST96-SaleAgent/1.0 (+https://st96.by)', Accept: 'application/xml,text/xml,text/html;q=0.9,*/*;q=0.5' },
-    })
-    if (!res.ok) throw new Error('HTTP ' + res.status)
-    const len = Number(res.headers.get('content-length') || 0)
-    if (len > maxBytes) throw new Error('файл больше ' + Math.round(maxBytes / 1024 / 1024) + ' МБ')
-    const buf = await res.arrayBuffer()
-    if (buf.byteLength > maxBytes) throw new Error('файл больше ' + Math.round(maxBytes / 1024 / 1024) + ' МБ')
-    return new TextDecoder('utf-8', { fatal: false }).decode(buf)
+    let current = url
+    // Редиректы проверяем вручную: публичный URL не должен увести на localhost/в приватную сеть.
+    for (let hop = 0; hop < 5; hop += 1) {
+      const res = await fetch(current, {
+        signal: ctrl.signal,
+        redirect: 'manual',
+        headers: { 'User-Agent': 'ST96-SaleAgent/1.0 (+https://st96.by)', Accept: 'application/xml,text/xml,text/html;q=0.9,*/*;q=0.5' },
+      })
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get('location')
+        if (!loc) throw new Error('HTTP ' + res.status)
+        const next = new URL(loc, current).toString()
+        if (!safePublicUrl(next)) throw new Error('Редирект на недопустимый адрес')
+        current = next
+        continue
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status)
+      const len = Number(res.headers.get('content-length') || 0)
+      if (len > maxBytes) throw new Error('файл больше ' + Math.round(maxBytes / 1024 / 1024) + ' МБ')
+      const buf = await res.arrayBuffer()
+      if (buf.byteLength > maxBytes) throw new Error('файл больше ' + Math.round(maxBytes / 1024 / 1024) + ' МБ')
+      return new TextDecoder('utf-8', { fatal: false }).decode(buf)
+    }
+    throw new Error('Слишком много редиректов')
   } finally {
     clearTimeout(timer)
   }
@@ -252,17 +265,22 @@ function pageText(html: string): string {
   return stripTags(cleaned).slice(0, 1600)
 }
 
-function pageItem(html: string, pageUrl: string): CatalogItem | null {
+function pageItem(html: string, pageUrl: string, includeServices: boolean): CatalogItem | null {
   const title = pageTitle(html)
   if (!title) return null
   const description = meta(html, 'description') || meta(html, 'og:description') || pageText(html)
   const priceRaw = meta(html, 'product:price:amount') || meta(html, 'og:price:amount')
+  const price = num(priceRaw)
+  const ogType = meta(html, 'og:type')
+  const kind: 'product' | 'service' = /product/i.test(ogType) || price != null
+    ? 'product'
+    : (includeServices ? 'service' : 'product')
   return {
     external_id: 'site:' + pageUrl,
-    kind: /\b(услуг|service|servi[cс]o)\b/i.test(title + ' ' + pageUrl) ? 'service' : 'product',
+    kind,
     title,
     description: clip(description, 2500) || null,
-    price: num(priceRaw),
+    price,
     currency: meta(html, 'product:price:currency') || null,
     url: pageUrl,
     availability: null,
@@ -270,6 +288,23 @@ function pageItem(html: string, pageUrl: string): CatalogItem | null {
     image_url: meta(html, 'og:image') || null,
     attrs: {},
   }
+}
+
+async function collectSitemap(url: string, base: URL, depth = 0): Promise<string[]> {
+  if (depth > 2) return []
+  const xml = await fetchText(url, 2 * 1024 * 1024)
+  const links = sitemapLinks(xml, base)
+  if (/<sitemapindex\b/i.test(xml)) {
+    const out: string[] = []
+    for (const sub of links.slice(0, 5)) {
+      if (!/\.xml(?:\?|$)/i.test(sub)) continue
+      try {
+        for (const u of await collectSitemap(sub, base, depth + 1)) out.push(u)
+      } catch { /* один дочерний sitemap пропускаем */ }
+    }
+    return out
+  }
+  return links.filter((u) => !/\.xml(?:\?|$)/i.test(u))
 }
 
 function sameOriginLinks(html: string, base: URL): string[] {
@@ -323,8 +358,7 @@ export async function crawlSite(siteUrl: string, cfg: CatalogConfig): Promise<Ca
   // sitemap.xml (в т.ч. индекс) — основной источник; ссылки с главной — запасной.
   for (const path of ['/sitemap.xml', '/sitemap_index.xml']) {
     try {
-      const xml = await fetchText(base.origin + path, 2 * 1024 * 1024)
-      for (const u of sitemapLinks(xml, base)) if (!urls.includes(u)) urls.push(u)
+      for (const u of await collectSitemap(base.origin + path, base)) if (!urls.includes(u)) urls.push(u)
       if (urls.length) break
     } catch { /* нет sitemap */ }
   }
@@ -355,7 +389,7 @@ export async function crawlSite(siteUrl: string, cfg: CatalogConfig): Promise<Ca
       if (ld.length) {
         for (const item of ld) if (results.length < 600) results.push(item)
       } else if (cfg.site.include_services) {
-        const item = pageItem(html, u)
+        const item = pageItem(html, u, cfg.site.include_services)
         if (item) results.push(item)
       }
     } catch { /* одну страницу пропускаем */ }

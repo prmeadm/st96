@@ -12,6 +12,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use serde_json::{json, Value};
+use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions, MySqlSslMode};
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgSslMode};
 use sqlx::Row;
 
@@ -19,6 +20,7 @@ use crate::db::{lit, uuid_lit};
 
 #[derive(Clone, Debug, Default)]
 pub struct DbSourceForm {
+    pub engine: String,
     pub host: String,
     pub port: String,
     pub database_name: String,
@@ -39,6 +41,7 @@ pub struct DbSourceForm {
 
 #[derive(Clone, Debug)]
 pub struct DbSource {
+    pub engine: String,
     pub host: String,
     pub port: i32,
     pub database_name: String,
@@ -54,7 +57,7 @@ pub struct DbSource {
 
 pub async fn load(pool: &PgPool, agent_id: &str) -> Result<Option<DbSource>, sqlx::Error> {
     let sql = format!(
-        "SELECT host, port, database_name, username, password <> '' AS has_password, sslmode, \
+        "SELECT engine, host, port, database_name, username, password <> '' AS has_password, sslmode, \
                 query, mapping::text AS mapping, last_sync_at, sync_status, sync_error \
          FROM crm.sale_agent_db_sources WHERE agent_id = {}::uuid LIMIT 1",
         uuid_lit(agent_id)
@@ -62,6 +65,7 @@ pub async fn load(pool: &PgPool, agent_id: &str) -> Result<Option<DbSource>, sql
     let rows = sqlx::raw_sql(&sql).fetch_all(pool).await?;
     let Some(r) = rows.first() else { return Ok(None) };
     Ok(Some(DbSource {
+        engine: r.try_get("engine").unwrap_or_else(|_| "postgres".into()),
         host: r.try_get("host").unwrap_or_default(),
         port: r.try_get("port").unwrap_or(5432),
         database_name: r.try_get("database_name").unwrap_or_default(),
@@ -138,6 +142,9 @@ fn mapping_json(form: &DbSourceForm) -> Value {
 
 /// Проверка полей формы. Пароль пустой — оставить сохранённый.
 pub fn validate(form: &DbSourceForm) -> Result<(), String> {
+    if !["postgres", "mysql"].contains(&form.engine.as_str()) {
+        return Err("Движок БД: postgres или mysql".into());
+    }
     if !valid_host(&form.host) {
         return Err("Хост должен быть публичным доменом или IP (без localhost и приватных сетей)".into());
     }
@@ -164,6 +171,9 @@ pub fn validate(form: &DbSourceForm) -> Result<(), String> {
     }
     if !(ql.starts_with("select") || ql.starts_with("with")) || q.contains(';') {
         return Err("Разрешён только один SELECT/WITH-запрос без «;»".into());
+    }
+    if form.engine == "mysql" && !ql.contains("row_json") {
+        return Err("Для MySQL запрос должен возвращать JSON-столбец row_json (JSON_OBJECT(...) AS row_json)".into());
     }
     for (k, field) in MAP_KEYS {
         let v = match field {
@@ -206,12 +216,13 @@ pub async fn save(pool: &PgPool, agent_id: &str, form: &DbSourceForm) -> Result<
     let id = uuid_lit(agent_id);
     let sql = format!(
         "INSERT INTO crm.sale_agent_db_sources \
-           (agent_id, host, port, database_name, username, password, sslmode, query, mapping) \
-         VALUES ({id}, {}, {port}, {}, {}, {password_sql}, {}, {}, {}::jsonb) \
+           (agent_id, engine, host, port, database_name, username, password, sslmode, query, mapping) \
+         VALUES ({id}, {}, {}, {port}, {}, {}, {password_sql}, {}, {}, {}::jsonb) \
          ON CONFLICT (agent_id) DO UPDATE SET \
-           host = EXCLUDED.host, port = EXCLUDED.port, database_name = EXCLUDED.database_name, \
+           engine = EXCLUDED.engine, host = EXCLUDED.host, port = EXCLUDED.port, database_name = EXCLUDED.database_name, \
            username = EXCLUDED.username, password = EXCLUDED.password, sslmode = EXCLUDED.sslmode, \
            query = EXCLUDED.query, mapping = EXCLUDED.mapping, sync_status = 'idle', sync_error = NULL",
+        lit(&form.engine),
         lit(form.host.trim()),
         lit(form.database_name.trim()),
         lit(form.username.trim()),
@@ -223,7 +234,34 @@ pub async fn save(pool: &PgPool, agent_id: &str, form: &DbSourceForm) -> Result<
     Ok(())
 }
 
-async fn client_pool(host: &str, port: i32, db: &str, user: &str, pass: &str, ssl: &str) -> Result<PgPool, String> {
+enum ClientPool {
+    Pg(PgPool),
+    My(MySqlPool),
+}
+
+async fn client_pool(engine: &str, host: &str, port: i32, db: &str, user: &str, pass: &str, ssl: &str) -> Result<ClientPool, String> {
+    if engine == "mysql" {
+        let opts = MySqlConnectOptions::from_str("mysql://placeholder")
+            .map_err(|e| e.to_string())?
+            .host(host)
+            .port(port as u16)
+            .database(db)
+            .username(user)
+            .password(pass)
+            .statement_cache_capacity(0)
+            .ssl_mode(match ssl {
+                "disable" => MySqlSslMode::Disabled,
+                "prefer" => MySqlSslMode::Preferred,
+                _ => MySqlSslMode::Required,
+            });
+        let pool = MySqlPoolOptions::new()
+            .max_connections(1)
+            .acquire_timeout(Duration::from_secs(10))
+            .connect_with(opts)
+            .await
+            .map_err(|e| format!("Не удалось подключиться к MySQL клиента: {e}"))?;
+        return Ok(ClientPool::My(pool));
+    }
     let opts = PgConnectOptions::from_str("postgres://placeholder") // тип, затем переопределяем поля
         .map_err(|e| e.to_string())?
         .host(host)
@@ -238,12 +276,13 @@ async fn client_pool(host: &str, port: i32, db: &str, user: &str, pass: &str, ss
             "prefer" => PgSslMode::Prefer,
             _ => PgSslMode::Require,
         });
-    PgPoolOptions::new()
+    let pool = PgPoolOptions::new()
         .max_connections(1)
         .acquire_timeout(Duration::from_secs(10))
         .connect_with(opts)
         .await
-        .map_err(|e| format!("Не удалось подключиться к БД клиента: {e}"))
+        .map_err(|e| format!("Не удалось подключиться к БД клиента: {e}"))?;
+    Ok(ClientPool::Pg(pool))
 }
 
 fn pick<'a>(obj: &'a serde_json::Map<String, Value>, key: &str, fallback: &[&str]) -> Option<&'a Value> {
@@ -311,36 +350,63 @@ pub async fn sync(pool: &PgPool, agent_id: &str) -> Result<usize, String> {
     let _ = sqlx::raw_sql(&mark_run).execute(pool).await;
 
     let result = async {
-        let client = client_pool(&src.host, src.port, &src.database_name, &src.username, &password, &src.sslmode).await?;
+        let client = client_pool(&src.engine, &src.host, src.port, &src.database_name, &src.username, &password, &src.sslmode).await?;
         // Никаких SET на клиентском соединении: через transaction pooler состояние
         // сессии может переехать в общий backend панели. Запрос уже проверен как
         // одиночный SELECT/WITH, а пользователь БД должен быть read-only.
-        let wrapped = format!(
-            "SELECT row_to_json(t)::text AS row_json FROM ({}) t LIMIT 1000",
-            src.query.trim().trim_end_matches(';')
-        );
-        let rows = sqlx::raw_sql(&wrapped)
-            .fetch_all(&client)
-            .await
-            .map_err(|e| format!("Запрос не выполнен: {e}"))?;
-        client.close().await;
+        let jsons: Vec<Value> = match client {
+            ClientPool::Pg(pg) => {
+                let wrapped = format!(
+                    "SELECT row_to_json(t)::text AS row_json FROM ({}) t LIMIT 1000",
+                    src.query.trim().trim_end_matches(';')
+                );
+                let rows = sqlx::raw_sql(&wrapped)
+                    .fetch_all(&pg)
+                    .await
+                    .map_err(|e| format!("Запрос не выполнен: {e}"))?;
+                pg.close().await;
+                rows.iter()
+                    .filter_map(|r| r.try_get::<Option<String>, _>("row_json").ok().flatten())
+                    .filter_map(|s| serde_json::from_str::<Value>(&s).ok())
+                    .collect()
+            }
+            ClientPool::My(my) => {
+                // Для MySQL запрос сам возвращает JSON-объект в колонке row_json:
+                // SELECT JSON_OBJECT('id', p.id, 'name', p.name) AS row_json ...
+                let rows = sqlx::raw_sql(src.query.trim().trim_end_matches(';'))
+                    .fetch_all(&my)
+                    .await
+                    .map_err(|e| format!("Запрос не выполнен: {e}"))?;
+                my.close().await;
+                rows.iter()
+                    .filter_map(|r| {
+                        if let Ok(Some(v)) = r.try_get::<Option<Value>, _>("row_json") {
+                            return Some(v);
+                        }
+                        r.try_get::<Option<String>, _>("row_json")
+                            .ok()
+                            .flatten()
+                            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                    })
+                    .collect()
+            }
+        };
 
         let map = |k: &str| src.mapping.get(k).and_then(Value::as_str).unwrap_or("");
         let mut items: Vec<Value> = Vec::new();
-        for row in &rows {
-            let Some(text) = row.try_get::<Option<String>, _>("row_json").ok().flatten() else { continue };
-            let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(&text) else { continue };
-            let title = as_text(pick(&obj, map("title"), &["name", "title", "название"]));
+        for value in &jsons {
+            let Some(obj) = value.as_object() else { continue };
+            let title = as_text(pick(obj, map("title"), &["name", "title", "название"]));
             let Some(title) = title else { continue };
-            let url = as_text(pick(&obj, map("url"), &["url", "link", "ссылка"]));
-            let ext = as_text(pick(&obj, map("external_id"), &["id", "sku", "code"]))
+            let url = as_text(pick(obj, map("url"), &["url", "link", "ссылка"]));
+            let ext = as_text(pick(obj, map("external_id"), &["id", "sku", "code"]))
                 .or_else(|| url.clone())
                 .unwrap_or_else(|| title.clone());
-            let kind = as_text(pick(&obj, map("kind"), &["kind", "type"]))
+            let kind = as_text(pick(obj, map("kind"), &["kind", "type"]))
                 .filter(|k| k == "service" || k == "product")
                 .unwrap_or_else(|| "product".into());
             let mut attrs = serde_json::Map::new();
-            for (k, v) in &obj {
+            for (k, v) in obj {
                 if attrs.len() >= 20 { break; }
                 if matches!(v, Value::String(_) | Value::Number(_) | Value::Bool(_)) {
                     attrs.insert(k.clone(), v.clone());
@@ -350,13 +416,13 @@ pub async fn sync(pool: &PgPool, agent_id: &str) -> Result<usize, String> {
                 "external_id": format!("db:{ext}"),
                 "kind": kind,
                 "title": title.chars().take(300).collect::<String>(),
-                "description": as_text(pick(&obj, map("description"), &["description", "описание", "summary", "short_description"])),
-                "price": as_price(pick(&obj, map("price"), &["price", "цена", "cost"])),
-                "currency": as_text(pick(&obj, "", &["currency", "currency_id", "валюта"])).unwrap_or_else(|| "BYN".into()),
+                "description": as_text(pick(obj, map("description"), &["description", "описание", "summary", "short_description"])),
+                "price": as_price(pick(obj, map("price"), &["price", "цена", "cost"])),
+                "currency": as_text(pick(obj, "", &["currency", "currency_id", "валюта"])).unwrap_or_else(|| "BYN".into()),
                 "url": url,
-                "availability": as_text(pick(&obj, map("availability"), &["availability", "stock", "наличие"])),
-                "category": as_text(pick(&obj, map("category"), &["category", "category_name", "категория"])),
-                "image": as_text(pick(&obj, map("image"), &["image", "picture", "photo", "изображение"])),
+                "availability": as_text(pick(obj, map("availability"), &["availability", "stock", "наличие"])),
+                "category": as_text(pick(obj, map("category"), &["category", "category_name", "категория"])),
+                "image": as_text(pick(obj, map("image"), &["image", "picture", "photo", "изображение"])),
                 "attrs": attrs,
             }));
             if items.len() >= 1000 { break; }
@@ -456,6 +522,7 @@ mod tests {
 
     fn form() -> DbSourceForm {
         DbSourceForm {
+            engine: "postgres".into(),
             host: "db.client.by".into(),
             port: "5432".into(),
             database_name: "shop".into(),
@@ -490,6 +557,17 @@ mod tests {
         assert!(validate(&f).is_err());
         let mut f = form();
         f.map_title = "name; drop".into();
+        assert!(validate(&f).is_err());
+    }
+
+    #[test]
+    fn validate_mysql_requires_row_json() {
+        let mut f = form();
+        f.engine = "mysql".into();
+        assert!(validate(&f).is_err());
+        f.query = "select json_object('id', id, 'name', name) as row_json from products".into();
+        assert!(validate(&f).is_ok());
+        f.engine = "oracle".into();
         assert!(validate(&f).is_err());
     }
 

@@ -242,6 +242,7 @@ async fn db_source_submit(
     let op = form_value(&pairs, "op").unwrap_or("save");
     let get = |k: &str| form_value(&pairs, k).unwrap_or("").to_string();
     let form = db_source::DbSourceForm {
+        engine: get("engine"),
         host: get("host"),
         port: get("port"),
         database_name: get("database_name"),

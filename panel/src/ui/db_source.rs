@@ -28,6 +28,7 @@ pub fn render(v: &View<'_>) -> Markup {
     let cfg = v.cfg;
     let src = v.source;
     let f = DbSourceForm {
+        engine: src.map(|s| s.engine.clone()).unwrap_or_else(|| "postgres".into()),
         host: src.map(|s| s.host.clone()).unwrap_or_default(),
         port: src.map(|s| s.port.to_string()).unwrap_or_else(|| "5432".into()),
         database_name: src.map(|s| s.database_name.clone()).unwrap_or_default(),
@@ -90,6 +91,13 @@ pub fn render(v: &View<'_>) -> Markup {
                     span class="card-sub" { "read-only пользователь БД клиента" }
                 }
                 div class="form-grid" {
+                    div class="fld" {
+                        label for="engine" { "Движок БД" }
+                        select id="engine" name="engine" {
+                            option value="postgres" selected[f.engine == "postgres"] { "PostgreSQL" }
+                            option value="mysql" selected[f.engine == "mysql"] { "MySQL / MariaDB" }
+                        }
+                    }
                     div class="fld" { label for="host" { "Хост" } input id="host" name="host" required value=(f.host) placeholder="db.client.by"; }
                     div class="fld" { label for="port" { "Порт" } input id="port" name="port" required value=(f.port) inputmode="numeric"; }
                     div class="fld" { label for="database_name" { "База данных" } input id="database_name" name="database_name" required value=(f.database_name); }
@@ -113,7 +121,11 @@ pub fn render(v: &View<'_>) -> Markup {
                     textarea id="query" name="query" rows="8" required
                         placeholder="select p.id, p.name, p.price, p.description, p.url, c.name as category from products p left join categories c on c.id = p.category_id"
                         { (f.query) }
-                    p class="hint" { "Запрос выполняется в режиме read-only с таймаутом 20 секунд. Выдайте пользователю БД только чтение нужных таблиц." }
+                    p class="hint" {
+                        "PostgreSQL: обычный SELECT — панель сама обернёт его в row_to_json. "
+                        "MySQL/MariaDB: SELECT JSON_OBJECT('id', p.id, 'name', p.name, …) AS row_json FROM … — "
+                        "колонка row_json обязательна. Выдайте пользователю БД только чтение нужных таблиц."
+                    }
                 }
             }
 

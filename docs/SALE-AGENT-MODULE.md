@@ -316,7 +316,7 @@ E2E_ALLOW=1 SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... SUPABASE_ANON_KEY=...
 | `off` | клиент | только ручной текст базы знаний |
 | `site` | клиент | обход sitemap/ссылок сайта (до 100 страниц за раз, бюджет 18 с), JSON-LD `Product/Service`, иначе заголовок + description. Сервисные страницы включаются опцией `include_services` |
 | `feed` | клиент | загрузка XML/YML-фида (Tilda, WordPress/WooCommerce, Битрикс24/1С); парсятся `offer` (YML) или `product/item` (XML), категории, параметры, наличие, цена |
-| `database` | **только техспециалист ST96 в Rust-панели** | панель открывает read-only соединение с БД клиента, выполняет один `SELECT/WITH` (лимит 1000 строк) и раскладывает результат в `sale_agent_knowledge` |
+| `database` | **только техспециалист ST96 в Rust-панели** | панель открывает read-only соединение с БД клиента (PostgreSQL или MySQL/MariaDB), выполняет один `SELECT/WITH` (лимит 1000 строк) и раскладывает результат в `sale_agent_knowledge`; для MySQL запрос возвращает JSON-столбец `row_json` |
 
 Правила:
 - набор доступных режимов ограничивает админ-панель (`features.catalog_site/catalog_feed/catalog_database`);
