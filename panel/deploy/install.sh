@@ -23,6 +23,9 @@ SUPA_ANON="$(read_env "$ROOT/.env.vercel.pull" VITE_SUPABASE_PUBLISHABLE_KEY)"
 [ -n "$DB_URL" ] || die "нет SUPABASE_DB_URL"
 [ -n "$SUPA_URL" ] || die "нет VITE_SUPABASE_URL"
 [ -n "$SUPA_ANON" ] || die "нет VITE_SUPABASE_PUBLISHABLE_KEY"
+# Hoster.by не выпускает наружу 5432 (session mode), а Supavisor на 6543 работает:
+# панель ходит simple-протоколом (без prepared statements), поэтому 6543 подходит.
+DB_URL="$(printf '%s' "$DB_URL" | sed 's/:5432\//:6543\//')"
 case "$DB_URL" in *sslmode=*) ;; *) DB_URL="$DB_URL?sslmode=require" ;; esac
 PANEL_SECRET="${PANEL_SECRET:-$(openssl rand -hex 32)}"
 

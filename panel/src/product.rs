@@ -11,12 +11,19 @@ pub const ACCESSORIES: [&str; 3] = ["scarf", "glasses", "earrings"];
 pub const ACCESSORY_COLORS: [&str; 5] = ["pink", "acid", "violet", "paper", "ink"];
 pub const CHAT_THEMES: [&str; 4] = ["acid", "pink", "violet", "paper"];
 pub const POSITIONS: [&str; 2] = ["right", "left"];
-pub const FEATURE_KEYS: [(&str, &str); 5] = [
+pub const FEATURE_KEYS: [(&str, &str); 12] = [
     ("voice", "Голос"),
     ("lead_form", "Форма заявки"),
     ("site_actions", "Действия на сайте"),
     ("proactive", "Проактивные подсказки"),
     ("summary", "Сводка клиенту"),
+    ("catalog_site", "Каталог: парсинг сайта"),
+    ("catalog_feed", "Каталог: XML/YML-фид"),
+    ("catalog_database", "Каталог: база данных"),
+    ("action_navigate", "Действие: открыть страницу"),
+    ("action_scroll", "Действие: прокрутка"),
+    ("action_highlight", "Действие: подсветка"),
+    ("action_form", "Действие: форма заявки"),
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,6 +42,13 @@ pub struct ProductFeatures {
     pub site_actions: bool,
     pub proactive: bool,
     pub summary: bool,
+    pub catalog_site: bool,
+    pub catalog_feed: bool,
+    pub catalog_database: bool,
+    pub action_navigate: bool,
+    pub action_scroll: bool,
+    pub action_highlight: bool,
+    pub action_form: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -82,6 +96,13 @@ pub fn default_product_settings() -> ProductSettings {
             site_actions: true,
             proactive: false,
             summary: true,
+            catalog_site: true,
+            catalog_feed: true,
+            catalog_database: true,
+            action_navigate: true,
+            action_scroll: true,
+            action_highlight: true,
+            action_form: true,
         },
         defaults: default_appearance(),
     }
@@ -140,6 +161,13 @@ pub fn normalize_product_settings(raw: Option<&Value>) -> ProductSettings {
         site_actions: flag(f, "site_actions", true),
         proactive: flag(f, "proactive", false),
         summary: flag(f, "summary", true),
+        catalog_site: flag(f, "catalog_site", true),
+        catalog_feed: flag(f, "catalog_feed", true),
+        catalog_database: flag(f, "catalog_database", true),
+        action_navigate: flag(f, "action_navigate", true),
+        action_scroll: flag(f, "action_scroll", true),
+        action_highlight: flag(f, "action_highlight", true),
+        action_form: flag(f, "action_form", true),
     };
 
     let d = r.get("defaults");
@@ -210,6 +238,13 @@ pub fn product_settings_json(s: &ProductSettings) -> Value {
             "site_actions": s.features.site_actions,
             "proactive": s.features.proactive,
             "summary": s.features.summary,
+            "catalog_site": s.features.catalog_site,
+            "catalog_feed": s.features.catalog_feed,
+            "catalog_database": s.features.catalog_database,
+            "action_navigate": s.features.action_navigate,
+            "action_scroll": s.features.action_scroll,
+            "action_highlight": s.features.action_highlight,
+            "action_form": s.features.action_form,
         },
         "defaults": {
             "mascot": s.defaults.mascot,

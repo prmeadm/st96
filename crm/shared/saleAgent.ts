@@ -88,6 +88,37 @@ export type ProductFeatures = {
   site_actions: boolean
   proactive: boolean
   summary: boolean
+  catalog_site: boolean
+  catalog_feed: boolean
+  catalog_database: boolean
+  action_navigate: boolean
+  action_scroll: boolean
+  action_highlight: boolean
+  action_form: boolean
+}
+
+export type CatalogMode = 'off' | 'site' | 'feed' | 'database'
+export type CatalogConfig = {
+  mode: CatalogMode
+  site: { max_pages: number; include_services: boolean }
+  feed: { url: string | null; format: 'yml' | 'xml' }
+}
+export type InteractivityConfig = {
+  navigate: boolean
+  scroll: boolean
+  highlight: boolean
+  lead: boolean
+}
+
+/** Состояние синхронизации каталога (только чтение для кабинета). */
+export type CatalogStatus = {
+  mode: CatalogMode
+  sync: 'idle' | 'running' | 'ok' | 'error'
+  items: number
+  last_sync_at: string | null
+  error: string | null
+  /** Для режима database: заявка на подключение ушла техспециалисту. */
+  tech_pending: boolean
 }
 
 export type AgentWidgetConfig = {
@@ -108,6 +139,8 @@ export type AgentWidgetConfig = {
   depth: DialogDepth
   forbidden: string[]
   custom_prompt: string | null
+  catalog: CatalogConfig
+  interactivity: InteractivityConfig
 }
 
 /** Данные установки: платформа, список платформ, пошаговая инструкция. */
@@ -125,6 +158,8 @@ export type CabinetProductDetail = CabinetProduct & {
   appearance_options: AppearanceOptions
   /** Включённые функции продукта (глобально, клиент не выключает). */
   features: ProductFeatures
+  /** Текущее состояние наполнения каталога. */
+  catalog_status: CatalogStatus
   install: AgentInstall
   knowledge_text: string
   delivery: AgentDelivery

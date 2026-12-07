@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub mod dashboard;
+pub mod db_source;
 pub mod error;
 pub mod layout;
 pub mod login;

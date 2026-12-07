@@ -181,6 +181,13 @@ fn feature_on(settings: &ProductSettings, key: &str) -> bool {
         "site_actions" => settings.features.site_actions,
         "proactive" => settings.features.proactive,
         "summary" => settings.features.summary,
+        "catalog_site" => settings.features.catalog_site,
+        "catalog_feed" => settings.features.catalog_feed,
+        "catalog_database" => settings.features.catalog_database,
+        "action_navigate" => settings.features.action_navigate,
+        "action_scroll" => settings.features.action_scroll,
+        "action_highlight" => settings.features.action_highlight,
+        "action_form" => settings.features.action_form,
         _ => false,
     }
 }
@@ -189,9 +196,16 @@ fn feature_desc(key: &str) -> &'static str {
     match key {
         "voice" => "Озвучивание ответов: микрофон и чтение вслух (Web Speech).",
         "lead_form" => "Форма заявки внутри виджета.",
-        "site_actions" => "Переходы и подсветка блоков на сайте клиента. Пока не подключено к виджету.",
+        "site_actions" => "Общий выключатель действий на сайте клиента.",
         "proactive" => "Подсказки-приглашения к диалогу. Пока не подключено.",
         "summary" => "Сводка работы агента клиенту (ежедневный cron).",
+        "catalog_site" => "Разрешить клиенту наполнять каталог парсингом страниц сайта.",
+        "catalog_feed" => "Разрешить загрузку XML/YML-фида из Tilda/WordPress/Битрикс24.",
+        "catalog_database" => "Разрешить заявку на подключение базы данных (настраивает техспециалист ST96).",
+        "action_navigate" => "Агент может открывать страницы сайта клиента.",
+        "action_scroll" => "Агент может прокручивать страницу к блоку.",
+        "action_highlight" => "Агент может подсвечивать блок на странице.",
+        "action_form" => "Агент может открывать форму заявки с уже названными контактами.",
         _ => "",
     }
 }
@@ -270,6 +284,13 @@ pub fn from_form(pairs: &[(String, String)], _prev: &ProductSettings) -> Product
             site_actions: has("feature_site_actions"),
             proactive: has("feature_proactive"),
             summary: has("feature_summary"),
+            catalog_site: has("feature_catalog_site"),
+            catalog_feed: has("feature_catalog_feed"),
+            catalog_database: has("feature_catalog_database"),
+            action_navigate: has("feature_action_navigate"),
+            action_scroll: has("feature_action_scroll"),
+            action_highlight: has("feature_action_highlight"),
+            action_form: has("feature_action_form"),
         },
         defaults: crate::product::WidgetAppearance {
             mascot: single("defaults_mascot").unwrap_or_else(|| "acid".into()),

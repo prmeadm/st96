@@ -8,6 +8,7 @@ import { deliverLead } from './delivery'
 import type { DeliveryResult } from './delivery'
 import { logTechError } from './errors'
 import { buildChips, buildSystemPrompt, buildTranscript, loadKnowledge } from './knowledge'
+import type { KnowledgeRow } from './knowledge'
 import {
   activeAgentPeriod,
   DEFAULT_CONFIG,
@@ -65,7 +66,7 @@ function langOf(agent: PublicAgent): 'ru' | 'en' {
 /** Данные для инициализации виджета: тема, статус, остаток кредитов. */
 export async function publicConfig(db: Db, agent: PublicAgent): Promise<Record<string, unknown>> {
   const product = await loadProductSettings(db)
-  const cfg = normalizeConfig(agent.config, null, product.appearance, product.defaults)
+  const cfg = normalizeConfig(agent.config, null, product.appearance, product.defaults, product.features)
   const period = await activeAgentPeriod(db, agent.project_id)
   const balance = await getBalance(db, agent.id).catch(() => null)
   const knowledge = await loadKnowledge(db, agent.id)
@@ -87,6 +88,14 @@ export async function publicConfig(db: Db, agent: PublicAgent): Promise<Record<s
       tone: cfg.tone,
     },
     features: product.features,
+    // Мастер-выключатели продукта + выбор клиента: виджет получает только разрешённое.
+    actions: {
+      navigate: product.features.site_actions && product.features.action_navigate && cfg.interactivity.navigate,
+      scroll: product.features.site_actions && product.features.action_scroll && cfg.interactivity.scroll,
+      highlight: product.features.site_actions && product.features.action_highlight && cfg.interactivity.highlight,
+      lead: product.features.lead_form && product.features.action_form && cfg.interactivity.lead,
+    },
+    catalog_mode: cfg.catalog.mode,
     credits_left: balance?.total_left ?? 0,
     credits_per_message: limits.credits_per_message,
   }
@@ -162,11 +171,67 @@ async function bumpUsage(db: Db, agent: PublicAgent, patch: { messages?: number;
   }
 }
 
+type ActionFlags = { navigate: boolean; scroll: boolean; highlight: boolean; lead: boolean }
+
+/** Инструкция агенту: какие действия доступны и куда можно вести клиента. */
+function actionsPrompt(flags: ActionFlags, anchors: string[], knowledge: KnowledgeRow[], lang: 'ru' | 'en'): string {
+  const kinds: string[] = []
+  if (flags.navigate) kinds.push('navigate (path)')
+  if (flags.scroll) kinds.push('scroll (target)')
+  if (flags.highlight) kinds.push('highlight (target)')
+  if (flags.lead) kinds.push('lead')
+  if (!kinds.length) return ''
+  const en = lang === 'en'
+  const lines: string[] = [
+    '',
+    en
+      ? 'Site actions (use only when they really help; max 2, in "actions"): ' + kinds.join(', ') + '.'
+      : 'Действия на сайте (только когда реально помогают; максимум 2, в "actions"): ' + kinds.join(', ') + '.',
+  ]
+  if (anchors.length) {
+    lines.push((en ? 'Allowed scroll/highlight targets on this page: ' : 'Допустимые цели scroll/highlight на этой странице: ') + anchors.map((a) => JSON.stringify(a)).join(', '))
+  }
+  const urls = knowledge.map((k) => k.url).filter((u): u is string => !!u).slice(0, 15)
+  if (urls.length) {
+    lines.push((en ? 'Catalog links you may navigate to (relative paths): ' : 'Ссылки каталога, куда можно вести клиента (относительные пути): ') + urls.map((u) => JSON.stringify(u)).join(', '))
+  }
+  lines.push(en ? 'Never invent anchors or paths; if unsure, return no actions.' : 'Не выдумывай якоря и пути; если не уверен — не возвращай действия.')
+  return '\n' + lines.join('\n')
+}
+
+/** Валидация действий модели: только разрешённые типы, безопасные пути и известные якоря. */
+function validateActions(raw: unknown, flags: ActionFlags, anchors: string[]): WidgetAction[] {
+  if (!Array.isArray(raw)) return []
+  const out: WidgetAction[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || out.length >= 2) continue
+    const a = item as Record<string, unknown>
+    const type = typeof a.type === 'string' ? a.type : ''
+    if (type === 'navigate' && flags.navigate && typeof a.path === 'string') {
+      const path = a.path.trim()
+      if (path.startsWith('/') && !path.startsWith('//') && path.length <= 300 && !/[\\\s]/.test(path)) out.push({ type: 'navigate', path })
+    } else if ((type === 'scroll' || type === 'highlight') && flags[type] && typeof a.target === 'string' && anchors.includes(a.target)) {
+      out.push({ type, target: a.target })
+    } else if (type === 'lead' && flags.lead) {
+      out.push({ type: 'lead' })
+    }
+  }
+  return out
+}
+
+export type WidgetAction =
+  | { type: 'navigate'; path: string }
+  | { type: 'scroll'; target: string }
+  | { type: 'highlight'; target: string }
+  | { type: 'lead' }
+
 export type ChatInput = {
   visitor_id: string
   conversation_id: string | null
   page: string | null
   messages: { role: string; content: string }[]
+  /** id секций текущей страницы — агент может подсветить/прокрутить только их. */
+  anchors?: string[]
 }
 
 export type ChatReply = {
@@ -175,6 +240,7 @@ export type ChatReply = {
   conversation_id: string
   credits_left: number
   lead_prompt: boolean
+  actions: WidgetAction[]
 }
 
 /** Диалог: проверка ключа/статуса/кредитов и лимита → LLM → сохранение → списание кредита. */
@@ -216,9 +282,21 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
   }
 
   await saveMessage(db, conv.id, 'user', lastUser.content)
-  const knowledge = await loadKnowledge(db, agent.id)
+  const knowledge = await loadKnowledge(db, agent.id, lastUser.content)
+  const product = await loadProductSettings(db)
+  const cfg = normalizeConfig(agent.config, null, product.appearance, product.defaults, product.features)
+  const actionsAllowed = {
+    navigate: product.features.site_actions && product.features.action_navigate && cfg.interactivity.navigate,
+    scroll: product.features.site_actions && product.features.action_scroll && cfg.interactivity.scroll,
+    highlight: product.features.site_actions && product.features.action_highlight && cfg.interactivity.highlight,
+    lead: product.features.lead_form && product.features.action_form && cfg.interactivity.lead,
+  }
+  const anchors = (Array.isArray(input.anchors) ? input.anchors : [])
+    .filter((a): a is string => typeof a === 'string' && /^#[A-Za-z][\w-]{0,60}$/.test(a))
+    .slice(0, 40)
   const system = buildSystemPrompt(agent, knowledge) +
-    '\n\nФормат ответа — СТРОГО валидный JSON: {"reply": "текст ответа", "chips": ["подсказка"], "lead_prompt": false}. ' +
+    actionsPrompt(actionsAllowed, anchors, knowledge, cfg.lang) +
+    '\n\nФормат ответа — СТРОГО валидный JSON: {"reply": "текст ответа", "chips": ["подсказка"], "lead_prompt": false, "actions": []}. ' +
     'chips — 0–4 короткие подсказки, lead_prompt — true, если уместно предложить оставить контакт.'
   const user = buildTranscript(msgs)
 
@@ -243,11 +321,13 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
   let reply = ''
   let chips: string[] = []
   let leadPrompt = false
+  let actions: WidgetAction[] = []
   try {
-    const parsed = parseJson<{ reply?: unknown; chips?: unknown; lead_prompt?: unknown }>(raw)
+    const parsed = parseJson<{ reply?: unknown; chips?: unknown; lead_prompt?: unknown; actions?: unknown }>(raw)
     reply = clip(parsed.reply, 1500)
     chips = Array.isArray(parsed.chips) ? parsed.chips.filter((c): c is string => typeof c === 'string').map((c) => clip(c, 40)).filter(Boolean).slice(0, 4) : []
     leadPrompt = parsed.lead_prompt === true
+    actions = validateActions(parsed.actions, actionsAllowed, anchors)
   } catch {
     reply = clip(raw, 1500)
   }
@@ -284,6 +364,7 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
     conversation_id: conv.id,
     credits_left: after.total_left,
     lead_prompt: leadPrompt,
+    actions,
   }
 }
 

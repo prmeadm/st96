@@ -77,6 +77,7 @@ export default async function handler(req: Request) {
         visitor_id: str(body.visitor_id, 80),
         conversation_id: str(body.conversation_id, 64) || null,
         page: str(body.page, 500) || null,
+        anchors: Array.isArray(body.anchors) ? (body.anchors as unknown[]).filter((a): a is string => typeof a === 'string').slice(0, 40) : [],
         messages: Array.isArray(body.messages) ? (body.messages as { role: string; content: string }[]) : [],
       })
       if ('code' in res) return fail(res.code, res.status, res.message)

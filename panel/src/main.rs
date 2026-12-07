@@ -6,6 +6,7 @@
 mod auth;
 mod config;
 mod db;
+mod db_source;
 mod model;
 mod product;
 mod state;
@@ -99,6 +100,7 @@ fn router(cfg: &Config) -> Router<AppState> {
         .route(&p("/logout"), post(logout))
         .route(&p("/agents/{id}"), get(agent_page))
         .route(&p("/agents/{id}/toggle"), post(toggle_agent))
+        .route(&p("/agents/{id}/db"), get(db_source_page).post(db_source_submit))
         .route(&p("/settings"), get(settings_page).post(settings_save));
 
     // Healthcheck без префикса — удобно для systemd/nginx, когда base не пуст.
@@ -177,6 +179,127 @@ async fn agent_page(
         settings: &settings,
     });
     Ok(Html(markup.into_string()).into_response())
+}
+
+// ── Каталог из БД клиента (техрежим) ────────────────────────────────────────
+
+#[derive(Deserialize, Default)]
+struct DbSourceQuery {
+    saved: Option<String>,
+    cleared: Option<String>,
+    sync: Option<String>,
+    items: Option<String>,
+    error: Option<String>,
+}
+
+async fn db_source_page(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<String>,
+    Query(q): Query<DbSourceQuery>,
+) -> Result<Response, AppError> {
+    let Some(agent) = db::find_agent(&st.pool, &id).await.map_err(internal)? else {
+        let markup = ui::error::not_found(&st.cfg, &user);
+        return Ok((StatusCode::NOT_FOUND, Html(markup.into_string())).into_response());
+    };
+    let source = db_source::load(&st.pool, &id).await.map_err(internal)?;
+    let sync_ok = q
+        .sync
+        .as_deref()
+        .filter(|s| *s == "ok")
+        .and_then(|_| q.items.as_deref())
+        .and_then(|s| s.parse::<usize>().ok());
+    let markup = ui::db_source::render(&ui::db_source::View {
+        cfg: &st.cfg,
+        user: &user,
+        agent: &agent,
+        source: source.as_ref(),
+        saved: q.saved.is_some(),
+        cleared: q.cleared.is_some(),
+        sync_ok,
+        error: q.error.as_deref(),
+    });
+    Ok(Html(markup.into_string()).into_response())
+}
+
+async fn db_source_submit(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Result<Response, AppError> {
+    let pairs = parse_form(&body);
+    if !auth::csrf_ok(&user, form_value(&pairs, "csrf")) {
+        return Ok(forbidden_page(
+            "Сессия устарела",
+            "Не удалось проверить CSRF-токен. Обновите страницу и попробуйте снова.",
+        ));
+    }
+    if db::find_agent(&st.pool, &id).await.map_err(internal)?.is_none() {
+        return Ok(not_found_page("Агент не найден"));
+    }
+    let op = form_value(&pairs, "op").unwrap_or("save");
+    let get = |k: &str| form_value(&pairs, k).unwrap_or("").to_string();
+    let form = db_source::DbSourceForm {
+        host: get("host"),
+        port: get("port"),
+        database_name: get("database_name"),
+        username: get("username"),
+        password: get("password"),
+        sslmode: get("sslmode"),
+        query: get("query"),
+        map_title: get("map_title"),
+        map_price: get("map_price"),
+        map_description: get("map_description"),
+        map_url: get("map_url"),
+        map_category: get("map_category"),
+        map_availability: get("map_availability"),
+        map_image: get("map_image"),
+        map_external_id: get("map_external_id"),
+        map_kind: get("map_kind"),
+    };
+
+    let base = st.cfg.url(&format!("/agents/{id}/db"));
+    let redirect = |pairs: &[(&str, &str)]| {
+        let mut qs = form_urlencoded::Serializer::new(String::new());
+        for (k, v) in pairs {
+            qs.append_pair(k, v);
+        }
+        Redirect::to(&(base.clone() + "?" + &qs.finish())).into_response()
+    };
+
+    match op {
+        "clear" => {
+            if let Err(e) = db_source::clear(&st.pool, &id).await {
+                return Ok(redirect(&[("error", &e)]));
+            }
+            Ok(redirect(&[("cleared", "1")]))
+        }
+        "sync" => {
+            if let Err(e) = db_source::save(&st.pool, &id, &form).await {
+                return Ok(redirect(&[("error", &e)]));
+            }
+            match db_source::sync(&st.pool, &id).await {
+                Ok(n) => Ok(redirect(&[("sync", "ok"), ("items", &n.to_string())])),
+                Err(e) => Ok(redirect(&[("error", &e)])),
+            }
+        }
+        _ => {
+            if let Err(e) = db_source::save(&st.pool, &id, &form).await {
+                return Ok(redirect(&[("error", &e)]));
+            }
+            Ok(redirect(&[("saved", "1")]))
+        }
+    }
+}
+
+fn not_found_page(msg: &str) -> Response {
+    let body = format!(
+        "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><title>Не найдено</title>\
+         <body style=\"font:15px/1.5 system-ui,sans-serif;padding:40px;color:#232a3b\">\
+         <h1 style=\"font-size:20px\">Не найдено</h1><p>{msg}</p></body></html>"
+    );
+    (StatusCode::NOT_FOUND, Html(body)).into_response()
 }
 
 fn parse_form(body: &[u8]) -> Vec<(String, String)> {

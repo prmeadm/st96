@@ -2,22 +2,38 @@
 //! глобальных настроек продукта. Все запросы параметризованы.
 
 use std::collections::HashMap;
+use std::str::FromStr;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use serde_json::Value;
-use sqlx::postgres::{PgPool, PgPoolOptions, PgRow};
+use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgRow};
 use sqlx::Row;
 
 use crate::model::{Agent, ModelAgg, UsageAgg};
 use crate::product::{default_product_settings, normalize_product_settings, ProductSettings};
 
+/// Литерал строки для SQL. Панель ходит через Supabase pooler в transaction mode,
+/// где prepared statements запрещены: используем simple-протокол (`raw_sql`) и
+/// подставляем только проверенные значения (UUID/числа/экранированные строки).
+pub(crate) fn lit(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "''"))
+}
+
+pub(crate) fn uuid_lit(s: &str) -> String {
+    let ok = s.len() == 36 && s.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
+    if ok { lit(s) } else { "NULL::uuid".to_string() }
+}
+
 pub async fn connect(database_url: &str) -> Result<PgPool, sqlx::Error> {
+    // Supabase pooler (pgbouncer/supavisor) не дружит с кешем prepared statements:
+    // отключаем кеш, чтобы панель работала и через порт 6543 (transaction mode).
+    let options = PgConnectOptions::from_str(database_url)?.statement_cache_capacity(0);
     PgPoolOptions::new()
         .max_connections(5)
         .min_connections(1)
         .acquire_timeout(Duration::from_secs(10))
-        .connect(database_url)
+        .connect_with(options)
         .await
 }
 
@@ -84,10 +100,10 @@ struct TopupRow {
 }
 
 pub async fn list_agents(pool: &PgPool) -> Result<Vec<Agent>, sqlx::Error> {
-    let rows = sqlx::query(AGENTS_SQL).fetch_all(pool).await?;
+    let rows = sqlx::raw_sql(AGENTS_SQL).fetch_all(pool).await?;
 
     // Докупки клиента: остаток по проекту агента (project_id is null — на весь аккаунт).
-    let topups: Vec<TopupRow> = sqlx::query(
+    let topups: Vec<TopupRow> = sqlx::raw_sql(
         "SELECT client_id::text AS client_id, project_id::text AS project_id, \
                 credits::bigint AS credits, COALESCE(credits_used, 0)::bigint AS credits_used \
          FROM crm.client_credit_topups",
@@ -108,7 +124,7 @@ pub async fn list_agents(pool: &PgPool) -> Result<Vec<Agent>, sqlx::Error> {
 
     // Расход за 30 дней (для сводки и таблицы).
     let mut usage: HashMap<String, UsageAgg> = HashMap::new();
-    for r in sqlx::query(
+    for r in sqlx::raw_sql(
         "SELECT agent_id::text AS agent_id, \
                 COALESCE(SUM(messages), 0)::bigint AS messages, \
                 COALESCE(SUM(credits), 0)::bigint AS credits, \
@@ -136,7 +152,7 @@ pub async fn list_agents(pool: &PgPool) -> Result<Vec<Agent>, sqlx::Error> {
 
     // Модели: sale_agent_messages.meta->>'model' + tokens, сгруппировано по агенту.
     let mut models: HashMap<String, Vec<ModelAgg>> = HashMap::new();
-    for r in sqlx::query(
+    for r in sqlx::raw_sql(
         "SELECT cv.agent_id::text AS agent_id, \
                 COALESCE(m.meta->>'model', '—') AS model, \
                 COUNT(*)::bigint AS messages, \
@@ -160,7 +176,7 @@ pub async fn list_agents(pool: &PgPool) -> Result<Vec<Agent>, sqlx::Error> {
     }
 
     let mut last_activity: HashMap<String, DateTime<Utc>> = HashMap::new();
-    for r in sqlx::query(
+    for r in sqlx::raw_sql(
         "SELECT agent_id::text AS agent_id, MAX(last_message_at) AS last_message_at \
          FROM crm.sale_agent_conversations \
          WHERE last_message_at IS NOT NULL \
@@ -178,7 +194,7 @@ pub async fn list_agents(pool: &PgPool) -> Result<Vec<Agent>, sqlx::Error> {
     }
 
     let mut leads_total: HashMap<String, i64> = HashMap::new();
-    for r in sqlx::query("SELECT agent_id::text AS agent_id, COUNT(*)::bigint AS n FROM crm.sale_agent_leads GROUP BY 1")
+    for r in sqlx::raw_sql("SELECT agent_id::text AS agent_id, COUNT(*)::bigint AS n FROM crm.sale_agent_leads GROUP BY 1")
         .fetch_all(pool)
         .await?
     {
@@ -266,15 +282,16 @@ pub struct AgentDetail {
 
 /// Расход по дням (14 дней), последние ошибки и суммарный cost по агенту.
 pub async fn load_agent_detail(pool: &PgPool, agent_id: &str) -> Result<AgentDetail, sqlx::Error> {
-    let daily = sqlx::query(
+    let daily_sql = format!(
         "SELECT period_start::text AS day, \
                 messages::bigint AS messages, credits::bigint AS credits, \
                 tokens::bigint AS tokens, leads::bigint AS leads, cost::float8 AS cost \
          FROM crm.sale_agent_usage \
-         WHERE agent_id = $1::uuid AND period_start >= (CURRENT_DATE - INTERVAL '13 days') \
+         WHERE agent_id = {}::uuid AND period_start >= (CURRENT_DATE - INTERVAL '13 days') \
          ORDER BY period_start ASC",
-    )
-    .bind(agent_id)
+        uuid_lit(agent_id)
+    );
+    let daily = sqlx::raw_sql(&daily_sql)
     .fetch_all(pool)
     .await?
     .iter()
@@ -288,14 +305,15 @@ pub async fn load_agent_detail(pool: &PgPool, agent_id: &str) -> Result<AgentDet
     })
     .collect();
 
-    let errors = sqlx::query(
+    let errors_sql = format!(
         "SELECT level, scope, code, message, created_at \
          FROM crm.sale_agent_errors \
-         WHERE agent_id = $1::uuid \
+         WHERE agent_id = {}::uuid \
          ORDER BY created_at DESC \
          LIMIT 5",
-    )
-    .bind(agent_id)
+        uuid_lit(agent_id)
+    );
+    let errors = sqlx::raw_sql(&errors_sql)
     .fetch_all(pool)
     .await?
     .iter()
@@ -308,8 +326,11 @@ pub async fn load_agent_detail(pool: &PgPool, agent_id: &str) -> Result<AgentDet
     })
     .collect();
 
-    let cost_total: f64 = sqlx::query("SELECT COALESCE(SUM(cost), 0)::float8 AS c FROM crm.sale_agent_usage WHERE agent_id = $1::uuid")
-        .bind(agent_id)
+    let cost_sql = format!(
+        "SELECT COALESCE(SUM(cost), 0)::float8 AS c FROM crm.sale_agent_usage WHERE agent_id = {}::uuid",
+        uuid_lit(agent_id)
+    );
+    let cost_total: f64 = sqlx::raw_sql(&cost_sql)
         .fetch_one(pool)
         .await?
         .try_get("c")
@@ -324,12 +345,12 @@ pub async fn load_agent_detail(pool: &PgPool, agent_id: &str) -> Result<AgentDet
 
 /// Глобальные настройки продукта; нет строки/ошибка разбора → дефолты из settings.ts.
 pub async fn load_product_settings(pool: &PgPool) -> Result<ProductSettings, sqlx::Error> {
-    let raw: Option<String> =
-        sqlx::query("SELECT value::text AS value FROM crm.app_settings WHERE key = $1 LIMIT 1")
-            .bind("sale_agent_product")
-            .fetch_optional(pool)
-            .await?
-            .and_then(|r| r.try_get("value").ok());
+    let rows = sqlx::raw_sql(
+        "SELECT value::text AS value FROM crm.app_settings WHERE key = 'sale_agent_product' LIMIT 1",
+    )
+    .fetch_all(pool)
+    .await?;
+    let raw: Option<String> = rows.first().and_then(|r| r.try_get("value").ok());
     let value = raw.and_then(|s| serde_json::from_str::<Value>(&s).ok());
     Ok(match value {
         Some(v) => normalize_product_settings(Some(&v)),
@@ -338,12 +359,12 @@ pub async fn load_product_settings(pool: &PgPool) -> Result<ProductSettings, sql
 }
 
 pub async fn save_product_settings(pool: &PgPool, value: &Value) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "INSERT INTO crm.app_settings (key, value, updated_at) VALUES ($1, $2::jsonb, now()) \
+    let sql = format!(
+        "INSERT INTO crm.app_settings (key, value, updated_at) VALUES ('sale_agent_product', {}::jsonb, now()) \
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
-    )
-    .bind("sale_agent_product")
-    .bind(value.to_string())
+        lit(&value.to_string())
+    );
+    sqlx::raw_sql(&sql)
     .execute(pool)
     .await?;
     Ok(())
@@ -356,10 +377,11 @@ pub struct AdminCheck {
 }
 
 pub async fn find_admin(pool: &PgPool, email: &str) -> Result<Option<AdminCheck>, sqlx::Error> {
-    let row = sqlx::query("SELECT user_id::text AS user_id, role FROM crm.admins WHERE lower(email) = lower($1) LIMIT 1")
-        .bind(email)
-        .fetch_optional(pool)
-        .await?;
+    let sql = format!(
+        "SELECT user_id::text AS user_id, role FROM crm.admins WHERE lower(email) = lower({}) LIMIT 1",
+        lit(email)
+    );
+    let row = sqlx::raw_sql(&sql).fetch_all(pool).await?.into_iter().next();
     Ok(row.map(|r| AdminCheck {
         user_id: r.try_get("user_id").unwrap_or_default(),
         role: r.try_get("role").unwrap_or_else(|_| "admin".to_string()),
@@ -368,18 +390,17 @@ pub async fn find_admin(pool: &PgPool, email: &str) -> Result<Option<AdminCheck>
 
 /// Переключает статус агента active ↔ paused. Возвращает новый статус, если агент найден.
 pub async fn toggle_agent(pool: &PgPool, id: &str) -> Result<Option<String>, sqlx::Error> {
-    let row = sqlx::query(
+    let sql = format!(
         "UPDATE crm.sale_agents \
          SET status = CASE WHEN status = 'active' THEN 'paused' ELSE 'active' END, updated_at = now() \
-         WHERE id = $1::uuid \
+         WHERE id = {}::uuid \
          RETURNING status",
-    )
-    .bind(id)
-    .fetch_optional(pool)
-    .await?;
+        uuid_lit(id)
+    );
+    let row = sqlx::raw_sql(&sql).fetch_all(pool).await?.into_iter().next();
     Ok(row.and_then(|r| r.try_get("status").ok()))
 }
 
 pub async fn ping(pool: &PgPool) -> Result<(), sqlx::Error> {
-    sqlx::query("SELECT 1").execute(pool).await.map(|_| ())
+    sqlx::raw_sql("SELECT 1").execute(pool).await.map(|_| ())
 }

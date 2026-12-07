@@ -139,6 +139,7 @@
     '.sa-chips:empty{display:none}',
     '.sa-chip{border:1px solid var(--sa-line);background:var(--sa-paper);color:var(--sa-ink);border-radius:999px;padding:6px 11px;font-size:12.5px;cursor:pointer}',
     '.sa-chip:hover{background:var(--sa-soft)}',
+    '.sa-hl{outline:3px solid var(--sa-accent);outline-offset:4px;border-radius:10px;transition:outline-color .3s}',
     '.sa-lead{margin:8px 14px 0;border:1px solid var(--sa-line);border-radius:14px;padding:12px;background:var(--sa-soft)}',
     '.sa-lead h3{margin:0 0 2px;font-size:14px}',
     '.sa-lead p{margin:0 0 10px;font-size:12px;color:var(--sa-mute)}',
@@ -377,6 +378,7 @@
   var userCount = 0;
   var retryText = '';
   var features = {};
+  var actionsAllowed = {};
   var voiceOn = false;
 
   function tr(key) {
@@ -751,6 +753,7 @@
     var pos = ap.position === 'left' || a.position === 'left' ? 'left' : 'right';
     root.setAttribute('data-pos', pos);
     features = (cfg.features && typeof cfg.features === 'object') ? cfg.features : {};
+    actionsAllowed = (cfg.actions && typeof cfg.actions === 'object') ? cfg.actions : {};
     if (features.lead_form === false) hideLeadCta();
     applyVoiceFeature();
     paintMascot();
@@ -806,6 +809,55 @@
     api('event', { key: KEY, visitor_id: visitorId(), type: type, page: location.href }).catch(function () { /* noop */ });
   }
 
+  // ── действия на сайте клиента ──────────────────────────────────────────────
+  // Собираем id секций текущей страницы: модель может прокрутить/подсветить только их.
+  function anchorsOnPage() {
+    var out = [];
+    var nodes = document.querySelectorAll('section[id],div[id],main[id],header[id],article[id]');
+    for (var i = 0; i < nodes.length && out.length < 40; i += 1) {
+      var el = nodes[i];
+      if (el.closest('.sa-root')) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width < 40 || r.height < 40) continue;
+      out.push('#' + el.id);
+    }
+    return out;
+  }
+
+  function runActions(list) {
+    if (!Array.isArray(list)) return;
+    var done = 0;
+    for (var i = 0; i < list.length && done < 2; i += 1) {
+      var a = list[i];
+      if (!a || typeof a !== 'object') continue;
+      if (a.type === 'navigate' && actionsAllowed.navigate && typeof a.path === 'string') {
+        if (a.path.charAt(0) !== '/' || a.path.slice(0, 2) === '//') continue;
+        try {
+          var target = new URL(a.path, location.origin);
+          if (target.origin !== location.origin) continue;
+          done += 1;
+          location.href = target.pathname + target.search + target.hash;
+          return;
+        } catch (e) { /* ignore */ }
+      } else if ((a.type === 'scroll' || a.type === 'highlight') && actionsAllowed[a.type] && typeof a.target === 'string') {
+        var el = null;
+        try { el = document.querySelector(a.target); } catch (e) { el = null; }
+        if (!el) continue;
+        done += 1;
+        if (a.type === 'scroll') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          el.classList.add('sa-hl');
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          (function (node) { setTimeout(function () { node.classList.remove('sa-hl'); }, 2600); })(el);
+        }
+      } else if (a.type === 'lead' && actionsAllowed.lead) {
+        done += 1;
+        openLeadForm();
+      }
+    }
+  }
+
   // ── диалог ─────────────────────────────────────────────────────────────────
   function submit() {
     var text = (input.value || '').trim();
@@ -828,6 +880,7 @@
       visitor_id: visitorId(),
       conversation_id: conversationId,
       page: location.href,
+      anchors: anchorsOnPage(),
       messages: messages.slice(-12),
     }).then(function (r) {
       showTyping(false);
@@ -839,6 +892,7 @@
         setMood('happy', 1200);
         speak(d.reply);
         renderChips(d.chips);
+        runActions(d.actions);
         if (typeof d.credits_left === 'number' && d.credits_left <= 0) blockInput(true, tr('noCredits'));
         if (d.lead_prompt === true || userCount >= 3 || /(цен|стоим|стоит|купить|заказ|price|cost|buy|order)/i.test(text)) {
           showLeadCta();

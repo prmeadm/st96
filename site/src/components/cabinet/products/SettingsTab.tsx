@@ -12,6 +12,7 @@ import type {
 import type { ProductCtx } from './types'
 import ConnectTab from './ConnectTab'
 import KnowledgeTab from './KnowledgeTab'
+import CatalogTab from './CatalogTab'
 
 type Props = { product: CabinetProductDetail; ctx: ProductCtx }
 
@@ -346,6 +347,9 @@ export default function SettingsTab({ product, ctx }: Props) {
 
       {/* 4. База знаний и виджет */}
       <KnowledgeTab product={product} ctx={ctx} />
+
+      {/* 5. Каталог и интерактивные действия */}
+      <CatalogTab product={product} ctx={ctx} />
     </>
   )
 }

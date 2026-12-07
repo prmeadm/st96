@@ -72,12 +72,39 @@ export type ProductFeatures = {
   voice: boolean
   /** Форма заявки внутри виджета. */
   lead_form: boolean
-  /** Действия на сайте клиента (переходы/подсветка). */
+  /** Действия на сайте клиента (переходы/подсветка) — общий выключатель. */
   site_actions: boolean
   /** Проактивные подсказки. */
   proactive: boolean
   /** Сводка работы агента клиенту. */
   summary: boolean
+  /** Доступные каналы наполнения каталога (правит админ-панель). */
+  catalog_site: boolean
+  catalog_feed: boolean
+  catalog_database: boolean
+  /** Разрешённые интерактивные действия (общий site_actions + конкретное). */
+  action_navigate: boolean
+  action_scroll: boolean
+  action_highlight: boolean
+  action_form: boolean
+}
+
+/** Источник каталога у агента. */
+export type CatalogMode = 'off' | 'site' | 'feed' | 'database'
+
+/** Настройки каталога конкретного агента (клиент/техспециалист). */
+export type CatalogConfig = {
+  mode: CatalogMode
+  site: { max_pages: number; include_services: boolean }
+  feed: { url: string | null; format: 'yml' | 'xml' }
+}
+
+/** Какие действия клиент разрешил виджету на своём сайте. */
+export type InteractivityConfig = {
+  navigate: boolean
+  scroll: boolean
+  highlight: boolean
+  lead: boolean
 }
 
 export type ProductSettings = {
@@ -108,6 +135,26 @@ export const DEFAULT_FEATURES: ProductFeatures = {
   site_actions: true,
   proactive: false,
   summary: true,
+  catalog_site: true,
+  catalog_feed: true,
+  catalog_database: true,
+  action_navigate: true,
+  action_scroll: true,
+  action_highlight: true,
+  action_form: true,
+}
+
+export const DEFAULT_CATALOG: CatalogConfig = {
+  mode: 'off',
+  site: { max_pages: 30, include_services: true },
+  feed: { url: null, format: 'yml' },
+}
+
+export const DEFAULT_INTERACTIVITY: InteractivityConfig = {
+  navigate: true,
+  scroll: true,
+  highlight: true,
+  lead: true,
 }
 
 export const DEFAULT_PRODUCT_SETTINGS: ProductSettings = {
@@ -143,6 +190,10 @@ export type WidgetConfig = {
   forbidden: string[]
   /** Свой промпт (для methodology = custom / strict_script). */
   custom_prompt: string | null
+  /** Источник каталога и его настройки. */
+  catalog: CatalogConfig
+  /** Разрешённые интерактивные действия на сайте клиента. */
+  interactivity: InteractivityConfig
 }
 
 export type DeliveryConfig = {
@@ -171,6 +222,8 @@ export const DEFAULT_CONFIG: WidgetConfig = {
   depth: 'balanced',
   forbidden: [],
   custom_prompt: null,
+  catalog: { mode: 'off', site: { max_pages: 30, include_services: true }, feed: { url: null, format: 'yml' } },
+  interactivity: { navigate: true, scroll: true, highlight: true, lead: true },
 }
 
 export const DEFAULT_LIMITS: AgentLimits = { messages_per_min: 20, credits_per_message: 1 }
@@ -210,7 +263,7 @@ function normalizeForbidden(v: unknown, fallback: string[]): string[] {
   return out
 }
 
-export function normalizeConfig(raw: unknown, prev?: unknown, options: AppearanceOptions = DEFAULT_APPEARANCE_OPTIONS, defaults?: WidgetAppearance): WidgetConfig {
+export function normalizeConfig(raw: unknown, prev?: unknown, options: AppearanceOptions = DEFAULT_APPEARANCE_OPTIONS, defaults?: WidgetAppearance, productFeatures?: ProductFeatures): WidgetConfig {
   const base = { ...DEFAULT_CONFIG, ...(prev && typeof prev === 'object' ? (prev as Partial<WidgetConfig>) : {}) }
   const seedAppearance: WidgetAppearance = defaults && typeof defaults === 'object' ? defaults : DEFAULT_APPEARANCE
   const baseAppearance: WidgetAppearance = {
@@ -267,6 +320,47 @@ export function normalizeConfig(raw: unknown, prev?: unknown, options: Appearanc
     }
   }
 
+  // Каталог: режим ограничен тем, что разрешил продукт (admin-panel).
+  const pf = productFeatures ?? DEFAULT_FEATURES
+  const catalogAllowed: CatalogMode[] = []
+  if (pf.catalog_site) catalogAllowed.push('site')
+  if (pf.catalog_feed) catalogAllowed.push('feed')
+  if (pf.catalog_database) catalogAllowed.push('database')
+  const rc = r.catalog && typeof r.catalog === 'object' ? (r.catalog as Record<string, unknown>) : {}
+  const baseCat = base.catalog && typeof base.catalog === 'object' ? (base.catalog as Record<string, unknown>) : {}
+  const prevSite = baseCat.site && typeof baseCat.site === 'object' ? (baseCat.site as Record<string, unknown>) : {}
+  const prevFeed = baseCat.feed && typeof baseCat.feed === 'object' ? (baseCat.feed as Record<string, unknown>) : {}
+  const prevMode = typeof baseCat.mode === 'string' ? baseCat.mode : DEFAULT_CATALOG.mode
+  const rawMode = typeof rc.mode === 'string' ? rc.mode : prevMode
+  const mode: CatalogMode = rawMode === 'off' ? 'off' : (catalogAllowed as string[]).includes(rawMode) ? (rawMode as CatalogMode) : (prevMode as CatalogMode)
+  const siteRaw = rc.site && typeof rc.site === 'object' ? (rc.site as Record<string, unknown>) : {}
+  const feedRaw = rc.feed && typeof rc.feed === 'object' ? (rc.feed as Record<string, unknown>) : {}
+  const prevPages = Number(prevSite.max_pages ?? DEFAULT_CATALOG.site.max_pages)
+  const maxPagesRaw = Number(siteRaw.max_pages ?? prevPages)
+  const prevUrl = typeof prevFeed.url === 'string' ? prevFeed.url : null
+  const catalog: CatalogConfig = {
+    mode,
+    site: {
+      max_pages: Number.isFinite(maxPagesRaw) ? Math.min(100, Math.max(5, Math.round(maxPagesRaw))) : prevPages,
+      include_services: typeof siteRaw.include_services === 'boolean' ? siteRaw.include_services : (typeof prevSite.include_services === 'boolean' ? prevSite.include_services : true),
+    },
+    feed: {
+      url: feedRaw.url !== undefined ? normalizeSiteUrl(feedRaw.url) : prevUrl,
+      format: feedRaw.format === 'xml' ? 'xml' : feedRaw.format === 'yml' ? 'yml' : (prevFeed.format === 'xml' ? 'xml' : 'yml'),
+    },
+  }
+
+  // Интерактивность: клиент может выключить любое действие; продукт — мастер-выключатель.
+  const ri = r.interactivity && typeof r.interactivity === 'object' ? (r.interactivity as Record<string, unknown>) : {}
+  const pi = base.interactivity ?? DEFAULT_INTERACTIVITY
+  const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback)
+  const interactivity: InteractivityConfig = {
+    navigate: bool(ri.navigate, pi.navigate),
+    scroll: bool(ri.scroll, pi.scroll),
+    highlight: bool(ri.highlight, pi.highlight),
+    lead: bool(ri.lead, pi.lead),
+  }
+
   return {
     name: r.name !== undefined ? str(r.name, 80) || DEFAULT_CONFIG.name : base.name,
     greeting: r.greeting !== undefined ? str(r.greeting, 500) || DEFAULT_CONFIG.greeting : base.greeting,
@@ -285,6 +379,8 @@ export function normalizeConfig(raw: unknown, prev?: unknown, options: Appearanc
     custom_prompt: r.custom_prompt !== undefined
       ? (typeof r.custom_prompt === 'string' && r.custom_prompt.trim() ? str(r.custom_prompt, 2000) : null)
       : base.custom_prompt ?? null,
+    catalog,
+    interactivity,
   }
 }
 
@@ -322,6 +418,13 @@ export function normalizeProductSettings(raw: unknown): ProductSettings {
     site_actions: flag(f.site_actions, DEFAULT_FEATURES.site_actions),
     proactive: flag(f.proactive, DEFAULT_FEATURES.proactive),
     summary: flag(f.summary, DEFAULT_FEATURES.summary),
+    catalog_site: flag(f.catalog_site, DEFAULT_FEATURES.catalog_site),
+    catalog_feed: flag(f.catalog_feed, DEFAULT_FEATURES.catalog_feed),
+    catalog_database: flag(f.catalog_database, DEFAULT_FEATURES.catalog_database),
+    action_navigate: flag(f.action_navigate, DEFAULT_FEATURES.action_navigate),
+    action_scroll: flag(f.action_scroll, DEFAULT_FEATURES.action_scroll),
+    action_highlight: flag(f.action_highlight, DEFAULT_FEATURES.action_highlight),
+    action_form: flag(f.action_form, DEFAULT_FEATURES.action_form),
   }
   const d = r.defaults && typeof r.defaults === 'object' ? (r.defaults as Record<string, unknown>) : {}
   const one = <T extends string>(v: unknown, set: readonly T[], fallback: T): T =>

@@ -60,7 +60,7 @@ const DEPTH_TEXT: Record<string, { ru: string; en: string }> = {
   deep: { ru: 'Глубина диалога: глубокая квалификация — подробно выясни задачу, бюджет, сроки.', en: 'Dialog depth: deep qualification — clarify the task, budget and timeline in detail.' },
 }
 
-export async function loadKnowledge(db: Db, agentId: string): Promise<KnowledgeRow[]> {
+export async function loadKnowledge(db: Db, agentId: string, query?: string): Promise<KnowledgeRow[]> {
   try {
     const { data } = await db
       .from('sale_agent_knowledge')
@@ -68,8 +68,30 @@ export async function loadKnowledge(db: Db, agentId: string): Promise<KnowledgeR
       .eq('agent_id', agentId)
       .eq('active', true)
       .order('kind', { ascending: true })
-      .limit(MAX_ROWS)
-    return (data ?? []) as KnowledgeRow[]
+      .limit(300)
+    const rows = (data ?? []) as KnowledgeRow[]
+    if (!query || rows.length <= MAX_ROWS) return rows.slice(0, MAX_ROWS)
+    // Каталог может быть большим: выбираем самые релевантные вопросу записи,
+    // иначе модель видит только первые 60 товаров и не находит нужный.
+    const words = new Set(
+      query.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter((w) => w.length >= 3).slice(0, 24),
+    )
+    if (!words.size) return rows.slice(0, MAX_ROWS)
+    const scored = rows.map((r) => {
+      const hay = (r.title + ' ' + (r.category ?? '') + ' ' + (r.description ?? '')).toLowerCase()
+      let score = 0
+      for (const w of words) if (hay.includes(w)) score += 1
+      if (r.kind === 'service') score += 0.2
+      return { r, score }
+    })
+    scored.sort((a, b) => b.score - a.score)
+    const picked = scored.filter((x) => x.score > 0).slice(0, MAX_ROWS).map((x) => x.r)
+    if (picked.length >= MAX_ROWS) return picked
+    for (const x of scored) {
+      if (picked.length >= MAX_ROWS) break
+      if (!picked.includes(x.r)) picked.push(x.r)
+    }
+    return picked
   } catch {
     return []
   }
@@ -78,7 +100,9 @@ export async function loadKnowledge(db: Db, agentId: string): Promise<KnowledgeR
 export function knowledgeBlock(knowledge: KnowledgeRow[]): string {
   if (!knowledge.length) return ''
   const lines: string[] = ['Каталог и факты (использовать как источник цен и условий):']
+  let used = lines[0].length
   for (const r of knowledge) {
+    if (used > 4500) break
     const parts: string[] = []
     if (r.title) parts.push(clip(r.title, 160))
     if (r.price != null && r.price !== '') parts.push('цена: ' + clip(String(r.price), 20) + ' ' + (r.currency || 'BYN'))
@@ -86,7 +110,12 @@ export function knowledgeBlock(knowledge: KnowledgeRow[]): string {
     if (r.category) parts.push('категория: ' + clip(r.category, 60))
     if (r.description) parts.push(clip(r.description, 300))
     if (r.url) parts.push('ссылка: ' + clip(r.url, 200))
-    if (parts.length) lines.push('- ' + parts.join(' · '))
+    if (parts.length) {
+      const line = '- ' + parts.join(' · ')
+      if (used + line.length > 5200) break
+      used += line.length
+      lines.push(line)
+    }
   }
   return lines.join('\n')
 }

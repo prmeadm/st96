@@ -57,6 +57,7 @@ pub fn render(d: &PageData<'_>) -> Markup {
                         @if is_active { "Выключить агента" } @else { "Включить агента" }
                     }
                 }
+                a class="btn ghost" href=(cfg.url(&format!("/agents/{}/db", a.id))) { "Каталог из БД" }
                 @if let Some(href) = a.site_href() {
                     a class="btn ghost" href=(href) target="_blank" rel="noopener noreferrer" { "Открыть сайт" }
                 }

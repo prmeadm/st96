@@ -147,7 +147,8 @@ cookie (12 часов, HttpOnly, SameSite=Lax). Секреты только в e
 
 ### 3.4 Размещение
 
-Прод: systemd-сервис `st96-panel` на VPS, nginx
+Прод: systemd-сервис `st96-panel` на VPS (БД — Supabase pooler **6543**, simple-протокол
+без prepared statements: Hoster.by не выпускает 5432), nginx
 `location /admin/product/ { proxy_pass http://127.0.0.1:8091; }` (префикс не срезается,
 приложение знает `PANEL_BASE=/admin/product`). Бинарник собирается локально под
 linux x86_64 и выкладывается вместе с unit-файлом. Выкладка — только после отдельного
@@ -168,7 +169,7 @@ linux x86_64 и выкладывается вместе с unit-файлом. В
 ## 4. Реализация панели (2026-12-07)
 
 Первая версия — отдельный крейт `panel/` (Rust: axum + maud + sqlx/Postgres, вход через
-Supabase GoTrue и `crm.admins`, HMAC-cookie 12 ч, `PANEL_BASE`). Реализованы три экрана:
+Supabase GoTrue и `crm.admins`, HMAC-cookie 12 ч, `PANEL_BASE`). Реализованы экраны:
 дашборд, карточка агента, глобальные настройки продукта; изменение статуса и сохранение
 `app_settings.sale_agent_product`. Локальный запуск и проверка — `panel/README.md`.
 Выкладка на VPS (systemd `st96-panel`, nginx `location /admin/product/`) не выполнялась.

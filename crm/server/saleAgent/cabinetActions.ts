@@ -120,8 +120,8 @@ export async function productSaveResponse(db: Db, clientId: string, body: SaveBo
   if (body.config !== undefined) {
     const product = await loadProductSettings(db)
     const options: AppearanceOptions = product.appearance
-    const prev = normalizeConfig(agent.config, null, options, product.defaults)
-    patch.config = normalizeConfig(body.config, prev, options, product.defaults)
+    const prev = normalizeConfig(agent.config, null, options, product.defaults, product.features)
+    patch.config = normalizeConfig(body.config, prev, options, product.defaults, product.features)
   }
   if (body.delivery !== undefined) {
     const prev = normalizeDelivery(agent.delivery, null)

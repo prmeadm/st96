@@ -3,6 +3,7 @@
 
 import type { CabinetProduct, CabinetProductDetail, AgentCredits } from '../../shared/saleAgent'
 import { getBalance } from './balance'
+import { loadCatalogStatus } from './catalog'
 import {
   activeAgentPeriod,
   embedSnippet,
@@ -187,7 +188,8 @@ export async function getProduct(db: Db, clientId: string, agentId: string): Pro
   const base = buildProduct(row, ctx)
 
   const product = await loadProductSettings(db)
-  const config = normalizeConfig(row.config, null, product.appearance, product.defaults)
+  const config = normalizeConfig(row.config, null, product.appearance, product.defaults, product.features)
+  const catalogStatus = await loadCatalogStatus(db, row.id, config)
   const delivery = normalizeDelivery(row.delivery, null)
   const limits = normalizeLimits(row.limits, null)
   const balance = await getBalance(db, row.id).catch(() => base.credits)
@@ -230,6 +232,7 @@ export async function getProduct(db: Db, clientId: string, agentId: string): Pro
     config,
     appearance_options: product.appearance,
     features: product.features,
+    catalog_status: catalogStatus,
     install: {
       platform: config.platform,
       platforms: platformOptions(config.lang),

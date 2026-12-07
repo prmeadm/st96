@@ -80,6 +80,11 @@ cd .. && node panel/scripts/smoke-test.mjs
 Прод: systemd-сервис `st96-panel` на VPS, nginx `location /admin/product/ { proxy_pass
 http://127.0.0.1:8091; }` (префикс не срезается, `PANEL_BASE=/admin/product`).
 
+VPS Hoster.by не выпускает 5432, поэтому панель подключается к Supabase pooler на
+**6543** (transaction mode) и ходит simple-протоколом без prepared statements
+(`src/db.rs`, `statement_cache_capacity(0)` + `sqlx::raw_sql`). `install.sh` сам меняет
+порт в `DATABASE_URL`.
+
 Готовые файлы: `deploy/st96-panel.service`, `deploy/nginx-admin-product.conf`,
 `deploy/install.sh` (сборка release → пользователь `st96panel` → `/opt/st96-panel` →
 `/etc/st96-panel.env` 0600 → snippet nginx → systemd + проверка healthz). Секреты скрипт

@@ -93,7 +93,11 @@ function defaultsForm() {
   pairs.push(['defaults_chat', defaults.defaults.chat])
   pairs.push(['defaults_accessory_color', defaults.defaults.accessory_color])
   pairs.push(['defaults_position', defaults.defaults.position])
-  for (const k of ['voice', 'lead_form', 'site_actions', 'summary']) pairs.push([`feature_${k}`, 'on'])
+  for (const k of [
+    'voice', 'lead_form', 'site_actions', 'summary',
+    'catalog_site', 'catalog_feed', 'catalog_database',
+    'action_navigate', 'action_scroll', 'action_highlight', 'action_form',
+  ]) pairs.push([`feature_${k}`, 'on'])
   return pairs
 }
 
