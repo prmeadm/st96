@@ -63,6 +63,12 @@
       greetingFallback: 'Здравствуйте! Чем могу помочь?',
       privacy: 'Политика конфиденциальности',
       powered: 'AI-агент',
+      newChat: 'Новый чат',
+      added: 'Добавлено в корзину',
+      addToCart: 'В корзину',
+      openProduct: 'Открыть',
+      cartFailed: 'Не удалось добавить в корзину — откройте товар и добавьте вручную.',
+      cartNoPrice: 'Цену уточнит менеджер',
     },
     en: {
       open: 'Open AI chat',
@@ -95,6 +101,12 @@
       greetingFallback: 'Hello! How can I help?',
       privacy: 'Privacy policy',
       powered: 'AI agent',
+      newChat: 'New chat',
+      added: 'Added to cart',
+      addToCart: 'Add to cart',
+      openProduct: 'Open',
+      cartFailed: 'Could not add to cart — open the product and add it manually.',
+      cartNoPrice: 'The manager will confirm the price',
     },
   };
 
@@ -124,6 +136,10 @@
     '.sa-close:hover{background:rgba(0,0,0,.06);color:var(--sa-ink)}',
     '.sa-close:focus-visible{outline:2px solid var(--sa-ink);outline-offset:2px}',
     '.sa-close svg{width:18px;height:18px}',
+    '.sa-new{width:32px;height:32px;border-radius:9px;border:0;background:transparent;color:var(--sa-mute);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}',
+    '.sa-new:hover{background:rgba(0,0,0,.06);color:var(--sa-ink)}',
+    '.sa-new:focus-visible{outline:2px solid var(--sa-ink);outline-offset:2px}',
+    '.sa-new svg{width:17px;height:17px}',
     '.sa-notice{padding:10px 16px;font-size:13px;line-height:1.45;background:#fff4e5;color:#7a4b00;border-bottom:1px solid var(--sa-line)}',
     '.sa-body{flex:1;display:flex;flex-direction:column;min-height:0}',
     '.sa-log{flex:1;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}',
@@ -131,6 +147,14 @@
     '.sa-msg.bot{align-self:flex-start;background:var(--sa-soft);border:1px solid var(--sa-line);border-bottom-left-radius:5px}',
     '.sa-msg.me{align-self:flex-end;background:var(--sa-accent);color:var(--sa-accent-ink);border-bottom-right-radius:5px}',
     '.sa-msg.err{align-self:flex-start;background:#fff1f0;border:1px solid #ffd6d2;color:#8a1f13;font-size:13px}',
+    '.sa-product{max-width:86%;align-self:flex-start;border:1px solid var(--sa-line);border-radius:14px;background:var(--sa-paper);overflow:hidden}',
+    '.sa-product-img{display:block;width:100%;max-height:150px;object-fit:cover;background:var(--sa-soft)}',
+    '.sa-product-body{padding:10px 12px 12px}',
+    '.sa-product-title{font-size:13.5px;font-weight:700;line-height:1.35}',
+    '.sa-product-price{margin-top:3px;font-size:13px;color:var(--sa-mute)}',
+    '.sa-product-actions{display:flex;gap:8px;margin-top:10px}',
+    '.sa-product-actions .sa-btn{flex:1;padding:8px 10px;font-size:12.5px;white-space:nowrap}',
+    '.sa-added{align-self:flex-start;font-size:12px;color:var(--sa-mute);padding:0 4px}',
     '.sa-typing{align-self:flex-start;display:flex;gap:4px;padding:12px 14px;background:var(--sa-soft);border:1px solid var(--sa-line);border-radius:14px;border-bottom-left-radius:5px}',
     '.sa-typing i{width:6px;height:6px;border-radius:50%;background:var(--sa-mute);animation:sa-b 1s infinite ease-in-out}',
     '.sa-typing i:nth-child(2){animation-delay:.15s}.sa-typing i:nth-child(3){animation-delay:.3s}',
@@ -196,6 +220,7 @@
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L3 10.5l7.5 3L14 21z"/></svg>',
     mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+    reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
   };
 
 
@@ -412,20 +437,53 @@
     return id;
   }
 
+  // Диалог живёт на всём сайте, а не в одной вкладке: sessionStorage обнулялся
+  // при переходах между страницами Tilda, и чат начинался заново.
+  var CONV_TTL = 7 * 24 * 3600 * 1000;
+  function convKey() { return 'st96_sa_conv_' + KEY; }
   function loadConversation() {
-    var raw = read('session', 'st96_sa_conv_' + KEY);
+    var raw = read('local', convKey()) || read('session', convKey());
     if (!raw) return null;
     try {
       var v = JSON.parse(raw);
-      if (v && typeof v.id === 'string' && typeof v.ts === 'number' && Date.now() - v.ts < 24 * 3600 * 1000) return v.id;
+      if (v && typeof v.id === 'string' && typeof v.ts === 'number' && Date.now() - v.ts < CONV_TTL) {
+        store('local', convKey(), raw);
+        remove('session', convKey());
+        return v.id;
+      }
     } catch (e) { /* битое значение */ }
-    remove('session', 'st96_sa_conv_' + KEY);
+    remove('local', convKey());
+    remove('session', convKey());
     return null;
   }
   function saveConversation(id) {
     if (!id) return;
     conversationId = id;
-    store('session', 'st96_sa_conv_' + KEY, JSON.stringify({ id: id, ts: Date.now() }));
+    store('local', convKey(), JSON.stringify({ id: id, ts: Date.now() }));
+  }
+
+  var MAX_HISTORY = 40;
+  function historyKey() { return 'st96_sa_hist_' + KEY; }
+  function loadHistory() {
+    var raw = read('local', historyKey());
+    if (!raw) return [];
+    try {
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .filter(function (m) { return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content; })
+        .slice(-MAX_HISTORY)
+        .map(function (m) { return { role: m.role, content: String(m.content).slice(0, 1200) }; });
+    } catch (e) {
+      return [];
+    }
+  }
+  function saveHistory() {
+    try {
+      store('local', historyKey(), JSON.stringify(messages.filter(function (m) {
+        return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content;
+      }).slice(-MAX_HISTORY)));
+    } catch (e) { /* переполнение хранилища — не критично */ }
   }
 
   // ── API ────────────────────────────────────────────────────────────────────
@@ -479,6 +537,7 @@
           '<div class="sa-name">' + tr('title') + '</div>' +
           '<div class="sa-status"><span class="sa-dot"></span><span class="sa-status-text">' + tr('online') + '</span></div>' +
         '</div>' +
+        '<button class="sa-new" type="button" aria-label="' + tr('newChat') + '" title="' + tr('newChat') + '">' + ICONS.reset + '</button>' +
         '<button class="sa-close" type="button" aria-label="' + tr('close') + '">' + ICONS.close + '</button>' +
       '</header>' +
       '<div class="sa-notice sa-hidden" role="status"></div>' +
@@ -824,6 +883,97 @@
     return out;
   }
 
+  function safeHttpUrl(value) {
+    try {
+      var u = new URL(String(value));
+      return /^https?:$/.test(u.protocol) ? u.toString() : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // Tilda: публичный JS-API корзины. Если сайт не Tilda — вернём false и предложим
+  // открыть карточку товара, где кнопка «В корзину» есть у самого сайта.
+  function addToSiteCart(a, quantity) {
+    var uid = a.uid ? String(a.uid) : '';
+    var price = (a.price === 0 || a.price) ? String(a.price) : '';
+    if (!uid || !price || typeof window.tcart__addProduct !== 'function') return false;
+    try {
+      window.tcart__addProduct({
+        name: String(a.title || '').slice(0, 200),
+        price: price,
+        quantity: Math.max(1, Math.min(10, Number(quantity) || 1)),
+        uid: uid,
+        inv: '999',
+        img: safeHttpUrl(a.image),
+        url: safeHttpUrl(a.url),
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function productCard(a, autoAdd) {
+    var url = safeHttpUrl(a.url);
+    if (!url) return;
+    var card = document.createElement('div');
+    card.className = 'sa-product';
+    var image = safeHttpUrl(a.image);
+    if (image) {
+      var img = document.createElement('img');
+      img.className = 'sa-product-img';
+      img.src = image;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.addEventListener('error', function () { img.remove(); });
+      card.appendChild(img);
+    }
+    var body = document.createElement('div');
+    body.className = 'sa-product-body';
+    var title = document.createElement('div');
+    title.className = 'sa-product-title';
+    title.textContent = String(a.title || '').slice(0, 200);
+    body.appendChild(title);
+    var price = document.createElement('div');
+    price.className = 'sa-product-price';
+    price.textContent = (a.price === 0 || a.price) ? String(a.price) + ' ' + (a.currency || 'BYN') : tr('cartNoPrice');
+    body.appendChild(price);
+    var row = document.createElement('div');
+    row.className = 'sa-product-actions';
+    var openLink = document.createElement('a');
+    openLink.className = 'sa-btn ghost';
+    openLink.href = url;
+    openLink.target = '_blank';
+    openLink.rel = 'noopener noreferrer';
+    openLink.textContent = tr('openProduct');
+    row.appendChild(openLink);
+    if (actionsAllowed.cart) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sa-btn';
+      btn.textContent = tr('addToCart');
+      btn.addEventListener('click', function () {
+        var ok = addToSiteCart(a, 1);
+        btn.disabled = true;
+        btn.textContent = ok ? tr('added') : tr('cartFailed');
+      });
+      row.appendChild(btn);
+    }
+    body.appendChild(row);
+    card.appendChild(body);
+    log.appendChild(card);
+    log.scrollTop = log.scrollHeight;
+    if (autoAdd) {
+      var added = addToSiteCart(a, a.quantity || 1);
+      var note = document.createElement('div');
+      note.className = 'sa-added';
+      note.textContent = added ? '✓ ' + tr('added') : tr('cartFailed');
+      log.appendChild(note);
+      log.scrollTop = log.scrollHeight;
+    }
+  }
+
   function runActions(list) {
     if (!Array.isArray(list)) return;
     var done = 0;
@@ -854,6 +1004,12 @@
       } else if (a.type === 'lead' && actionsAllowed.lead) {
         done += 1;
         openLeadForm();
+      } else if (a.type === 'product' && actionsAllowed.product) {
+        done += 1;
+        productCard(a, false);
+      } else if (a.type === 'cart' && actionsAllowed.cart) {
+        done += 1;
+        productCard(a, true);
       }
     }
   }
@@ -866,6 +1022,7 @@
     autosize();
     retryText = text;
     messages.push({ role: 'user', content: text });
+    saveHistory();
     userCount += 1;
     addMessage('me', text);
     renderChips([]);
@@ -888,6 +1045,7 @@
       if (d.ok && typeof d.reply === 'string') {
         saveConversation(d.conversation_id || null);
         messages.push({ role: 'assistant', content: d.reply });
+        saveHistory();
         addMessage('bot', d.reply);
         setMood('happy', 1200);
         speak(d.reply);
@@ -1110,6 +1268,7 @@
     else openPanel();
   });
   $('.sa-close').addEventListener('click', closePanel);
+  $('.sa-new').addEventListener('click', resetChat);
 
   shadow.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && open) {
@@ -1135,8 +1294,30 @@
     }
   });
 
+  function resetChat() {
+    messages = [];
+    conversationId = null;
+    userCount = 0;
+    leadShown = false;
+    leadDone = false;
+    remove('local', convKey());
+    remove('session', convKey());
+    remove('local', historyKey());
+    log.textContent = '';
+    chipsEl.textContent = '';
+    leadBox.classList.add('sa-hidden');
+    blockInput(false);
+    setNotice('');
+    configPromise = null;
+    loadConfig();
+  }
+
   document.documentElement.appendChild(host);
   conversationId = loadConversation();
+  messages = loadHistory();
+  if (messages.length) {
+    messages.forEach(function (m) { addMessage(m.role === 'user' ? 'me' : 'bot', m.content); });
+  }
 
   window.__st96SaleAgent = {
     key: KEY,
@@ -1158,19 +1339,6 @@
       paintMascot();
       return look;
     },
-    reset: function () {
-      messages = [];
-      conversationId = null;
-      userCount = 0;
-      leadShown = false;
-      leadDone = false;
-      remove('session', 'st96_sa_conv_' + KEY);
-      log.textContent = '';
-      leadBox.classList.add('sa-hidden');
-      blockInput(false);
-      setNotice('');
-      configPromise = null;
-      loadConfig();
-    },
+    reset: resetChat,
   };
 })();

@@ -95,6 +95,8 @@ export type ProductFeatures = {
   action_scroll: boolean
   action_highlight: boolean
   action_form: boolean
+  action_product: boolean
+  action_cart: boolean
 }
 
 export type CatalogMode = 'off' | 'site' | 'feed' | 'database'
@@ -108,6 +110,8 @@ export type InteractivityConfig = {
   scroll: boolean
   highlight: boolean
   lead: boolean
+  product: boolean
+  cart: boolean
 }
 
 /** Состояние синхронизации каталога (только чтение для кабинета). */

@@ -63,6 +63,10 @@ const RU = {
   actHighlightHint: 'Кратко выделяет нужный блок, чтобы клиент его заметил.',
   actLead: 'Открывать форму заявки',
   actLeadHint: 'С именем и контактом, которые клиент уже назвал в чате.',
+  actProduct: 'Показывать карточку товара',
+  actProductHint: 'В чате появляется карточка с фото, ценой и кнопкой «Открыть».',
+  actCart: 'Добавлять товар в корзину',
+  actCartHint: 'Клиент просит — агент кладёт товар в корзину сайта (Tilda).',
   saveActions: 'Сохранить действия',
   actionsSaved: 'Действия сохранены',
   actionsLocked: 'Действия отключены в настройках продукта',
@@ -123,6 +127,10 @@ const EN: typeof RU = {
   actHighlightHint: 'Briefly outlines the right block so the client notices it.',
   actLead: 'Open the lead form',
   actLeadHint: 'With the name and contact the client already gave in the chat.',
+  actProduct: 'Show a product card',
+  actProductHint: 'A card with photo, price and an “Open” button appears in the chat.',
+  actCart: 'Add a product to the cart',
+  actCartHint: 'When the client asks, the agent puts the product into the site cart (Tilda).',
   saveActions: 'Save actions',
   actionsSaved: 'Actions saved',
   actionsLocked: 'Actions are disabled in the product settings',
@@ -413,6 +421,8 @@ export default function CatalogTab({ product, ctx }: Props) {
             ['scroll', t.actScroll, t.actScrollHint],
             ['highlight', t.actHighlight, t.actHighlightHint],
             ['lead', t.actLead, t.actLeadHint],
+            ['product', t.actProduct, t.actProductHint],
+            ['cart', t.actCart, t.actCartHint],
           ] as const).map(([key, title, hint]) => (
             <label key={key} className={'flex items-start gap-3 rounded-xl border border-ink-line bg-ink p-3 ' + (actionsAvailable ? 'cursor-pointer' : 'opacity-50')}>
               <input

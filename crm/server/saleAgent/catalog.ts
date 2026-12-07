@@ -60,7 +60,9 @@ const attr = (xml: string, name: string): string => {
 function num(v: unknown): number | null {
   if (typeof v === 'number' && Number.isFinite(v)) return v
   if (typeof v === 'string') {
-    const n = Number(v.replace(/\s/g, '').replace(',', '.'))
+    const s = v.replace(/\s/g, '').replace(',', '.')
+    if (!s) return null
+    const n = Number(s)
     return Number.isFinite(n) ? n : null
   }
   return null
@@ -83,6 +85,86 @@ export function safePublicUrl(raw: unknown): string | null {
   if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return null
   if (h === '::1' || h.startsWith('[')) return null
   return u.toString()
+}
+
+/** Публичный JSON-эндпоинт Tilda Store: список товаров витрины. */
+const TILDA_PRODUCTS_API = 'https://store.tildaapi.biz/api/getproductslist/'
+
+type TildaPart = { recid: string; partuid: string }
+
+/** Находит блоки Tilda Store на странице: recid записи и storepart витрины. */
+export function parseTildaStoreParts(html: string): TildaPart[] {
+  const out: TildaPart[] = []
+  const seen = new Set<string>()
+  const add = (recid: string, partuid: string) => {
+    if (!recid || !partuid) return
+    const key = recid + ':' + partuid
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ recid, partuid })
+  }
+  const blocks = html.match(/var options\s*=\s*\{[\s\S]{0,6000}?\}/g) || []
+  for (const block of blocks) {
+    const recid = /recid\s*:\s*'(\d+)'/.exec(block)?.[1] ?? ''
+    const partuid = /storepart\s*:\s*'(\d+)'/.exec(block)?.[1] ?? ''
+    add(recid, partuid)
+  }
+  if (!out.length) {
+    const recid = /store_init\('(\d+)'/.exec(html)?.[1] ?? ''
+    for (const m of html.matchAll(/storepart\s*:\s*'(\d+)'/g)) add(recid, m[1])
+  }
+  return out
+}
+
+/** Разбирает ответ Tilda Store API в товары каталога. */
+export function parseTildaProducts(data: unknown, siteOrigin: string, category: string | null, sectionUrl: string | null): CatalogItem[] {
+  const list = data && typeof data === 'object' && Array.isArray((data as { products?: unknown }).products)
+    ? ((data as { products: unknown[] }).products)
+    : []
+  const out: CatalogItem[] = []
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue
+    const p = raw as Record<string, unknown>
+    const title = clip(stripTags(typeof p.title === 'string' ? p.title : ''), 300)
+    if (!title) continue
+    const urlRaw = typeof p.url === 'string' ? p.url : ''
+    let url: string | null = null
+    try {
+      const u = new URL(urlRaw)
+      if (u.origin === siteOrigin && /^https?:$/.test(u.protocol)) url = u.toString()
+      else if (urlRaw) continue // чужой домен в витрине — не наш товар
+    } catch { /* относительный/битый URL пропускаем */ }
+    const uid = p.uid != null ? String(p.uid) : (url ? url.split('/').filter(Boolean).pop() ?? '' : '')
+    if (!uid) continue
+    let image: string | null = null
+    if (typeof p.gallery === 'string') {
+      try {
+        const g = JSON.parse(p.gallery) as { img?: unknown }[]
+        if (Array.isArray(g) && g[0] && typeof g[0].img === 'string' && /^https?:\/\//i.test(g[0].img)) image = g[0].img
+      } catch { /* нет галереи */ }
+    }
+    const qty = typeof p.quantity === 'string' ? p.quantity.trim() : ''
+    const availability = qty === '' || Number(qty) > 0 ? 'в наличии' : 'нет в наличии'
+    out.push({
+      external_id: 'tilda:' + uid,
+      kind: 'product',
+      title,
+      description: clip(stripTags(typeof p.text === 'string' ? p.text : ''), 2500) || null,
+      price: num(p.price),
+      currency: 'BYN',
+      url,
+      availability,
+      category,
+      image_url: image,
+      attrs: {
+        uid,
+        ...(typeof p.sku === 'string' && p.sku.trim() ? { sku: clip(p.sku, 80) } : {}),
+        ...(sectionUrl ? { section: sectionUrl } : {}),
+      },
+    })
+    if (out.length >= MAX_FEED_ITEMS) break
+  }
+  return out
 }
 
 async function fetchText(url: string, maxBytes = MAX_FEED_BYTES): Promise<string> {
@@ -390,12 +472,20 @@ export async function crawlSite(siteUrl: string, cfg: CatalogConfig): Promise<Ca
   if (!filtered.length) return []
 
   const results: CatalogItem[] = []
+  // Блоки Tilda Store: товары витрины берём из публичного API, а не из DOM,
+  // потому что карточки рендерятся скриптом и в HTML их нет.
+  const storeParts = new Map<string, { recid: string; partuid: string; category: string | null; sectionUrl: string }>()
   let stop = false
   await mapLimit(filtered, SITE_CONCURRENCY, async (u) => {
     if (stop) return
     if (Date.now() - started > SITE_BUDGET_MS) { stop = true; return }
     try {
       const html = await fetchText(u, 2 * 1024 * 1024)
+      for (const part of parseTildaStoreParts(html)) {
+        if (!storeParts.has(part.partuid)) {
+          storeParts.set(part.partuid, { ...part, category: clip(pageTitle(html), 120) || null, sectionUrl: u })
+        }
+      }
       const ld = jsonLdItems(html, new URL(u))
       if (ld.length) {
         for (const item of ld) if (results.length < 600) results.push(item)
@@ -405,6 +495,28 @@ export async function crawlSite(siteUrl: string, cfg: CatalogConfig): Promise<Ca
       }
     } catch { /* одну страницу пропускаем */ }
   })
+  // Витрина Tilda: товары + цены + прямые ссылки на карточки.
+  const tildaParts = Array.from(storeParts.values()).slice(0, 12)
+  if (tildaParts.length) {
+    const lists = await mapLimit(tildaParts, 4, async (part) => {
+      try {
+        const endpoint = TILDA_PRODUCTS_API +
+          '?storepartuid=' + encodeURIComponent(part.partuid) +
+          '&recid=' + encodeURIComponent(part.recid) +
+          '&getparts=true&getoptions=true&slice=1&size=100&flag_root=withroot&c=' + Date.now()
+        const body = await fetchText(endpoint, 4 * 1024 * 1024)
+        return parseTildaProducts(JSON.parse(body), base.origin, part.category, part.sectionUrl)
+      } catch {
+        return [] as CatalogItem[]
+      }
+    })
+    for (const list of lists) {
+      for (const item of list) {
+        if (results.length >= 1200) break
+        results.push(item)
+      }
+    }
+  }
   // Дедупликация: услуги часто повторяются на языковых версиях и главной —
   // для них ключ только название; товары различаем по URL.
   const seen = new Set<string>()

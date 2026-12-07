@@ -87,6 +87,10 @@ export type ProductFeatures = {
   action_scroll: boolean
   action_highlight: boolean
   action_form: boolean
+  /** Карточка товара в чате (с кнопкой перехода на страницу товара). */
+  action_product: boolean
+  /** Добавление товара в корзину сайта клиента. */
+  action_cart: boolean
 }
 
 /** Источник каталога у агента. */
@@ -105,6 +109,10 @@ export type InteractivityConfig = {
   scroll: boolean
   highlight: boolean
   lead: boolean
+  /** Показывать карточку товара в чате. */
+  product: boolean
+  /** Добавлять товары в корзину сайта. */
+  cart: boolean
 }
 
 export type ProductSettings = {
@@ -142,6 +150,8 @@ export const DEFAULT_FEATURES: ProductFeatures = {
   action_scroll: true,
   action_highlight: true,
   action_form: true,
+  action_product: true,
+  action_cart: true,
 }
 
 export const DEFAULT_CATALOG: CatalogConfig = {
@@ -155,6 +165,8 @@ export const DEFAULT_INTERACTIVITY: InteractivityConfig = {
   scroll: true,
   highlight: true,
   lead: true,
+  product: true,
+  cart: true,
 }
 
 export const DEFAULT_PRODUCT_SETTINGS: ProductSettings = {
@@ -223,7 +235,7 @@ export const DEFAULT_CONFIG: WidgetConfig = {
   forbidden: [],
   custom_prompt: null,
   catalog: { mode: 'off', site: { max_pages: 30, include_services: true }, feed: { url: null, format: 'yml' } },
-  interactivity: { navigate: true, scroll: true, highlight: true, lead: true },
+  interactivity: { navigate: true, scroll: true, highlight: true, lead: true, product: true, cart: true },
 }
 
 export const DEFAULT_LIMITS: AgentLimits = { messages_per_min: 20, credits_per_message: 1 }
@@ -359,6 +371,8 @@ export function normalizeConfig(raw: unknown, prev?: unknown, options: Appearanc
     scroll: bool(ri.scroll, pi.scroll),
     highlight: bool(ri.highlight, pi.highlight),
     lead: bool(ri.lead, pi.lead),
+    product: bool(ri.product, pi.product),
+    cart: bool(ri.cart, pi.cart),
   }
 
   return {
@@ -425,6 +439,8 @@ export function normalizeProductSettings(raw: unknown): ProductSettings {
     action_scroll: flag(f.action_scroll, DEFAULT_FEATURES.action_scroll),
     action_highlight: flag(f.action_highlight, DEFAULT_FEATURES.action_highlight),
     action_form: flag(f.action_form, DEFAULT_FEATURES.action_form),
+    action_product: flag(f.action_product, DEFAULT_FEATURES.action_product),
+    action_cart: flag(f.action_cart, DEFAULT_FEATURES.action_cart),
   }
   const d = r.defaults && typeof r.defaults === 'object' ? (r.defaults as Record<string, unknown>) : {}
   const one = <T extends string>(v: unknown, set: readonly T[], fallback: T): T =>

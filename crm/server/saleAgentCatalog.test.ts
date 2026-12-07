@@ -2,7 +2,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseYml, parseXml, safePublicUrl } from './saleAgent/catalog.js'
+import { parseTildaProducts, parseTildaStoreParts, parseYml, parseXml, safePublicUrl } from './saleAgent/catalog.js'
 import { normalizeConfig } from './saleAgent/settings.js'
 import type { AppearanceOptions, ProductFeatures } from './saleAgent/settings.js'
 
@@ -74,6 +74,7 @@ test('catalog: режим вне разрешённых продуктом от�
     voice: true, lead_form: true, site_actions: true, proactive: false, summary: true,
     catalog_site: false, catalog_feed: true, catalog_database: false,
     action_navigate: true, action_scroll: true, action_highlight: true, action_form: true,
+    action_product: true, action_cart: true,
   }
   const cfg = normalizeConfig({ catalog: { mode: 'site' } }, null, options, undefined, features)
   assert.equal(cfg.catalog.mode, 'off')
@@ -89,10 +90,10 @@ test('catalog: интерактивность сохраняет выключе�
   assert.equal(cfg.interactivity.scroll, true)
 })
 
-import { validateActions } from './saleAgent/chat.js'
+import { productRefs, validateActions } from './saleAgent/chat.js'
 
 test('actions: сервер пропускает только разрешённые и безопасные действия', () => {
-  const flags = { navigate: true, scroll: true, highlight: false, lead: false }
+  const flags = { navigate: true, scroll: true, highlight: false, lead: false, product: false, cart: false }
   const out = validateActions(
     [
       { type: 'navigate', path: '/catalog' },
@@ -111,14 +112,81 @@ test('actions: сервер пропускает только разрешённ
   ])
 })
 
+test('actions: карточка товара и корзина проверяются по каталогу', () => {
+  const products = productRefs([
+    {
+      kind: 'product', title: 'Кружка', description: null, price: 19, currency: 'BYN',
+      url: 'https://5x6.by/pechatnakruzhkakh/tproduct/1-kruzhka', availability: 'в наличии',
+      category: 'Печать на кружках', image_url: 'https://static.tildacdn.biz/x.png', attrs: { uid: '1' },
+    },
+    {
+      kind: 'product', title: 'Без цены', description: null, price: null, currency: null,
+      url: 'https://5x6.by/tproduct/2-bez-ceny', availability: null, category: null, image_url: null, attrs: {},
+    },
+  ])
+  assert.equal(products.length, 2)
+  const flags = { navigate: true, scroll: true, highlight: true, lead: true, product: true, cart: true }
+  const out = validateActions([
+    { type: 'cart', id: 'p1', quantity: 3 },
+    { type: 'product', id: 'p1' },
+    { type: 'cart', id: 'p2' },
+    { type: 'cart', id: 'p999' },
+  ], flags, [], products)
+  assert.equal(out.length, 2)
+  assert.deepEqual(out[0], {
+    type: 'cart', id: 'p1', quantity: 3, title: 'Кружка', price: 19, currency: 'BYN',
+    url: 'https://5x6.by/pechatnakruzhkakh/tproduct/1-kruzhka', image: 'https://static.tildacdn.biz/x.png', uid: '1',
+  })
+  assert.equal(out[1].type, 'product')
+  assert.deepEqual(validateActions([{ type: 'cart', id: 'p2' }], flags, [], products), [])
+  assert.deepEqual(validateActions([{ type: 'product', id: 'p999' }], flags, [], products), [])
+  assert.deepEqual(validateActions([{ type: 'product', id: 'p1' }], { ...flags, product: false }, [], products), [])
+})
+
 test('actions: не больше двух и только объекты', () => {
-  const flags = { navigate: true, scroll: true, highlight: true, lead: true }
+  const flags = { navigate: true, scroll: true, highlight: true, lead: true, product: true, cart: true }
   const out = validateActions(
     [{ type: 'navigate', path: '/a' }, { type: 'navigate', path: '/b' }, { type: 'navigate', path: '/c' }, null, 'x'],
     flags,
     [],
   )
   assert.equal(out.length, 2)
+})
+
+test('catalog: Tilda Store — блок витрины и товары из API', () => {
+  const html = "<script>t_onReady(function(){var options={recid:'3928554701',storepart:'339189328366',previewmode:'yes'};store_init(options);});</script>"
+  assert.deepEqual(parseTildaStoreParts(html), [{ recid: '3928554701', partuid: '339189328366' }])
+
+  const items = parseTildaProducts({
+    products: [
+      {
+        uid: 814072169606,
+        title: 'Печать на белых кружках',
+        text: 'Кружка<br />Объём 330 мл',
+        price: '19.0000',
+        url: 'https://5x6.by/pechatnakruzhkakh/tproduct/814072169606-pechat-na-belih-kruzhkah',
+        gallery: '[{"img":"https://static.tildacdn.biz/x.png"}]',
+        quantity: '',
+        sku: 'K-330',
+      },
+      { uid: 2, title: 'Чужой товар', price: '5', url: 'https://evil.example/p/2' },
+    ],
+  }, 'https://5x6.by', 'Печать на кружках', 'https://5x6.by/pechatnakruzhkakh')
+
+  assert.equal(items.length, 1)
+  assert.equal(items[0].kind, 'product')
+  assert.equal(items[0].title, 'Печать на белых кружках')
+  assert.equal(items[0].price, 19)
+  assert.equal(items[0].category, 'Печать на кружках')
+  assert.equal(items[0].url, 'https://5x6.by/pechatnakruzhkakh/tproduct/814072169606-pechat-na-belih-kruzhkah')
+  assert.equal(items[0].attrs.uid, '814072169606')
+  assert.equal(items[0].attrs.sku, 'K-330')
+  assert.equal(items[0].image_url, 'https://static.tildacdn.biz/x.png')
+})
+
+test('catalog: Tilda API без products не падает', () => {
+  assert.deepEqual(parseTildaProducts({}, 'https://5x6.by', null, null), [])
+  assert.deepEqual(parseTildaProducts(null, 'https://5x6.by', null, null), [])
 })
 
 test('catalog: JSON-LD additionalProperty попадает в параметры', async () => {

@@ -14,6 +14,8 @@ export type KnowledgeRow = {
   availability: string | null
   category: string | null
   attrs?: Record<string, unknown> | null
+  external_id?: string | null
+  image_url?: string | null
 }
 
 const MAX_PROMPT_CHARS = 7000
@@ -65,7 +67,7 @@ export async function loadKnowledge(db: Db, agentId: string, query?: string): Pr
   try {
     const { data } = await db
       .from('sale_agent_knowledge')
-      .select('kind, title, description, price, currency, url, availability, category, attrs')
+      .select('kind, title, description, price, currency, url, availability, category, attrs, external_id, image_url')
       .eq('agent_id', agentId)
       .eq('active', true)
       .order('kind', { ascending: true })
