@@ -210,7 +210,7 @@ function productPayload(ref: ProductRef, quantity?: number): WidgetAction | null
 }
 
 /** Инструкция агенту: какие действия доступны и куда можно вести клиента. */
-function actionsPrompt(flags: ActionFlags, anchors: string[], knowledge: KnowledgeRow[], lang: 'ru' | 'en', products: ProductRef[] = []): string {
+export function actionsPrompt(flags: ActionFlags, anchors: string[], knowledge: KnowledgeRow[], lang: 'ru' | 'en', products: ProductRef[] = []): string {
   const kinds: string[] = []
   if (flags.navigate) kinds.push('navigate (path)')
   if (flags.scroll) kinds.push('scroll (target)')

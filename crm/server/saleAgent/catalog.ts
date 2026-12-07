@@ -496,7 +496,7 @@ export async function crawlSite(siteUrl: string, cfg: CatalogConfig): Promise<Ca
     } catch { /* одну страницу пропускаем */ }
   })
   // Витрина Tilda: товары + цены + прямые ссылки на карточки.
-  const tildaParts = Array.from(storeParts.values()).slice(0, 12)
+  const tildaParts = Array.from(storeParts.values()).slice(0, 30)
   if (tildaParts.length) {
     const lists = await mapLimit(tildaParts, 4, async (part) => {
       try {

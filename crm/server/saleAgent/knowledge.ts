@@ -19,7 +19,7 @@ export type KnowledgeRow = {
 }
 
 const MAX_PROMPT_CHARS = 7000
-const MAX_ROWS = 60
+const MAX_ROWS = 120
 
 const clip = (v: unknown, max: number): string =>
   typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : ''
@@ -63,6 +63,12 @@ const DEPTH_TEXT: Record<string, { ru: string; en: string }> = {
   deep: { ru: 'Глубина диалога: глубокая квалификация — подробно выясни задачу, бюджет, сроки.', en: 'Dialog depth: deep qualification — clarify the task, budget and timeline in detail.' },
 }
 
+/** Грубый стеммер для русского: «белую/белых», «кружку/кружках» должны совпадать. */
+const RU_ENDINGS = /(иями|ями|ами|ыми|ими|ого|его|ому|ему|ую|юю|ая|яя|ое|ее|ые|ие|ой|ей|ий|ый|ом|ем|ам|ям|ах|ях|ию|ия|ии|у|ю|а|я|ы|и|е|о|ь|й)$/u
+function stem(word: string): string {
+  return word.replace(RU_ENDINGS, '')
+}
+
 export async function loadKnowledge(db: Db, agentId: string, query?: string): Promise<KnowledgeRow[]> {
   try {
     const { data } = await db
@@ -73,17 +79,22 @@ export async function loadKnowledge(db: Db, agentId: string, query?: string): Pr
       .order('kind', { ascending: true })
       .limit(300)
     const rows = (data ?? []) as KnowledgeRow[]
-    if (!query || rows.length <= MAX_ROWS) return rows.slice(0, MAX_ROWS)
+    if (!query) return rows.slice(0, MAX_ROWS)
     // Каталог может быть большим: выбираем самые релевантные вопросу записи,
     // иначе модель видит только первые 60 товаров и не находит нужный.
     const words = new Set(
       query.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter((w) => w.length >= 3).slice(0, 24),
     )
     if (!words.size) return rows.slice(0, MAX_ROWS)
+    // Основы слов: «кружку» → «кружк», «белых» → «бел»; иначе запрос в другой форме
+    // не находил товар и агент не мог показать карточку.
+    const stems = new Set(Array.from(words).map(stem).filter((s) => s.length >= 3))
+    if (!stems.size) return rows.slice(0, MAX_ROWS)
     const scored = rows.map((r) => {
       const hay = (r.title + ' ' + (r.category ?? '') + ' ' + (r.description ?? '')).toLowerCase()
       let score = 0
       for (const w of words) if (hay.includes(w)) score += 1
+      for (const s of stems) if (hay.includes(s)) score += 0.8
       if (r.kind === 'service') score += 0.2
       return { r, score }
     })
