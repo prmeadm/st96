@@ -247,16 +247,21 @@ export function actionsPrompt(flags: ActionFlags, anchors: string[], knowledge: 
     }
   }
   if (products.length && (flags.product || flags.cart)) {
-    lines.push(en ? 'Products you may show/add to cart (use the id exactly):' : 'Товары, которые можно показать карточкой и добавить в корзину (id — строго из списка):')
+    lines.push(en ? 'Products you may show/add to cart (id strictly from the list; path is for navigate when the client asks to open the product page):' : 'Товары, которые можно показать карточкой и добавить в корзину (id — строго из списка; path — для navigate, если клиент просит открыть страницу товара):')
     for (const p of products.slice(0, 50)) {
       const price = p.row.price != null && p.row.price !== '' ? ' · ' + String(p.row.price) + ' ' + (p.row.currency || 'BYN') : ''
       const cat = p.row.category ? ' · ' + p.row.category : ''
       const desc = p.row.description ? ' · ' + clip(p.row.description, 90) : ''
-      lines.push('  ' + p.id + ' · ' + p.row.title.slice(0, 120) + price + cat + desc)
+      let path = ''
+      try {
+        const u = new URL(String(p.row.url))
+        path = u.pathname + u.search
+      } catch { /* без URL — только карточка */ }
+      lines.push('  ' + p.id + ' · ' + p.row.title.slice(0, 120) + price + cat + desc + (path ? ' · path: ' + JSON.stringify(path) : ''))
     }
     lines.push(en
-      ? 'If the visitor asks to show a product, return {"type":"product","id":"p1"}. If they ask to add it to the cart, return {"type":"cart","id":"p1","quantity":1}. Do not invent ids or prices.'
-      : 'Если просят показать товар — верни {"type":"product","id":"p1"}; если просят добавить в корзину — верни {"type":"cart","id":"p1","quantity":1}. Не выдумывай id и цены.')
+      ? 'If the visitor asks to show a product, return {"type":"product","id":"p1"}. If they ask to add it to the cart, return {"type":"cart","id":"p1","quantity":1}. If they ask to open the product page, return {"type":"navigate","path":"<product path>"}. Do not invent ids or prices.'
+      : 'Если просят показать товар — верни {"type":"product","id":"p1"}; если просят добавить в корзину — верни {"type":"cart","id":"p1","quantity":1}; если просят открыть страницу товара — верни {"type":"navigate","path":"<path товара>"}. Не выдумывай id и цены.')
   }
   lines.push(en ? 'Never invent anchors or paths; if unsure, return no actions.' : 'Не выдумывай якоря и пути; если не уверен — не возвращай действия.')
   return '\n' + lines.join('\n')
