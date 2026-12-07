@@ -18,7 +18,12 @@ class Builder {
   filters: [string, any][] = []
   payload: any
   countMode = false
-  constructor(private db: FakeDb, private table: string) {}
+  db: FakeDb
+  table: string
+  constructor(db: FakeDb, table: string) {
+    this.db = db
+    this.table = table
+  }
   select(_cols?: string, opts?: { count?: string; head?: boolean }) {
     if (this.op === 'select') this.countMode = opts?.count === 'exact'
     return this
