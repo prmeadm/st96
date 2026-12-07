@@ -356,8 +356,9 @@ pub async fn sync(pool: &PgPool, agent_id: &str) -> Result<usize, String> {
         // одиночный SELECT/WITH, а пользователь БД должен быть read-only.
         let jsons: Vec<Value> = match client {
             ClientPool::Pg(pg) => {
+                // Оборачиваем в READ ONLY-транзакцию: даже WITH ... DELETE не запишет.
                 let wrapped = format!(
-                    "SELECT row_to_json(t)::text AS row_json FROM ({}) t LIMIT 1000",
+                    "BEGIN READ ONLY; SELECT row_to_json(t)::text AS row_json FROM ({}) t LIMIT 1000; COMMIT;",
                     src.query.trim().trim_end_matches(';')
                 );
                 let rows = sqlx::raw_sql(&wrapped)
@@ -373,7 +374,11 @@ pub async fn sync(pool: &PgPool, agent_id: &str) -> Result<usize, String> {
             ClientPool::My(my) => {
                 // Для MySQL запрос сам возвращает JSON-объект в колонке row_json:
                 // SELECT JSON_OBJECT('id', p.id, 'name', p.name) AS row_json ...
-                let rows = sqlx::raw_sql(src.query.trim().trim_end_matches(';'))
+                let wrapped = format!(
+                    "START TRANSACTION READ ONLY; {}; COMMIT;",
+                    src.query.trim().trim_end_matches(';')
+                );
+                let rows = sqlx::raw_sql(&wrapped)
                     .fetch_all(&my)
                     .await
                     .map_err(|e| format!("Запрос не выполнен: {e}"))?;
