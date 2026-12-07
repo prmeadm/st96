@@ -69,7 +69,7 @@ export async function publicConfig(db: Db, agent: PublicAgent): Promise<Record<s
   const cfg = normalizeConfig(agent.config, null, product.appearance, product.defaults, product.features)
   const period = await activeAgentPeriod(db, agent.project_id)
   const balance = await getBalance(db, agent.id).catch(() => null)
-  const knowledge = await loadKnowledge(db, agent.id)
+  const knowledge = cfg.catalog.mode === 'off' ? [] : await loadKnowledge(db, agent.id)
   const ready = readiness({ last_seen_at: agent.last_seen_at, delivery: agent.delivery, knowledge_text: agent.knowledge_text }, knowledge.length)
   const status = productStatus(agent, Boolean(period), ready.knowledge && ready.delivery)
   const limits = normalizeLimits(agent.limits, null)
@@ -200,7 +200,7 @@ function actionsPrompt(flags: ActionFlags, anchors: string[], knowledge: Knowled
 }
 
 /** Валидация действий модели: только разрешённые типы, безопасные пути и известные якоря. */
-function validateActions(raw: unknown, flags: ActionFlags, anchors: string[]): WidgetAction[] {
+export function validateActions(raw: unknown, flags: ActionFlags, anchors: string[]): WidgetAction[] {
   if (!Array.isArray(raw)) return []
   const out: WidgetAction[] = []
   for (const item of raw) {
@@ -282,9 +282,9 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
   }
 
   await saveMessage(db, conv.id, 'user', lastUser.content)
-  const knowledge = await loadKnowledge(db, agent.id, lastUser.content)
   const product = await loadProductSettings(db)
   const cfg = normalizeConfig(agent.config, null, product.appearance, product.defaults, product.features)
+  const knowledge = cfg.catalog.mode === 'off' ? [] : await loadKnowledge(db, agent.id, lastUser.content)
   const actionsAllowed = {
     navigate: product.features.site_actions && product.features.action_navigate && cfg.interactivity.navigate,
     scroll: product.features.site_actions && product.features.action_scroll && cfg.interactivity.scroll,

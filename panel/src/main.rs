@@ -150,7 +150,8 @@ async fn dashboard(
         _ => "all",
     };
     let agents = db::list_agents(&st.pool).await.map_err(internal)?;
-    let markup = ui::dashboard::render(&st.cfg, &user, &agents, filter);
+    let pending = db::pending_db_requests(&st.pool).await.unwrap_or_default();
+    let markup = ui::dashboard::render(&st.cfg, &user, &agents, filter, &pending);
     Ok(Html(markup.into_string()))
 }
 

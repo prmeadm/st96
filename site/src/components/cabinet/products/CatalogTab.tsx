@@ -34,6 +34,11 @@ const RU = {
     'Свой сайт: отдайте XML с полями id, name, price, currencyId, description, url, categoryId.',
   ],
   feedSampleTitle: 'Минимальный пример YML',
+  feedUpload: 'Или загрузите файл XML/YML (до 2 МБ)',
+  feedUploadBtn: 'Загрузить файл',
+  feedUploading: 'Загружаю…',
+  feedUploadOk: 'Файл разобран, товаров в каталоге',
+  feedTooLarge: 'Файл больше 2 МБ — используйте ссылку на фид',
   sync: 'Синхронизировать каталог',
   syncing: 'Синхронизирую…',
   syncOk: 'Готово: товаров в каталоге',
@@ -89,6 +94,11 @@ const EN: typeof RU = {
     'Custom site: serve XML with id, name, price, currencyId, description, url, categoryId.',
   ],
   feedSampleTitle: 'Minimal YML example',
+  feedUpload: 'Or upload an XML/YML file (up to 2 MB)',
+  feedUploadBtn: 'Upload file',
+  feedUploading: 'Uploading…',
+  feedUploadOk: 'File parsed, products in the catalog',
+  feedTooLarge: 'The file is over 2 MB — use a feed URL',
   sync: 'Sync catalog',
   syncing: 'Syncing…',
   syncOk: 'Done: products in the catalog',
@@ -127,6 +137,7 @@ export default function CatalogTab({ product, ctx }: Props) {
   const [feedUrl, setFeedUrl] = useState(product.config.catalog?.feed?.url ?? '')
   const [feedFormat, setFeedFormat] = useState<'yml' | 'xml'>(product.config.catalog?.feed?.format ?? 'yml')
   const [busy, setBusy] = useState(false)
+  const [fileBusy, setFileBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [syncMsg, setSyncMsg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -199,6 +210,33 @@ export default function CatalogTab({ product, ctx }: Props) {
       setStatus((s) => ({ ...s, sync: 'error' }))
     } finally {
       setBusy(false)
+    }
+  }
+
+  const uploadFile = async (file: File | null) => {
+    if (!file) return
+    setError(null)
+    setSyncMsg(null)
+    if (file.size > 2 * 1024 * 1024) {
+      setError(t.feedTooLarge)
+      return
+    }
+    setFileBusy(true)
+    try {
+      const content = await file.text()
+      const r = await api<{ ok: boolean; items?: number; catalog_status?: typeof status }>('product_catalog_import', {
+        method: 'POST',
+        body: JSON.stringify({ id: product.agent_id, filename: file.name, content }),
+      })
+      if (r.catalog_status) setStatus(r.catalog_status)
+      setSyncMsg(t.feedUploadOk + ': ' + (r.items ?? 0))
+      setMode('feed')
+      setFeedUrl('')
+      await ctx.onReload()
+    } catch (e) {
+      setError(errText(e instanceof Error ? e.message : 'upload_failed', lang))
+    } finally {
+      setFileBusy(false)
     }
   }
 
@@ -298,6 +336,19 @@ export default function CatalogTab({ product, ctx }: Props) {
                 <option value="xml">{t.feedFormatXml}</option>
               </select>
             </label>
+            <div className="rounded-xl border border-ink-line bg-ink p-3">
+              <p className="text-xs text-paper-dim">{t.feedUpload}</p>
+              <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-ink-line px-4 text-sm text-paper transition hover:border-acid/60">
+                {fileBusy ? t.feedUploading : t.feedUploadBtn}
+                <input
+                  type="file"
+                  accept=".xml,.yml,.yaml,application/xml,text/xml"
+                  disabled={fileBusy}
+                  onChange={(e) => { void uploadFile(e.target.files?.[0] ?? null); e.target.value = '' }}
+                  className="sr-only"
+                />
+              </label>
+            </div>
             <details className="rounded-xl border border-ink-line bg-ink p-3 text-sm">
               <summary className="cursor-pointer font-medium">{t.feedHelpTitle}</summary>
               <ul className="mt-2 space-y-1 text-xs text-paper-dim">

@@ -243,17 +243,27 @@ function pageTitle(html: string): string {
   return t ? stripTags(t[1]).slice(0, 300) : ''
 }
 
+function pageText(html: string): string {
+  const cleaned = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<nav[\s\S]*?<\/nav>/gi, ' ')
+    .replace(/<footer[\s\S]*?<\/footer>/gi, ' ')
+  return stripTags(cleaned).slice(0, 1600)
+}
+
 function pageItem(html: string, pageUrl: string): CatalogItem | null {
   const title = pageTitle(html)
   if (!title) return null
-  const description = meta(html, 'description') || meta(html, 'og:description')
+  const description = meta(html, 'description') || meta(html, 'og:description') || pageText(html)
+  const priceRaw = meta(html, 'product:price:amount') || meta(html, 'og:price:amount')
   return {
     external_id: 'site:' + pageUrl,
     kind: /\b(услуг|service|servi[cс]o)\b/i.test(title + ' ' + pageUrl) ? 'service' : 'product',
     title,
     description: clip(description, 2500) || null,
-    price: null,
-    currency: null,
+    price: num(priceRaw),
+    currency: meta(html, 'product:price:currency') || null,
     url: pageUrl,
     availability: null,
     category: null,
@@ -508,4 +518,63 @@ export async function catalogSyncResponse(db: Db, clientId: string, agentId: str
   const status = await loadCatalogStatus(db, agent.id, cfg)
   if (!res.ok) return { ok: false as const, code: res.code, status: res.status, message: res.message, catalog_status: status }
   return { ok: true as const, items: res.items, mode: res.mode, catalog_status: status }
+}
+
+/** Загрузка XML/YML-файла из кабинета (без внешнего URL). Лимит — 2 МБ. */
+export async function catalogImportResponse(
+  db: Db,
+  clientId: string,
+  agentId: string,
+  filename: string,
+  content: string,
+) {
+  const { data: agent } = await db
+    .from('sale_agents')
+    .select('id, client_id, site_url, config')
+    .eq('id', agentId)
+    .eq('client_id', clientId)
+    .maybeSingle()
+  if (!agent) return { ok: false as const, code: 'product_not_found', status: 404, message: 'Продукт не найден' }
+  if (typeof content !== 'string' || !content.trim()) {
+    return { ok: false as const, code: 'empty_file', status: 422, message: 'Файл пуст' }
+  }
+  if (content.length > 2 * 1024 * 1024) {
+    return { ok: false as const, code: 'file_too_large', status: 413, message: 'Файл больше 2 МБ — используйте ссылку на фид' }
+  }
+  const isYml = /<yml_catalog|<offers|<offer\b/i.test(content.slice(0, 20000))
+  const items = isYml ? parseYml(content) : parseXml(content)
+  const detected = items.length ? (isYml ? 'yml' : 'xml') : null
+  if (!items.length) {
+    return { ok: false as const, code: 'no_items', status: 422, message: 'В файле не найдено товаров: нужны offer (YML) или product/item (XML)' }
+  }
+  const product = await loadProductSettings(db)
+  if (!product.features.catalog_feed) {
+    return { ok: false as const, code: 'catalog_feed_disabled', status: 403, message: 'Загрузка фида недоступна в настройках продукта' }
+  }
+  const cfg = normalizeConfig(agent.config, null, product.appearance, product.defaults, product.features)
+  const nextCfg: CatalogConfig = {
+    ...cfg.catalog,
+    mode: 'feed',
+    feed: { url: null, format: detected === 'xml' ? 'xml' : 'yml' },
+  }
+  await saveConnector(db, agent.id, 'feed', {
+    config: { ...nextCfg, upload: { filename: filename.slice(0, 200), uploaded_at: new Date().toISOString() } },
+    sync_status: 'running',
+    sync_error: null,
+  })
+  try {
+    const n = await replaceItems(db, agent.id, items, 'feed')
+    await db.from('sale_agents').update({ config: { ...(agent.config as Record<string, unknown>), catalog: nextCfg } }).eq('id', agent.id)
+    await saveConnector(db, agent.id, 'feed', {
+      config: { ...nextCfg, upload: { filename: filename.slice(0, 200), uploaded_at: new Date().toISOString() } },
+      sync_status: 'ok',
+      sync_error: null,
+      last_sync_at: new Date().toISOString(),
+    })
+    return { ok: true as const, items: n, mode: 'feed' as const, catalog_status: await loadCatalogStatus(db, agent.id, { ...cfg, catalog: nextCfg }) }
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Не удалось разобрать файл'
+    await saveConnector(db, agent.id, 'feed', { config: nextCfg, sync_status: 'error', sync_error: message.slice(0, 500) })
+    return { ok: false as const, code: 'catalog_import_failed', status: 422, message }
+  }
 }

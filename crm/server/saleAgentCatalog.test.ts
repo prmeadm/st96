@@ -88,3 +88,35 @@ test('catalog: интерактивность сохраняет выключе�
   assert.equal(cfg.interactivity.lead, false)
   assert.equal(cfg.interactivity.scroll, true)
 })
+
+import { validateActions } from './saleAgent/chat.js'
+
+test('actions: сервер пропускает только разрешённые и безопасные действия', () => {
+  const flags = { navigate: true, scroll: true, highlight: false, lead: false }
+  const out = validateActions(
+    [
+      { type: 'navigate', path: '/catalog' },
+      { type: 'navigate', path: 'https://evil.example' },
+      { type: 'scroll', target: '#delivery' },
+      { type: 'scroll', target: '#not-on-page' },
+      { type: 'highlight', target: '#delivery' },
+      { type: 'lead' },
+    ],
+    flags,
+    ['#delivery'],
+  )
+  assert.deepEqual(out, [
+    { type: 'navigate', path: '/catalog' },
+    { type: 'scroll', target: '#delivery' },
+  ])
+})
+
+test('actions: не больше двух и только объекты', () => {
+  const flags = { navigate: true, scroll: true, highlight: true, lead: true }
+  const out = validateActions(
+    [{ type: 'navigate', path: '/a' }, { type: 'navigate', path: '/b' }, { type: 'navigate', path: '/c' }, null, 'x'],
+    flags,
+    [],
+  )
+  assert.equal(out.length, 2)
+})

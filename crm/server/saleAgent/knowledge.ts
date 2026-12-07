@@ -13,6 +13,7 @@ export type KnowledgeRow = {
   url: string | null
   availability: string | null
   category: string | null
+  attrs?: Record<string, unknown> | null
 }
 
 const MAX_PROMPT_CHARS = 7000
@@ -64,7 +65,7 @@ export async function loadKnowledge(db: Db, agentId: string, query?: string): Pr
   try {
     const { data } = await db
       .from('sale_agent_knowledge')
-      .select('kind, title, description, price, currency, url, availability, category')
+      .select('kind, title, description, price, currency, url, availability, category, attrs')
       .eq('agent_id', agentId)
       .eq('active', true)
       .order('kind', { ascending: true })
@@ -109,6 +110,13 @@ export function knowledgeBlock(knowledge: KnowledgeRow[]): string {
     if (r.availability) parts.push('наличие: ' + clip(r.availability, 60))
     if (r.category) parts.push('категория: ' + clip(r.category, 60))
     if (r.description) parts.push(clip(r.description, 300))
+    if (r.attrs && typeof r.attrs === 'object') {
+      const params = Object.entries(r.attrs)
+        .filter(([k, v]) => k !== 'source' && (typeof v === 'string' || typeof v === 'number') && String(v).trim())
+        .slice(0, 5)
+        .map(([k, v]) => k + ': ' + clip(String(v), 60))
+      if (params.length) parts.push('параметры: ' + params.join(', '))
+    }
     if (r.url) parts.push('ссылка: ' + clip(r.url, 200))
     if (parts.length) {
       const line = '- ' + parts.join(' · ')

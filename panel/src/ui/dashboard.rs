@@ -64,7 +64,7 @@ fn stat(label: &str, value: String, sub: String, class: &str) -> Markup {
     }
 }
 
-pub fn render(cfg: &Config, user: &CurrentUser, agents: &[Agent], filter: &str) -> Markup {
+pub fn render(cfg: &Config, user: &CurrentUser, agents: &[Agent], filter: &str, pending_db: &[(String, String)]) -> Markup {
     let t = totals(agents);
     let all_t = totals(agents);
     let visible: Vec<&Agent> = agents
@@ -75,6 +75,14 @@ pub fn render(cfg: &Config, user: &CurrentUser, agents: &[Agent], filter: &str) 
     let last_sync = fmt_dt(chrono::Utc::now());
 
     let body = html! {
+        @if !pending_db.is_empty() {
+            div class="alert" role="status" {
+                b { "Заявки на подключение базы данных: " (pending_db.len()) ". " }
+                @for (id, name) in pending_db {
+                    a href=(cfg.url(&format!("/agents/{id}/db"))) { (name) " " }
+                }
+            }
+        }
         div class="page-h" {
             div {
                 h1 class="h1" { "Продукт" }

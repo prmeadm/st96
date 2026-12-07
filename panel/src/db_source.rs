@@ -391,7 +391,7 @@ pub async fn sync(pool: &PgPool, agent_id: &str) -> Result<usize, String> {
             let mut values: Vec<String> = Vec::new();
             for it in chunk {
                 values.push(format!(
-                    "({}::uuid, {}::uuid, {}, {}, {}, {}::numeric, {}, {}, {}, {}, {}, {}::jsonb, true, now())",
+                    "({}::uuid, {}::uuid, {}, {}, {}, {}, {}::numeric, {}, {}, {}, {}, {}, {}::jsonb, true, now())",
                     lit(agent_id),
                     lit(&conn_id),
                     lit(it["kind"].as_str().unwrap_or("product")),
@@ -403,12 +403,13 @@ pub async fn sync(pool: &PgPool, agent_id: &str) -> Result<usize, String> {
                     sql_opt(it["url"].as_str()),
                     sql_opt(it["availability"].as_str()),
                     sql_opt(it["category"].as_str()),
+                    sql_opt(it["image"].as_str()),
                     lit(&Value::Object(it["attrs"].as_object().cloned().unwrap_or_default()).to_string()),
                 ));
             }
             let insert = format!(
                 "INSERT INTO crm.sale_agent_knowledge \
-                 (agent_id, connector_id, kind, external_id, title, description, price, currency, url, availability, category, attrs, active, changed_at) \
+                 (agent_id, connector_id, kind, external_id, title, description, price, currency, url, availability, category, image_url, attrs, active, changed_at) \
                  VALUES {}",
                 values.join(",")
             );

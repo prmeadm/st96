@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { catalogSyncResponse } from '../../crm/server/saleAgent/catalog.js'
+import { catalogImportResponse, catalogSyncResponse } from '../../crm/server/saleAgent/catalog.js'
 import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { readSession } from '../../crm/server/authSession.js'
@@ -1884,6 +1884,21 @@ export default async function handler(req: Request) {
       if (!res.ok) {
         return json({ error: { code: res.code, message: res.message }, catalog_status: res.catalog_status }, res.status)
       }
+      return json(res, 200)
+    }
+
+    if (action === 'product_catalog_import') {
+      const profile = await loadProfile(db, user.id)
+      if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+      const res = await catalogImportResponse(
+        db,
+        profile.client_id,
+        typeof body.id === 'string' ? body.id : '',
+        typeof body.filename === 'string' ? body.filename : 'feed.xml',
+        typeof body.content === 'string' ? body.content : '',
+      )
+      if (!res.ok) return json({ error: { code: res.code, message: res.message }, catalog_status: res.catalog_status }, res.status)
       return json(res, 200)
     }
 

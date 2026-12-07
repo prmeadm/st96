@@ -404,3 +404,25 @@ pub async fn toggle_agent(pool: &PgPool, id: &str) -> Result<Option<String>, sql
 pub async fn ping(pool: &PgPool) -> Result<(), sqlx::Error> {
     sqlx::raw_sql("SELECT 1").execute(pool).await.map(|_| ())
 }
+
+/// Клиенты, запросившие подключение каталога к своей БД (database mode).
+pub async fn pending_db_requests(pool: &PgPool) -> Result<Vec<(String, String)>, sqlx::Error> {
+    let rows = sqlx::raw_sql(
+        "SELECT a.id::text AS id, a.name AS name \
+         FROM crm.sale_agent_connectors c \
+         JOIN crm.sale_agents a ON a.id = c.agent_id \
+         WHERE c.type = 'db' AND c.config->>'tech_pending' = 'true' \
+         ORDER BY c.created_at DESC LIMIT 20",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .iter()
+        .map(|r| {
+            (
+                r.try_get::<String, _>("id").unwrap_or_default(),
+                r.try_get::<String, _>("name").unwrap_or_default(),
+            )
+        })
+        .collect())
+}
