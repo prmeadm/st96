@@ -6,6 +6,9 @@
 # Секреты читаются из ~/.dsh/supabase.env и .env.vercel.pull и на экран не печатаются.
 set -euo pipefail
 
+# В неинтерактивном SSH PATH не содержит ~/.cargo/bin — cargo ставится rustup-ом туда.
+export PATH="$HOME/.cargo/bin:$PATH"
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PANEL="$ROOT/panel"
 HOSTER_ENV="$ROOT/.env.hoster"

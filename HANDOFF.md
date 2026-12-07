@@ -198,12 +198,16 @@ Remotion-исходник ролика «Продюсирование» лежи
   Скриншоты — `panel/docs/screenshots/`.
 - **Прод-строка `crm.app_settings.sale_agent_product` создана** (значения = дефолты) —
   сервер теперь читает её при каждом конфиге; без строки работали бы те же дефолты.
-- **Выкладка:** `panel/deploy/install.sh` (+ systemd unit, nginx snippet) — только после
-  подтверждения. Static: `bash scripts/deploy-static.sh`. Перед этим прогнать
+- **Выкладка панели выполнена 2026-12-07:** `bash panel/deploy/install.sh` (root SSH),
+  systemd `st96-panel` на 127.0.0.1:8091, nginx `/admin/product/`, вход
+  https://st96.by/admin/product/ (Supabase + `crm.admins`; owner). БД — pooler 6543.
+  Static/API кабинета и `/embed/sale-agent.js` с каталогом и действиями ещё **не выложены**
+  (нужен апрув на push в `main` + `bash scripts/deploy-static.sh`). Перед деплоем:
   `npm run test:server`, `npm run build`, `cd panel && cargo test`.
 - **Проверено локально:** `npx tsc -b` = 0, `npm run test:server` = 348 pass, `npm run build` = ok,
   панель `cargo test` 16 pass + smoke 29/29, виджет — скриншоты 5 тем/аксессуаров и мобильного
   (`.dsh/smoke/embed-*.png`), конфиг реального агента грузится, консольных ошибок нет.
-- **Не сделано:** панель не выложена; вход в панель с реальным паролем владельца не проверен
-  (нет пароля); React-виджет самого st96.by не переведён на общий `appearance` (он эталон);
+- **Не сделано:** статика/API с каталогом и действиями не выложены (нужен апрув);
+  вход в панель с реальным паролем владельца не проверен (нет пароля);
+  React-виджет самого st96.by не переведён на общий `appearance` (он эталон);
   в embed нет формы «свой промпт»/настроек тона для посетителя (это в кабинете).

@@ -172,4 +172,4 @@ linux x86_64 и выкладывается вместе с unit-файлом. В
 Supabase GoTrue и `crm.admins`, HMAC-cookie 12 ч, `PANEL_BASE`). Реализованы экраны:
 дашборд, карточка агента, глобальные настройки продукта; изменение статуса и сохранение
 `app_settings.sale_agent_product`. Локальный запуск и проверка — `panel/README.md`.
-Выкладка на VPS (systemd `st96-panel`, nginx `location /admin/product/`) не выполнялась.
+Выложено на VPS 2026-12-07: systemd `st96-panel`, nginx `location /admin/product/`, вход — https://st96.by/admin/product/ (Supabase + `crm.admins`, owner).
