@@ -187,9 +187,10 @@ export async function runDailySummaries(db: Db, now = new Date()): Promise<{ age
   if (projectIds.length) {
     const { data: periods } = await db
       .from('package_periods')
-      .select('project_id')
+      .select('project_id, packages!inner(kind)')
       .in('project_id', projectIds)
       .eq('status', 'active')
+      .eq('packages.kind', 'agent')
       .gt('period_end', now.toISOString())
     for (const p of (periods ?? []) as { project_id: string }[]) activeProjects.add(p.project_id)
   }

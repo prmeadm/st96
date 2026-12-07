@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { createClient } from '@supabase/supabase-js'
 import { ensureAgentForOrder } from '../../crm/server/saleAgent/provision.js'
+import { grantAgentTrial, TrialError } from '../../crm/server/saleAgent/trial.js'
 import { dbSchema } from '../../crm/server/env.js'
 import { requireAdmin, json } from '../../crm/server/adminAuth.js'
 import { paymentSummaryByOrder } from '../../crm/server/paymentSummary.js'
@@ -153,6 +154,25 @@ export default async function handler(req: Request) {
 
   // Ручное продление пакета Sale AI-агента: создаём заказ и счёт, оплату админ подтверждает
   // обычным «Подтвердить оплату» (cabinet_confirm_payment активирует период и кредиты).
+  // Пробный период Sale AI-агента: 7 дней бесплатно. Заявка «Запросить 7 дней» приходит
+  // менеджеру, а выдаёт он её здесь — одним действием, без заказа и оплаты.
+  if (action === 'grant_trial') {
+    if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+    const body = (await req.json().catch(() => ({}))) as { client_id?: string; project_id?: string; days?: number }
+    const clientId = typeof body.client_id === 'string' ? body.client_id : ''
+    if (!clientId) return json({ error: 'client_id is required' }, 400)
+    try {
+      const granted = await grantAgentTrial(db, clientId, {
+        projectId: typeof body.project_id === 'string' && body.project_id ? body.project_id : null,
+        days: typeof body.days === 'number' ? body.days : undefined,
+      })
+      return json({ ok: true, ...granted })
+    } catch (e) {
+      if (e instanceof TrialError) return json({ error: e.code }, e.status)
+      throw e
+    }
+  }
+
   if (action === 'renew_agent') {
     if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
     const body = (await req.json().catch(() => ({}))) as { agent_id?: string }
@@ -162,12 +182,12 @@ export default async function handler(req: Request) {
     if (!agent) return json({ error: 'agent_not_found' }, 404)
     const projectId = (agent.project_id as string | null) ?? null
     if (!projectId) return json({ error: 'project_required' }, 422)
-    const [{ data: period }, { data: project }] = await Promise.all([
-      db.from('package_periods').select('package_id').eq('project_id', projectId).eq('status', 'active')
-        .order('period_end', { ascending: false }).limit(1).maybeSingle(),
-      db.from('client_projects').select('package_id').eq('id', projectId).maybeSingle(),
-    ])
-    const packageId = period?.package_id ?? project?.package_id ?? null
+    // Пакет продления — последний пакет агента у проекта (активный или истёкший).
+    // Пакет поддержки из карточки проекта сюда попадать не должен.
+    const { data: period } = await db.from('package_periods').select('package_id, packages!inner(kind)')
+      .eq('project_id', projectId).eq('packages.kind', 'agent')
+      .order('period_end', { ascending: false }).limit(1).maybeSingle()
+    const packageId = period?.package_id ?? null
     if (!packageId) return json({ error: 'package_not_found' }, 422)
     const { data: pkg } = await db.from('packages')
       .select('id, title, price, currency, period, credits').eq('id', packageId).maybeSingle()

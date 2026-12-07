@@ -209,9 +209,10 @@ export async function productStatusResponse(db: Db, clientId: string, agentId: s
   if (status === 'active') {
     const { data: periods } = await db
       .from('package_periods')
-      .select('id, period_end, status')
+      .select('id, period_end, status, packages!inner(kind)')
       .eq('project_id', agent.project_id)
       .eq('status', 'active')
+      .eq('packages.kind', 'agent')
       .gt('period_end', new Date().toISOString())
       .limit(1)
     if (!periods?.length) throw new CabinetError('period_required', 422, 'Пакет агента не активен — продлите или смените тариф')

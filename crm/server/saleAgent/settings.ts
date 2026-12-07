@@ -345,16 +345,17 @@ export function productStatus(agent: { status?: string | null }, hasActivePeriod
   return ready ? 'active' : 'draft'
 }
 
-/** Активный период пакета агента для проекта (или null). */
+/** Активный период пакета агента для проекта (или null). Пакеты поддержки не считаются. */
 export async function activeAgentPeriod(db: Db, projectId: string | null): Promise<{
   id: string; package_id: string | null; period_end: string; credits_limit: number; credits_used: number
 } | null> {
   if (!projectId) return null
   const { data } = await db
     .from('package_periods')
-    .select('id, package_id, period_end, credits_limit, credits_used, status')
+    .select('id, package_id, period_end, credits_limit, credits_used, status, packages!inner(kind)')
     .eq('project_id', projectId)
     .eq('status', 'active')
+    .eq('packages.kind', 'agent')
     .gt('period_end', new Date().toISOString())
     .order('period_end', { ascending: false })
     .limit(1)

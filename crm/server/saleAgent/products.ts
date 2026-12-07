@@ -82,7 +82,7 @@ type Ctx = {
 async function loadContext(db: Db, clientId: string, agentIds: string[], projectIds: string[], withKnowledge: boolean): Promise<Ctx> {
   const [projectsRes, periodsRes, usageRes, leadsRes, convsRes, knRes, topupsRes] = await Promise.all([
     projectIds.length ? db.from('client_projects').select('id, title, domain, package_id, auto_renew').in('id', projectIds) : { data: [] },
-    projectIds.length ? db.from('package_periods').select('project_id, package_id, period_end, credits_limit, credits_used, status').in('project_id', projectIds).limit(200) : { data: [] },
+    projectIds.length ? db.from('package_periods').select('project_id, package_id, period_end, credits_limit, credits_used, status, packages!inner(kind)').in('project_id', projectIds).eq('packages.kind', 'agent').limit(200) : { data: [] },
     agentIds.length ? db.from('sale_agent_usage').select('agent_id, messages, leads').in('agent_id', agentIds).limit(500) : { data: [] },
     agentIds.length ? db.from('sale_agent_leads').select('agent_id').in('agent_id', agentIds).limit(2000) : { data: [] },
     agentIds.length ? db.from('sale_agent_conversations').select('agent_id, last_message_at').in('agent_id', agentIds).not('last_message_at', 'is', null).order('last_message_at', { ascending: false }).limit(100) : { data: [] },
@@ -130,7 +130,8 @@ async function loadContext(db: Db, clientId: string, agentIds: string[], project
 function buildProduct(agent: AgentRow, ctx: Ctx): CabinetProduct {
   const project = agent.project_id ? ctx.projects.get(agent.project_id) ?? null : null
   const { active, latest } = pickPeriods(agent.project_id ? ctx.periods.get(agent.project_id) ?? [] : [])
-  const packageId = active?.package_id ?? latest?.package_id ?? project?.package_id ?? null
+  // Только пакеты агента: пакет поддержки в проекте не должен выдавать себя за тариф агента.
+  const packageId = active?.package_id ?? latest?.package_id ?? null
   const pkg = packageId ? ctx.packages.get(packageId) ?? null : null
   const credits = creditsFor(active, ctx.topups, agent.project_id)
   const ready = readiness({ last_seen_at: agent.last_seen_at, delivery: agent.delivery, knowledge_text: agent.knowledge_text }, ctx.knowledgeCounts.get(agent.id) ?? 0)
