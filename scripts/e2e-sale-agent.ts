@@ -8,6 +8,8 @@
 // В конце всегда убирает за собой (клиент, проект, заказ, период, агента, auth-пользователя).
 
 import { createClient } from '@supabase/supabase-js'
+import { listProductsResponse, productResponse } from '../crm/server/saleAgent/cabinetActions'
+import { grantAgentTrial, TrialError } from '../crm/server/saleAgent/trial'
 
 if (process.env.E2E_ALLOW !== '1') {
   console.error('Отказ: E2E пишет в боевые данные. Запуск только с E2E_ALLOW=1.')
@@ -90,6 +92,8 @@ const created = {
   orderId: null as string | null,
   periodId: null as string | null,
   agentId: null as string | null,
+  trialClientId: null as string | null,
+  trialProjectId: null as string | null,
 }
 
 async function cleanup(): Promise<void> {
@@ -114,6 +118,13 @@ async function cleanup(): Promise<void> {
     ['client_accounts', () => (created.userId ? admin.from('client_accounts').delete().eq('user_id', created.userId) : null)],
     ['clients', () => (created.clientId ? admin.from('clients').delete().eq('id', created.clientId) : null)],
   ]
+  steps.push(
+    ['trial sale_agents', () => (created.trialClientId ? admin.from('sale_agents').delete().eq('client_id', created.trialClientId) : null)],
+    ['trial package_periods', () => (created.trialProjectId ? admin.from('package_periods').delete().eq('project_id', created.trialProjectId) : null)],
+    ['trial client_projects', () => (created.trialProjectId ? admin.from('client_projects').delete().eq('id', created.trialProjectId) : null)],
+    ['trial clients', () => (created.trialClientId ? admin.from('clients').delete().eq('id', created.trialClientId) : null)],
+  )
+
   for (const [name, run] of steps) {
     try {
       const r = (await run()) as { error?: { message?: string } } | null
@@ -319,7 +330,82 @@ async function main(): Promise<void> {
   void agentId
 }
 
+/**
+ * Пробный период у клиента, который уже платит за поддержку.
+ * Ровно случай из заявки: у проекта есть активный период пакета поддержки, и он не должен
+ * подменять период агента (ни в карточке продукта, ни в балансе, ни при списании кредитов).
+ */
+async function trialScenario(): Promise<void> {
+  console.log('\n== 9. Пробный период 7 дней (клиент с пакетом поддержки)')
+  const clientIns = await admin
+    .from('clients')
+    .insert({ name: `E2E пробный ${ts}`, source: 'e2e', language: 'ru', consent_at: new Date().toISOString() })
+    .select('id')
+    .single()
+  if (clientIns.error) throw new Error(`trial clients: ${clientIns.error.message}`)
+  created.trialClientId = clientIns.data.id
+
+  const projectIns = await admin
+    .from('client_projects')
+    .insert({ client_id: created.trialClientId, title: 'E2E пробный сайт', status: 'active' })
+    .select('id')
+    .single()
+  if (projectIns.error) throw new Error(`trial project: ${projectIns.error.message}`)
+  created.trialProjectId = projectIns.data.id
+
+  const { data: supportPkg } = await admin.from('packages').select('id, credits').eq('code', 'basic').maybeSingle()
+  const supportIns = await admin.from('package_periods').insert({
+    project_id: created.trialProjectId,
+    package_id: supportPkg?.id,
+    period_start: new Date().toISOString(),
+    period_end: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    status: 'active',
+    credits_limit: supportPkg?.credits ?? 0,
+  }).select('id').single()
+  if (supportIns.error) throw new Error(`trial support period: ${supportIns.error.message}`)
+
+  const trial = await grantAgentTrial(admin, created.trialClientId)
+  const days = Math.round((Date.parse(trial.period_end) - Date.parse(trial.period_start)) / 86_400_000)
+  check(days === 7, 'пробный период — 7 дней', days)
+  check(trial.credits === 100, 'кредитов в пробном периоде 100', trial.credits)
+  check(!!trial.agent_id, 'агент создан сразу после выдачи пробы', trial.agent_id)
+  check(trial.project_title === 'E2E пробный сайт', 'проба привязана к проекту клиента', trial.project_title)
+
+  const { products } = await listProductsResponse(admin, created.trialClientId)
+  const product = products[0] ?? ({} as Any)
+  check(products.length === 1, 'в «Моих покупках» появился один продукт', products.length)
+  check(product.package_code === 'agent-start', 'показан пакет агента «Старт», а не поддержка', product.package_code)
+  check(product.credits?.period_left === 100, 'кредиты — из периода агента (100), не из поддержки', product.credits)
+  check(Date.parse(String(product.period_end)) === Date.parse(trial.period_end), 'срок продукта — срок пробы', product.period_end)
+  check(product.status === 'draft', 'до настройки статус draft', product.status)
+
+  const detail = product.agent_id ? await productResponse(admin, created.trialClientId, product.agent_id) : null
+  const key = detail?.product.public_key ?? ''
+  check(/^sa_/.test(key), 'выдан публичный ключ для установки на сайт', key)
+  const cfg = await publicApi(`action=config&key=${encodeURIComponent(key)}`)
+  check(cfg.status === 200 && cfg.json.credits_left === 100, 'виджет видит 100 кредитов пробы', cfg.json.credits_left)
+
+  let repeat: TrialError | null = null
+  try {
+    await grantAgentTrial(admin, created.trialClientId)
+  } catch (e) {
+    repeat = e instanceof TrialError ? e : null
+  }
+  check(repeat?.code === 'trial_already_granted' || repeat?.code === 'agent_period_active', 'повторно проба не выдаётся', repeat?.code)
+
+  const charge = await admin.rpc('sale_agent_charge', { p_agent_id: product.agent_id, p_credits: 1 })
+  check(charge.data?.ok === true && charge.data?.source === 'period', 'списание кредита идёт из периода агента', charge.data)
+  const { data: periods } = await admin
+    .from('package_periods')
+    .select('credits_used, packages!inner(code)')
+    .eq('project_id', created.trialProjectId)
+  const used = new Map(((periods ?? []) as { credits_used: number; packages: { code: string } }[]).map((p) => [p.packages.code, p.credits_used]))
+  check(used.get('agent-start') === 1, 'кредит списан с периода агента', used.get('agent-start'))
+  check(used.get('basic') === 0, 'кредиты пакета поддержки не тронуты', used.get('basic'))
+}
+
 main()
+  .then(() => trialScenario())
   .catch((e) => {
     console.error('\nE2E упал:', e instanceof Error ? e.message : e)
     failures.push('исключение: ' + (e instanceof Error ? e.message : String(e)))

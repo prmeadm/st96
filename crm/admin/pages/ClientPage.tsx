@@ -162,6 +162,8 @@ export default function ClientPage() {
   const [noteText, setNoteText] = useState('')
   const [agents, setAgents] = useState<SaAgentView[] | null>(null)
   const [renewNote, setRenewNote] = useState('')
+  const [trialNote, setTrialNote] = useState('')
+  const [trialBusy, setTrialBusy] = useState(false)
 
   // Экземпляры агента (по одному на проект клиента), кредиты, активность, последние заявки и доставки.
   const loadAgents = useCallback(async () => {
@@ -302,6 +304,46 @@ export default function ClientPage() {
     }
   }
 
+  // Пробный период Sale AI-агента: 7 дней бесплатно, без заказа и оплаты.
+  const grantTrial = async () => {
+    if (!client) return
+    if (!window.confirm('Выдать клиенту пробный период Sale AI-агента на 7 дней (пакет «Старт», 100 кредитов)?')) return
+    setTrialNote('')
+    setTrialBusy(true)
+    try {
+      const res = await fetch('/api/cabinet-admin?action=grant_trial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: client.id }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        agent_id?: string | null
+        project_title?: string | null
+        period_end?: string
+        credits?: number
+        error?: string
+      }
+      if (!res.ok || !data.period_end) throw new Error(data.error || 'trial_failed')
+      setTrialNote(
+        `Пробный период выдан: ${data.project_title || 'проект'} · ${data.credits ?? 0} кредитов · до ${fmtDate(data.period_end)}. ` +
+          'Модуль появился в кабинете клиента («Продукты»).',
+      )
+      setError('')
+      await loadAgents()
+    } catch (e) {
+      const code = e instanceof Error ? e.message : 'trial_failed'
+      const text =
+        code === 'trial_already_granted' ? 'Пробный период этому проекту уже выдавался'
+          : code === 'agent_period_active' ? 'У проекта уже есть действующий пакет агента'
+            : code === 'package_not_found' ? 'Пакет «Старт» не настроен в базе'
+              : 'Не удалось выдать пробный период'
+      setTrialNote('')
+      setError(text)
+    } finally {
+      setTrialBusy(false)
+    }
+  }
+
   const save = async (e: FormEvent) => {
     e.preventDefault()
     if (!client) return
@@ -382,10 +424,20 @@ export default function ClientPage() {
       <SendTemplate client={client} onSent={load} />
 
       <div className="card">
-        <h3>Продукты Sale AI-агента</h3>
+        <div className="row" style={{ alignItems: 'center' }}>
+          <h3 style={{ margin: 0 }}>Продукты Sale AI-агента</h3>
+          <span className="sp" />
+          <button className="btn" disabled={trialBusy} onClick={() => void grantTrial()}>
+            {trialBusy ? 'Выдаём…' : 'Выдать 7 дней пробно'}
+          </button>
+        </div>
+        {trialNote && <div className="hint" role="status" style={{ marginTop: 6 }}>{trialNote}</div>}
         {agents === null && <div className="hint">Загрузка…</div>}
         {agents !== null && agents.length === 0 && (
-          <div className="hint">Продуктов нет — выдаются автоматически после оплаты пакета Sale AI-агента.</div>
+          <div className="hint">
+            Продуктов нет — выдаются автоматически после оплаты пакета Sale AI-агента или кнопкой «Выдать 7 дней пробно»
+            (по заявке «Запросить 7 дней» с сайта).
+          </div>
         )}
         {(agents ?? []).map((a) => {
           const st = saStatus(a)
