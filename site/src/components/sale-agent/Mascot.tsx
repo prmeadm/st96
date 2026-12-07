@@ -2,23 +2,46 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useLang } from '../../lib/i18n'
 
 export type MascotMood = 'idle' | 'typing' | 'agree' | 'error' | 'speaking'
-export type MascotTheme = 'acid' | 'ink'
+export type MascotTheme = 'acid' | 'pink' | 'violet' | 'paper' | 'ink'
 export type MascotAccessory = 'glasses' | 'earrings' | 'scarf'
+export type MascotAccessoryColor = 'pink' | 'acid' | 'violet' | 'paper' | 'ink'
 
 type Expr = 'neutral' | 'happy' | 'surprised' | 'sleepy' | 'shy' | 'curious'
 
 const SKIN: Record<MascotTheme, [string, string, string, string, string]> = {
   acid: ['#FDFFB4', '#EEFF74', '#DDFF4A', '#C3E92F', '#9DBE1C'],
+  pink: ['#FFD6EA', '#FF9AD5', '#FF5FA8', '#FF2D95', '#C4126E'],
+  violet: ['#EFE9FF', '#B79BFF', '#8B6BFF', '#6547D6', '#4B32A8'],
+  paper: ['#FFFFFF', '#F8F7F1', '#EDEBE2', '#D8D5C8', '#C6C3B5'],
   ink: ['#4A4A52', '#333338', '#24242A', '#17171B', '#0C0C0E'],
 }
-const FACE: Record<MascotTheme, string> = { acid: '#14150E', ink: '#D8FF3F' }
+const FACE: Record<MascotTheme, string> = {
+  acid: '#14150E',
+  pink: '#14150E',
+  violet: '#14150E',
+  paper: '#14150E',
+  ink: '#D8FF3F',
+}
 const ACC: Record<MascotTheme, [string, string, string]> = {
   acid: ['#565660', '#14150E', '#000000'],
+  pink: ['#565660', '#14150E', '#000000'],
+  violet: ['#565660', '#14150E', '#000000'],
+  paper: ['#6A6A74', '#14150E', '#000000'],
   ink: ['#F6FFB0', '#D8FF3F', '#7E9412'],
 }
 const FRAME: Record<MascotTheme, [string, string, string]> = {
   acid: ['#6A6A74', '#14150E', '#000000'],
+  pink: ['#6A6A74', '#14150E', '#000000'],
+  violet: ['#6A6A74', '#14150E', '#000000'],
+  paper: ['#6A6A74', '#14150E', '#000000'],
   ink: ['#FFFFFF', '#F5F4EF', '#BEBBAD'],
+}
+const ACC_COLOR: Record<MascotAccessoryColor, [string, string, string]> = {
+  pink: ['#FFBBD9', '#FF5FA8', '#B01E5E'],
+  acid: ['#E9FFA0', '#D8FF3F', '#8FA60F'],
+  violet: ['#C9B8FF', '#8B6BFF', '#4B32A8'],
+  paper: ['#FFFFFF', '#E7E5DA', '#9A978A'],
+  ink: ['#565660', '#14150E', '#000000'],
 }
 
 const BODY = [
@@ -169,6 +192,7 @@ export default function Mascot({
   className = '',
   theme = 'acid',
   accessories = [],
+  accessoryColor = 'pink',
   interactive = false,
   sparkles = false,
 }: {
@@ -177,6 +201,8 @@ export default function Mascot({
   className?: string
   theme?: MascotTheme
   accessories?: MascotAccessory[]
+  /** Цвет аксессуаров (шарф, оправы, серьги) — независимо от цвета тела. */
+  accessoryColor?: MascotAccessoryColor
   /** Следит за курсором, реагирует на наведение и нажатие (для большого маскота на странице) */
   interactive?: boolean
   /** Искры вокруг — для крупного маскота на странице */
@@ -187,6 +213,7 @@ export default function Mascot({
   const skin = SKIN[theme]
   const acc = ACC[theme]
   const frame = FRAME[theme]
+  const sc = ACC_COLOR[accessoryColor]
   const ink = theme === 'ink'
   const expr = EXPR[mood] ?? 'neutral'
   const speak = mood === 'speaking'
@@ -298,14 +325,14 @@ export default function Mascot({
           <stop offset="1" stopColor={frame[2]} />
         </linearGradient>
         <linearGradient id={id('scf')} x1="0.12" y1="0" x2="0.88" y2="1">
-          <stop offset="0" stopColor="#FFBBD9" />
-          <stop offset="0.5" stopColor="#FF5FA8" />
-          <stop offset="1" stopColor="#B01E5E" />
+          <stop offset="0" stopColor={sc[0]} />
+          <stop offset="0.5" stopColor={sc[1]} />
+          <stop offset="1" stopColor={sc[2]} />
         </linearGradient>
         <radialGradient id={id('scfr')} cx="0.3" cy="0.22" r="0.92">
-          <stop offset="0" stopColor="#FFC9E1" />
-          <stop offset="0.55" stopColor="#FF5FA8" />
-          <stop offset="1" stopColor="#A6194F" />
+          <stop offset="0" stopColor={sc[0]} />
+          <stop offset="0.55" stopColor={sc[1]} />
+          <stop offset="1" stopColor={sc[2]} />
         </radialGradient>
       </defs>
 
@@ -342,7 +369,7 @@ export default function Mascot({
           </g>
 
           {has('earrings') && (
-            <g fill="none" stroke={'url(#' + id('fg') + ')'} strokeWidth={5} filter={'url(#' + id('accDrop') + ')'}>
+            <g fill="none" stroke={sc[1]} strokeWidth={5} filter={'url(#' + id('accDrop') + ')'}>
               <circle cx="62" cy="170" r="8" />
               <circle cx="258" cy="170" r="8" />
               <path d="M56 166 a8 8 0 0 1 6 -4" stroke="#FFFFFF" strokeWidth={2} opacity={0.45} />
@@ -354,17 +381,17 @@ export default function Mascot({
             <g filter={'url(#' + id('accDrop') + ')'}>
               <path d="M60 214 Q160 250 260 214" stroke="#000000" strokeWidth={18} opacity={0.22} filter={'url(#' + id('soft6') + ')'} fill="none" />
               <path d="M58 184 Q160 218 262 184 L262 218 Q160 252 58 218 Z" fill={'url(#' + id('scf') + ')'} />
-              <path d="M62 190 Q160 224 258 190" stroke="#FFE1EE" opacity={0.55} strokeWidth={4} fill="none" />
-              <path d="M60 214 Q160 248 260 214" stroke="#7A0F3D" opacity={0.3} strokeWidth={4} fill="none" />
-              <path d="M96 194 Q100 210 98 216 M126 201 Q130 217 128 223 M194 201 Q190 217 192 223 M224 194 Q220 210 222 216" stroke="#C23A72" opacity={0.35} strokeWidth={3} fill="none" />
+              <path d="M62 190 Q160 224 258 190" stroke={sc[0]} opacity={0.55} strokeWidth={4} fill="none" />
+              <path d="M60 214 Q160 248 260 214" stroke={sc[2]} opacity={0.3} strokeWidth={4} fill="none" />
+              <path d="M96 194 Q100 210 98 216 M126 201 Q130 217 128 223 M194 201 Q190 217 192 223 M224 194 Q220 210 222 216" stroke={sc[1]} opacity={0.35} strokeWidth={3} fill="none" />
               <rect x="140" y="198" width="44" height="40" rx="16" fill={'url(#' + id('scfr') + ')'} />
-              <path d="M146 206 Q162 200 178 206" stroke="#FFE1EE" opacity={0.5} strokeWidth={4} fill="none" />
-              <path d="M146 226 Q162 232 178 226" stroke="#7A0F3D" opacity={0.28} strokeWidth={4} fill="none" />
+              <path d="M146 206 Q162 200 178 206" stroke={sc[0]} opacity={0.5} strokeWidth={4} fill="none" />
+              <path d="M146 226 Q162 232 178 226" stroke={sc[2]} opacity={0.28} strokeWidth={4} fill="none" />
               <path d="M144 232 Q134 256 142 270 L166 270 Q160 252 164 234 Z" fill={'url(#' + id('scf') + ')'} />
               <path d="M168 234 Q176 258 172 274 L196 274 Q200 256 190 234 Z" fill={'url(#' + id('scf') + ')'} />
-              <path d="M156 240 Q152 256 156 266" stroke="#7A0F3D" opacity={0.25} strokeWidth={3} fill="none" />
-              <path d="M182 240 Q186 256 182 270" stroke="#7A0F3D" opacity={0.22} strokeWidth={3} fill="none" />
-              <path d="M149 240 Q145 256 149 266" stroke="#FFE1EE" opacity={0.45} strokeWidth={3} fill="none" />
+              <path d="M156 240 Q152 256 156 266" stroke={sc[2]} opacity={0.25} strokeWidth={3} fill="none" />
+              <path d="M182 240 Q186 256 182 270" stroke={sc[2]} opacity={0.22} strokeWidth={3} fill="none" />
+              <path d="M149 240 Q145 256 149 266" stroke={sc[0]} opacity={0.45} strokeWidth={3} fill="none" />
               <path d="M143 270 l-1 9 M150 270 v9 M157 270 l1 9 M164 270 l2 9" stroke={'url(#' + id('scf') + ')'} strokeWidth={4} strokeLinecap="round" />
               <path d="M173 274 l-1 9 M180 274 v9 M187 274 l1 9 M194 274 l2 9" stroke={'url(#' + id('scf') + ')'} strokeWidth={4} strokeLinecap="round" />
             </g>
@@ -380,7 +407,7 @@ export default function Mascot({
           <Mouth expr={expr} theme={theme} speaking={speak} />
 
           {has('glasses') && (
-            <g fill="none" stroke={'url(#' + id('fg') + ')'} strokeWidth={5} filter={'url(#' + id('accDrop') + ')'}>
+            <g fill="none" stroke={sc[1]} strokeWidth={5} filter={'url(#' + id('accDrop') + ')'}>
               <rect x="104" y="132" width="44" height="44" rx="16" />
               <rect x="172" y="132" width="44" height="44" rx="16" />
               <path d="M148 152 q12 -6 24 0" />

@@ -9,7 +9,7 @@ import { getBalance } from './balance'
 import { readChannelSecrets, sendTelegram } from './delivery'
 import type { DeliveryResult } from './delivery'
 import { logTechError } from './errors'
-import { normalizeConfig, normalizeDelivery } from './settings'
+import { loadProductSettings, normalizeConfig, normalizeDelivery } from './settings'
 
 type Db = any
 
@@ -174,6 +174,9 @@ async function queueSummaryEmail(db: Db, agent: SummaryAgent, address: string, t
 
 /** Пройти по активным агентам с включённой сводкой и разослать. Идемпотентно (ежедневный cron). */
 export async function runDailySummaries(db: Db, now = new Date()): Promise<{ agents: number; delivered: number; skipped: number }> {
+  // Глобальный выключатель функции в панели продукта: summary=false — сводки не шлём.
+  const product = await loadProductSettings(db)
+  if (!product.features.summary) return { agents: 0, delivered: 0, skipped: 0 }
   const { data } = await db
     .from('sale_agents')
     .select('id, client_id, project_id, name, site_url, status, config, delivery, secrets_enc')

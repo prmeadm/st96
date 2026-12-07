@@ -12,7 +12,7 @@ export type Api = <T>(action: string, init?: RequestInit) => Promise<T>
 export type ErrText = (e: string | null | undefined, lang: Lang) => string
 
 /** Подразделы экрана продукта. */
-export type ProductSubTab = 'settings' | 'integration' | 'billing' | 'support'
+export type ProductSubTab = 'settings' | 'appearance' | 'integration' | 'billing' | 'support'
 
 export type CabinetTab = 'overview' | 'tasks' | 'modules' | 'orders' | 'documents' | 'profile'
 

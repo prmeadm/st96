@@ -9,6 +9,7 @@ import {
   hasTelegramSecret,
   hasWebhookSecret,
   installInstructions,
+  loadProductSettings,
   normalizeConfig,
   normalizeDelivery,
   normalizeLimits,
@@ -185,7 +186,8 @@ export async function getProduct(db: Db, clientId: string, agentId: string): Pro
   const ctx = await loadContext(db, clientId, [row.id], projectIds, true)
   const base = buildProduct(row, ctx)
 
-  const config = normalizeConfig(row.config, null)
+  const product = await loadProductSettings(db)
+  const config = normalizeConfig(row.config, null, product.appearance, product.defaults)
   const delivery = normalizeDelivery(row.delivery, null)
   const limits = normalizeLimits(row.limits, null)
   const balance = await getBalance(db, row.id).catch(() => base.credits)
@@ -226,6 +228,8 @@ export async function getProduct(db: Db, clientId: string, agentId: string): Pro
     public_key: row.public_key,
     embed_snippet: embedSnippet(row.public_key, config.lang),
     config,
+    appearance_options: product.appearance,
+    features: product.features,
     install: {
       platform: config.platform,
       platforms: platformOptions(config.lang),

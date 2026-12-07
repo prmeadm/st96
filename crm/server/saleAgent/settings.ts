@@ -27,12 +27,110 @@ export type DialogDepth = 'quick_lead' | 'balanced' | 'deep'
 /** Периодичность сводки работы агента (docs/SALE-AGENT-MODULE.md §2, доставка). */
 export type SummaryInterval = 'daily' | 'weekly'
 
+/* ── Внешний вид виджета: маскот + аксессуары + тема чата + место ────────────
+ * Клиент выбирает только из наборов, которые предложены глобальными
+ * настройками продукта (app_settings.sale_agent_product, правит админ-панель).
+ * Значения вне набора отбрасываются в normalizeConfig. */
+
+export type MascotTheme = 'acid' | 'pink' | 'violet' | 'paper' | 'ink'
+export const MASCOT_THEMES: MascotTheme[] = ['acid', 'pink', 'violet', 'paper', 'ink']
+export type MascotAccessory = 'scarf' | 'glasses' | 'earrings'
+export const MASCOT_ACCESSORIES: MascotAccessory[] = ['scarf', 'glasses', 'earrings']
+export type AccessoryColor = 'pink' | 'acid' | 'violet' | 'paper' | 'ink'
+export const ACCESSORY_COLORS: AccessoryColor[] = ['pink', 'acid', 'violet', 'paper', 'ink']
+export type ChatTheme = 'acid' | 'pink' | 'violet' | 'paper'
+export const CHAT_THEMES: ChatTheme[] = ['acid', 'pink', 'violet', 'paper']
+export type WidgetPosition = 'right' | 'left'
+
+/** Основной цвет интерфейса чата для каждой темы (совпадает с акцентом сайта). */
+export const CHAT_ACCENTS: Record<ChatTheme, string> = {
+  acid: '#d8ff3f',
+  pink: '#ff5fa8',
+  violet: '#8b6bff',
+  paper: '#f5f4ef',
+}
+
+export type WidgetAppearance = {
+  mascot: MascotTheme
+  accessories: MascotAccessory[]
+  accessory_color: AccessoryColor
+  chat: ChatTheme
+  position: WidgetPosition
+}
+
+/** Что разрешено предлагать клиенту: наборы из глобальных настроек продукта. */
+export type AppearanceOptions = {
+  mascot: MascotTheme[]
+  accessories: MascotAccessory[]
+  accessory_colors: AccessoryColor[]
+  chat: ChatTheme[]
+  positions: WidgetPosition[]
+}
+
+export type ProductFeatures = {
+  /** Озвучивание ответов (Web Speech). */
+  voice: boolean
+  /** Форма заявки внутри виджета. */
+  lead_form: boolean
+  /** Действия на сайте клиента (переходы/подсветка). */
+  site_actions: boolean
+  /** Проактивные подсказки. */
+  proactive: boolean
+  /** Сводка работы агента клиенту. */
+  summary: boolean
+}
+
+export type ProductSettings = {
+  appearance: AppearanceOptions
+  features: ProductFeatures
+  defaults: WidgetAppearance
+}
+
+export const DEFAULT_APPEARANCE: WidgetAppearance = {
+  mascot: 'acid',
+  accessories: [],
+  accessory_color: 'pink',
+  chat: 'acid',
+  position: 'right',
+}
+
+export const DEFAULT_APPEARANCE_OPTIONS: AppearanceOptions = {
+  mascot: [...MASCOT_THEMES],
+  accessories: [...MASCOT_ACCESSORIES],
+  accessory_colors: [...ACCESSORY_COLORS],
+  chat: [...CHAT_THEMES],
+  positions: ['right', 'left'],
+}
+
+export const DEFAULT_FEATURES: ProductFeatures = {
+  voice: true,
+  lead_form: true,
+  site_actions: true,
+  proactive: false,
+  summary: true,
+}
+
+export const DEFAULT_PRODUCT_SETTINGS: ProductSettings = {
+  appearance: DEFAULT_APPEARANCE_OPTIONS,
+  features: DEFAULT_FEATURES,
+  defaults: DEFAULT_APPEARANCE,
+}
+
+const chatFromAccent = (accent: unknown): ChatTheme => {
+  if (typeof accent !== 'string') return DEFAULT_APPEARANCE.chat
+  const a = accent.toLowerCase()
+  const hit = (Object.keys(CHAT_ACCENTS) as ChatTheme[]).find((k) => CHAT_ACCENTS[k] === a)
+  return hit ?? DEFAULT_APPEARANCE.chat
+}
+
 export type WidgetConfig = {
   name: string
   greeting: string
   tone: 'friendly' | 'expert' | 'concise' | 'sales'
+  /** Акцент чата — вычисляется из appearance.chat (оставлен для старых клиентов). */
   accent: string
-  position: 'right' | 'left'
+  position: WidgetPosition
+  appearance: WidgetAppearance
   lang: 'ru' | 'en'
   privacy_url: string | null
   platform: Platform
@@ -61,8 +159,9 @@ export const DEFAULT_CONFIG: WidgetConfig = {
   name: 'AI-агент',
   greeting: 'Здравствуйте! Чем могу помочь?',
   tone: 'friendly',
-  accent: '#d8ff3f',
+  accent: CHAT_ACCENTS.acid,
   position: 'right',
+  appearance: { ...DEFAULT_APPEARANCE, accessories: [] },
   lang: 'ru',
   privacy_url: null,
   platform: 'custom',
@@ -82,7 +181,6 @@ const METHODOLOGIES = new Set<SalesMethodology>(['consultative', 'spin', 'aida',
 const PERSONAS = new Set<Persona>(['friendly', 'expert', 'business', 'youth', 'premium', 'humorous'])
 const DEPTHS = new Set<DialogDepth>(['quick_lead', 'balanced', 'deep'])
 const INTERVALS = new Set<SummaryInterval>(['daily', 'weekly'])
-const hex = (v: unknown, fallback: string) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : fallback)
 const str = (v: unknown, max = 500): string => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '')
 const oneOf = <T extends string>(v: unknown, set: Set<T>, fallback: T): T => (typeof v === 'string' && set.has(v as T) ? (v as T) : fallback)
 
@@ -112,19 +210,70 @@ function normalizeForbidden(v: unknown, fallback: string[]): string[] {
   return out
 }
 
-export function normalizeConfig(raw: unknown, prev?: unknown): WidgetConfig {
+export function normalizeConfig(raw: unknown, prev?: unknown, options: AppearanceOptions = DEFAULT_APPEARANCE_OPTIONS, defaults?: WidgetAppearance): WidgetConfig {
   const base = { ...DEFAULT_CONFIG, ...(prev && typeof prev === 'object' ? (prev as Partial<WidgetConfig>) : {}) }
+  const seedAppearance: WidgetAppearance = defaults && typeof defaults === 'object' ? defaults : DEFAULT_APPEARANCE
+  const baseAppearance: WidgetAppearance = {
+    ...seedAppearance,
+    ...(base.appearance && typeof base.appearance === 'object' ? base.appearance : {}),
+    accessories: Array.isArray(base.appearance?.accessories) ? [...base.appearance.accessories] : [],
+  }
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const tone = typeof r.tone === 'string' && TONES.has(r.tone) ? (r.tone as WidgetConfig['tone']) : base.tone
   const persistence = r.persistence !== undefined
     ? (Number.isFinite(Number(r.persistence)) ? Math.min(10, Math.max(0, Math.round(Number(r.persistence)))) : base.persistence)
     : base.persistence
+
+  // Наборы из глобальных настроек продукта; пустой набор трактуем как «все известные».
+  const allowed = {
+    mascot: options.mascot?.length ? options.mascot : MASCOT_THEMES,
+    accessories: options.accessories?.length ? options.accessories : MASCOT_ACCESSORIES,
+    accessory_colors: options.accessory_colors?.length ? options.accessory_colors : ACCESSORY_COLORS,
+    chat: options.chat?.length ? options.chat : CHAT_THEMES,
+    positions: options.positions?.length ? options.positions : (['right', 'left'] as WidgetPosition[]),
+  }
+  const one = <T extends string>(v: unknown, set: readonly T[], fallback: T): T =>
+    typeof v === 'string' && (set as readonly string[]).includes(v) ? (v as T) : fallback
+  const fallbackAppearance: WidgetAppearance = {
+    mascot: one(baseAppearance.mascot, allowed.mascot, allowed.mascot[0]),
+    accessories: baseAppearance.accessories.filter((a) => (allowed.accessories as string[]).includes(a)),
+    accessory_color: one(baseAppearance.accessory_color, allowed.accessory_colors, allowed.accessory_colors[0]),
+    chat: one(baseAppearance.chat, allowed.chat, allowed.chat[0]),
+    position: one(baseAppearance.position, allowed.positions, allowed.positions[0]),
+  }
+
+  // Новый формат — appearance{}; старый — accent/position в корне конфига.
+  let appearance = fallbackAppearance
+  if (r.appearance !== undefined) {
+    const a = r.appearance && typeof r.appearance === 'object' ? (r.appearance as Record<string, unknown>) : {}
+    const accessories = Array.isArray(a.accessories)
+      ? Array.from(new Set(a.accessories
+          .filter((x): x is string => typeof x === 'string')
+          .filter((x) => (allowed.accessories as string[]).includes(x))
+          .map((x) => x as MascotAccessory))).slice(0, 3)
+      : fallbackAppearance.accessories
+    appearance = {
+      mascot: one(a.mascot, allowed.mascot, fallbackAppearance.mascot),
+      accessories,
+      accessory_color: one(a.accessory_color, allowed.accessory_colors, fallbackAppearance.accessory_color),
+      chat: one(a.chat, allowed.chat, fallbackAppearance.chat),
+      position: one(a.position, allowed.positions, fallbackAppearance.position),
+    }
+  } else {
+    appearance = {
+      ...fallbackAppearance,
+      chat: r.accent !== undefined ? chatFromAccent(r.accent) : fallbackAppearance.chat,
+      position: r.position !== undefined ? one(r.position, allowed.positions, fallbackAppearance.position) : fallbackAppearance.position,
+    }
+  }
+
   return {
     name: r.name !== undefined ? str(r.name, 80) || DEFAULT_CONFIG.name : base.name,
     greeting: r.greeting !== undefined ? str(r.greeting, 500) || DEFAULT_CONFIG.greeting : base.greeting,
     tone,
-    accent: r.accent !== undefined ? hex(r.accent, base.accent) : base.accent,
-    position: r.position === 'left' ? 'left' : r.position === 'right' ? 'right' : base.position,
+    accent: CHAT_ACCENTS[appearance.chat],
+    position: appearance.position,
+    appearance,
     lang: r.lang === 'en' ? 'en' : r.lang === 'ru' ? 'ru' : base.lang,
     privacy_url: r.privacy_url !== undefined ? normalizeSiteUrl(r.privacy_url) : base.privacy_url ?? null,
     platform: oneOf(r.platform, PLATFORMS, base.platform),
@@ -137,6 +286,56 @@ export function normalizeConfig(raw: unknown, prev?: unknown): WidgetConfig {
       ? (typeof r.custom_prompt === 'string' && r.custom_prompt.trim() ? str(r.custom_prompt, 2000) : null)
       : base.custom_prompt ?? null,
   }
+}
+
+/** Читает глобальные настройки продукта из app_settings; ошибка/пусто → значения по умолчанию. */
+export async function loadProductSettings(db: Db): Promise<ProductSettings> {
+  try {
+    const { data } = await db.from('app_settings').select('value').eq('key', 'sale_agent_product').maybeSingle()
+    return normalizeProductSettings((data as { value?: unknown } | null)?.value)
+  } catch {
+    return DEFAULT_PRODUCT_SETTINGS
+  }
+}
+
+/** Приводит сохранённые глобальные настройки к безопасному виду (только известные значения). */
+export function normalizeProductSettings(raw: unknown): ProductSettings {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const app = r.appearance && typeof r.appearance === 'object' ? (r.appearance as Record<string, unknown>) : {}
+  const list = <T extends string>(v: unknown, known: readonly T[], fallback: T[]): T[] => {
+    if (!Array.isArray(v)) return fallback
+    const out = Array.from(new Set(v.filter((x): x is string => typeof x === 'string').filter((x) => (known as readonly string[]).includes(x)))) as T[]
+    return out.length ? out : fallback
+  }
+  const appearance: AppearanceOptions = {
+    mascot: list(app.mascot, MASCOT_THEMES, MASCOT_THEMES),
+    accessories: list(app.accessories, MASCOT_ACCESSORIES, MASCOT_ACCESSORIES),
+    accessory_colors: list(app.accessory_colors, ACCESSORY_COLORS, ACCESSORY_COLORS),
+    chat: list(app.chat, CHAT_THEMES, CHAT_THEMES),
+    positions: list(app.positions, ['right', 'left'] as WidgetPosition[], ['right', 'left'] as WidgetPosition[]),
+  }
+  const f = r.features && typeof r.features === 'object' ? (r.features as Record<string, unknown>) : {}
+  const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback)
+  const features: ProductFeatures = {
+    voice: flag(f.voice, DEFAULT_FEATURES.voice),
+    lead_form: flag(f.lead_form, DEFAULT_FEATURES.lead_form),
+    site_actions: flag(f.site_actions, DEFAULT_FEATURES.site_actions),
+    proactive: flag(f.proactive, DEFAULT_FEATURES.proactive),
+    summary: flag(f.summary, DEFAULT_FEATURES.summary),
+  }
+  const d = r.defaults && typeof r.defaults === 'object' ? (r.defaults as Record<string, unknown>) : {}
+  const one = <T extends string>(v: unknown, set: readonly T[], fallback: T): T =>
+    typeof v === 'string' && (set as readonly string[]).includes(v) ? (v as T) : fallback
+  const defaults: WidgetAppearance = {
+    mascot: one(d.mascot, appearance.mascot, appearance.mascot[0]),
+    accessories: Array.isArray(d.accessories)
+      ? d.accessories.filter((x): x is string => typeof x === 'string').filter((x) => (appearance.accessories as string[]).includes(x)).slice(0, 3) as MascotAccessory[]
+      : [],
+    accessory_color: one(d.accessory_color, appearance.accessory_colors, appearance.accessory_colors[0]),
+    chat: one(d.chat, appearance.chat, appearance.chat[0]),
+    position: one(d.position, appearance.positions, appearance.positions[0]),
+  }
+  return { appearance, features, defaults }
 }
 
 const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i

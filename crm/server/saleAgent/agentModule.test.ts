@@ -20,13 +20,15 @@ import {
 
 const db0 = {} as never
 
-test('normalizeConfig: дефолты, валидация тона, акцента и языка', () => {
+test('normalizeConfig: дефолты, валидация тона, внешнего вида и языка', () => {
   const cfg = normalizeConfig(null)
   assert.equal(cfg.name, 'AI-агент')
   assert.equal(cfg.tone, 'friendly')
   assert.equal(cfg.lang, 'ru')
   assert.equal(cfg.position, 'right')
-  assert.match(cfg.accent, /^#[0-9a-f]{6}$/i)
+  assert.equal(cfg.appearance.mascot, 'acid')
+  assert.deepEqual(cfg.appearance.accessories, [])
+  assert.equal(cfg.accent, '#d8ff3f')
 
   const bad = normalizeConfig({ tone: 'hacker', accent: 'red', lang: 'de', position: 'top' })
   assert.equal(bad.tone, 'friendly')
@@ -37,10 +39,41 @@ test('normalizeConfig: дефолты, валидация тона, акцент
   const ok = normalizeConfig({ name: '  Помощник  ', tone: 'sales', accent: '#123ABC', lang: 'en', position: 'left', greeting: 'Привет' })
   assert.equal(ok.name, 'Помощник')
   assert.equal(ok.tone, 'sales')
-  assert.equal(ok.accent, '#123abc')
+  // произвольный цвет больше не хранится: неизвестный акцент → тема acid
+  assert.equal(ok.accent, '#d8ff3f')
   assert.equal(ok.lang, 'en')
   assert.equal(ok.position, 'left')
   assert.equal(ok.greeting, 'Привет')
+
+  // старый accent из палитры конвертируется в тему чата
+  const legacy = normalizeConfig({ accent: '#FF5FA8' })
+  assert.equal(legacy.appearance.chat, 'pink')
+  assert.equal(legacy.accent, '#ff5fa8')
+
+  // новый формат: тема чата задаёт акцент, наборы продукта ограничивают выбор
+  const themed = normalizeConfig(
+    { appearance: { mascot: 'violet', accessories: ['scarf', 'glasses', 'scarf'], accessory_color: 'ink', chat: 'violet', position: 'left' } },
+    null,
+    { mascot: ['acid', 'violet'], accessories: ['scarf'], accessory_colors: ['pink', 'ink'], chat: ['acid', 'violet'], positions: ['right', 'left'] },
+  )
+  assert.equal(themed.appearance.mascot, 'violet')
+  assert.deepEqual(themed.appearance.accessories, ['scarf'])
+  assert.equal(themed.appearance.accessory_color, 'ink')
+  assert.equal(themed.appearance.chat, 'violet')
+  assert.equal(themed.accent, '#8b6bff')
+  assert.equal(themed.position, 'left')
+
+  // значение вне предложенного набора отбрасывается в первый допустимый
+  const clamped = normalizeConfig(
+    { appearance: { mascot: 'ink', accessories: ['earrings'], accessory_color: 'paper', chat: 'pink', position: 'left' } },
+    null,
+    { mascot: ['acid'], accessories: ['scarf'], accessory_colors: ['pink'], chat: ['acid'], positions: ['right'] },
+  )
+  assert.equal(clamped.appearance.mascot, 'acid')
+  assert.deepEqual(clamped.appearance.accessories, [])
+  assert.equal(clamped.appearance.accessory_color, 'pink')
+  assert.equal(clamped.appearance.chat, 'acid')
+  assert.equal(clamped.position, 'right')
 })
 
 test('normalizeConfig: предыдущие значения сохраняются, пустые строки — нет', () => {

@@ -3,64 +3,152 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sale AI-агент — демо виджета</title>
+  <title>Sale AI-агент — демо виджета (маскот)</title>
   <style>
     :root { color-scheme: light; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #f5f4ef; color: #0b0b0f; }
-    main { max-width: 720px; margin: 0 auto; padding: 48px 20px 120px; }
+    main { max-width: 780px; margin: 0 auto; padding: 44px 20px 220px; }
     h1 { font-size: 28px; margin: 0 0 8px; }
     p { line-height: 1.55; color: #4b4b52; }
-    .card { background: #fff; border: 1px solid #e6e4dc; border-radius: 16px; padding: 20px; margin: 20px 0; }
+    .card { background: #fff; border: 1px solid #e6e4dc; border-radius: 16px; padding: 20px; margin: 18px 0; }
     label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
-    input { width: 100%; padding: 11px 12px; border: 1px solid #e6e4dc; border-radius: 10px; font-size: 14px; font-family: inherit; }
-    button { margin-top: 12px; padding: 11px 18px; border: 0; border-radius: 10px; background: #d8ff3f; font-weight: 700; font-size: 14px; cursor: pointer; }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid #e6e4dc; border-radius: 10px; font-size: 14px; font-family: inherit; background: #fff; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    button { padding: 11px 18px; border: 0; border-radius: 10px; background: #d8ff3f; font-weight: 700; font-size: 14px; cursor: pointer; }
+    button.ghost { background: #fff; border: 1px solid #e6e4dc; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+    .chips label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; margin: 0; padding: 8px 10px; border: 1px solid #e6e4dc; border-radius: 999px; cursor: pointer; }
+    .chips input { width: auto; }
+    .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #d8d6ca; vertical-align: -2px; margin-right: 6px; }
     code { background: #eceade; padding: 2px 6px; border-radius: 6px; font-size: 13px; }
     .hint { font-size: 13px; color: #6b6b73; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
   </style>
 </head>
 <body>
 <main>
   <h1>Sale AI-агент — демо</h1>
-  <p>Страница для локальной проверки <code>/embed/sale-agent.js</code>. Введите публичный ключ агента
-    (из кабинета ST96 → «Продукты» → «Подключение») и адрес API. Виджет появится в правом нижнем углу.</p>
+  <p>Проверка виджета-маскота <code>/embed/sale-agent.js</code>: темы тела, аксессуары, цвет аксессуаров,
+    тема чата и место. «Демо без ключа» работает на локальном мок-конфиге и мок-ответах.</p>
 
   <div class="card">
-    <label for="key">data-agent-key</label>
-    <input id="key" placeholder="sa_…" autocomplete="off" spellcheck="false" />
-    <label for="host" style="margin-top:14px">data-host (API)</label>
-    <input id="host" value="https://st96.by" autocomplete="off" spellcheck="false" />
-    <button id="run" type="button">Показать виджет</button>
+    <div class="grid">
+      <div>
+        <label for="mascot">Цвет маскота</label>
+        <select id="mascot">
+          <option value="acid">Кислотный (acid)</option>
+          <option value="pink">Розовый (pink)</option>
+          <option value="violet">Фиолетовый (violet)</option>
+          <option value="paper">Светлый (paper)</option>
+          <option value="ink">Чёрный (ink)</option>
+        </select>
+      </div>
+      <div>
+        <label for="accColor">Цвет аксессуаров</label>
+        <select id="accColor">
+          <option value="pink">Розовый</option>
+          <option value="acid">Кислотный</option>
+          <option value="violet">Фиолетовый</option>
+          <option value="paper">Светлый</option>
+          <option value="ink">Чёрный</option>
+        </select>
+      </div>
+      <div>
+        <label for="chat">Цвет чата</label>
+        <select id="chat">
+          <option value="acid">Кислотный</option>
+          <option value="pink">Розовый</option>
+          <option value="violet">Фиолетовый</option>
+          <option value="paper">Светлый</option>
+        </select>
+      </div>
+      <div>
+        <label for="position">Место</label>
+        <select id="position">
+          <option value="right">Справа</option>
+          <option value="left">Слева</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <label>Аксессуары</label>
+      <div class="chips">
+        <label><input type="checkbox" value="scarf" checked /> Шарф</label>
+        <label><input type="checkbox" value="glasses" /> Очки</label>
+        <label><input type="checkbox" value="earrings" /> Серьги</label>
+      </div>
+    </div>
+    <div class="row">
+      <button id="demo" type="button">Демо без ключа</button>
+      <button id="run" class="ghost" type="button">Показать с реальным ключом</button>
+    </div>
     <p class="hint" id="status" style="margin:10px 0 0"></p>
   </div>
 
   <div class="card">
-    <p class="hint" style="margin:0">Проверьте: приветствие, ответ на вопрос, чипы, форму заявки,
-      сообщение при 0 кредитов, закрытие по Esc, мобильный полноэкранный режим (уменьшите окно).</p>
+    <label for="key">data-agent-key</label>
+    <input id="key" placeholder="sa_…" autocomplete="off" spellcheck="false" />
+    <label for="host" style="margin-top:12px">data-host (API)</label>
+    <input id="host" value="https://st96.by" autocomplete="off" spellcheck="false" />
+    <p class="hint" style="margin:10px 0 0">Ключ — из кабинета ST96 → «Продукты» → «Подключение». В демо-режиме ключ не нужен.</p>
   </div>
 </main>
 
 <script>
   (function () {
-    var keyInput = document.getElementById('key');
-    var hostInput = document.getElementById('host');
-    var status = document.getElementById('status');
+    var $ = function (id) { return document.getElementById(id); };
+    var status = $('status');
+    var current = false;
 
-    function run() {
-      var key = (keyInput.value || '').trim();
-      var host = (hostInput.value || '').trim().replace(/\/+$/, '');
+    function selection() {
+      var accessories = [];
+      document.querySelectorAll('.chips input:checked').forEach(function (cb) { accessories.push(cb.value); });
+      return {
+        mascot: $('mascot').value,
+        accessory_color: $('accColor').value,
+        chat: $('chat').value,
+        position: $('position').value,
+        accessories: accessories
+      };
+    }
+
+    function load(useMock) {
+      var key = (useMock ? 'sa_demo00000000' : ($('key').value || '').trim());
+      var host = ($('host').value || '').trim().replace(/\/+$/, '');
       status.textContent = '';
-      if (!/^sa_[a-z0-9]{8,64}$/i.test(key)) {
+      if (!useMock && !/^sa_[a-z0-9]{8,64}$/i.test(key)) {
         status.textContent = 'Ключ должен начинаться с sa_ и содержать 8+ символов.';
         return;
       }
-      var old = document.querySelector('script[data-agent-key]');
-      if (old) old.remove();
-      if (window.__st96SaleAgent) {
+      if (current && window.__st96SaleAgent) {
         try { window.__st96SaleAgent.close(); } catch (e) { /* noop */ }
         delete window.__st96SaleAgent;
       }
       var hostEl = document.querySelector('[data-st96-sale-agent]');
       if (hostEl) hostEl.remove();
+      window.__st96SaleAgentMock = null;
+
+      if (useMock) {
+        var a = selection();
+        window.__st96SaleAgentMock = {
+          ok: true,
+          status: 'active',
+          agent: {
+            name: 'AI-агент ST96',
+            greeting: 'Привет! Я AI-агент студии ST96. Помогу подобрать услугу или продукт — спросите что угодно.',
+            accent: '#d8ff3f',
+            appearance: { mascot: a.mascot, accessories: a.accessories, accessory_color: a.accessory_color, chat: a.chat, position: a.position },
+            lang: 'ru',
+            chips: ['Что вы делаете?', 'Сколько стоит?', 'Сроки', 'Связаться'],
+            privacy_url: 'https://st96.by/privacy',
+            tone: 'friendly'
+          },
+          features: { voice: true, lead_form: true, site_actions: true, proactive: false, summary: true },
+          credits_left: 99,
+          credits_per_message: 1,
+          demoReply: 'Это демо-ответ. На реальном сайте здесь будет ответ агента по базе знаний клиента.'
+        };
+      }
 
       var s = document.createElement('script');
       s.src = '/embed/sale-agent.js';
@@ -68,19 +156,36 @@
       s.setAttribute('data-agent-key', key);
       if (host) s.setAttribute('data-host', host);
       s.setAttribute('data-lang', 'ru');
-      status.textContent = 'Скрипт загружен. Откройте пузырь в правом нижнем углу.';
+      s.onload = function () {
+        current = true;
+        try { localStorage.removeItem('st96_sa_conv_' + key); } catch (e) { /* noop */ }
+        status.textContent = useMock ? 'Демо-виджет загружен (мок-конфиг).' : 'Скрипт загружен. Откройте маскота.';
+        if (useMock) {
+          setTimeout(function () { if (window.__st96SaleAgent) window.__st96SaleAgent.open(); }, 300);
+        }
+      };
       document.body.appendChild(s);
-      try {
-        localStorage.removeItem('st96_sa_conv_' + key);
-      } catch (e) { /* noop */ }
     }
 
-    document.getElementById('run').addEventListener('click', run);
-    var prefill = new URLSearchParams(location.search).get('key');
-    if (prefill) {
-      keyInput.value = prefill;
-      run();
+    function apply() {
+      if (!current || !window.__st96SaleAgent || !window.__st96SaleAgent.appearance) return;
+      var a = selection();
+      window.__st96SaleAgent.appearance(a);
     }
+
+    ['mascot', 'accColor', 'chat', 'position'].forEach(function (id) {
+      $(id).addEventListener('change', apply);
+    });
+    document.querySelectorAll('.chips input').forEach(function (cb) {
+      cb.addEventListener('change', apply);
+    });
+
+    $('demo').addEventListener('click', function () { load(true); });
+    $('run').addEventListener('click', function () { load(false); });
+
+    var params = new URLSearchParams(location.search);
+    if (params.get('key')) $('key').value = params.get('key');
+    if (params.get('demo') === '1') load(true);
   })();
 </script>
 </body>

@@ -173,3 +173,37 @@
 Папка `brand/` (отдельный подпроект печати: `avatar/` и `design-is-2026-10-14/` в git, тяжёлые `print/` визитки и флаеры ~45 МБ и `screens-b-leasing/` скриншоты ~20 МБ не в git) не относится к сайту и платформе. Файлы `.env*` не в репозитории.
 
 Remotion-исходник ролика «Продюсирование» лежит в `~/work/vprojects/st96-producing-video` (не в git сайта); в репозиторий попадают только готовые `site/public/video/producing/*.mp4|jpg`. Перерендер: `cd ~/work/vprojects/st96-producing-video && npx remotion render ProducingRu|ProducingEn out/….mp4`, затем скопировать в `site/public/video/producing/`.
+
+## Панель продукта Sale AI-агента и маскот-виджет (2026-12-07, локально, не выложено)
+
+Сделано и проверено локально; на прод НЕ выложено (нужен апрув владельца на static + panel).
+
+- **Виджет клиента = маскот.** `site/public/embed/sale-agent.js` переписан: inline-SVG маскот
+  (5 тем тела, аксессуары шарф/очки/серьги, цвет аксессуаров), панель чата в 4 темах,
+  место справа/слева, мобильный полноэкранный режим, чипсы, заявка, микрофон/озвучивание
+  по `features`, демо-режим `?demo=1` и переключатели в `embed/demo.html`. Старое
+  поведение API (`/api/sa` config/chat/lead/event, коды ошибок, localStorage) сохранено.
+- **Внешний вид в кабинете:** новая вкладка «Внешний вид» (`AppearanceTab.tsx`) — превью
+  маскота и мини-чата, выбор только из `product.appearance_options`; свободный цвет
+  `accent` из «Базы знаний» убран. Типы/переводы RU+EN обновлены.
+- **Сервер:** `config.appearance`, `DEFAULT_PRODUCT_SETTINGS` / `normalizeProductSettings` /
+  `loadProductSettings` (`crm/server/saleAgent/settings.ts`), `app_settings.sale_agent_product`,
+  публичный config отдаёт `agent.appearance` + `features`, кабинет — `appearance_options`.
+  В `sale_agent_messages.meta` пишутся `model` и `tokens` (для панели).
+- **Панель (Rust):** `panel/` — axum + maud + sqlx/Postgres, вход Supabase GoTrue → `crm.admins`,
+  HMAC-cookie, CSRF, `PANEL_BASE`. Экраны: дашборд (сводка, фильтры, подсветка ≤7 дней
+  оранжевым / ≤3 красным, кредиты, модели, вкл/выкл), карточка агента (период, кредиты,
+  внешний вид, настройки read-only, функции, доставка без секретов, расход по дням, модели,
+  ошибки), настройки продукта. Тесты 16, smoke 29/29 на временном агенте с очисткой.
+  Скриншоты — `panel/docs/screenshots/`.
+- **Прод-строка `crm.app_settings.sale_agent_product` создана** (значения = дефолты) —
+  сервер теперь читает её при каждом конфиге; без строки работали бы те же дефолты.
+- **Выкладка:** `panel/deploy/install.sh` (+ systemd unit, nginx snippet) — только после
+  подтверждения. Static: `bash scripts/deploy-static.sh`. Перед этим прогнать
+  `npm run test:server`, `npm run build`, `cd panel && cargo test`.
+- **Проверено локально:** `npx tsc -b` = 0, `npm run test:server` = 348 pass, `npm run build` = ok,
+  панель `cargo test` 16 pass + smoke 29/29, виджет — скриншоты 5 тем/аксессуаров и мобильного
+  (`.dsh/smoke/embed-*.png`), конфиг реального агента грузится, консольных ошибок нет.
+- **Не сделано:** панель не выложена; вход в панель с реальным паролем владельца не проверен
+  (нет пароля); React-виджет самого st96.by не переведён на общий `appearance` (он эталон);
+  в embed нет формы «свой промпт»/настроек тона для посетителя (это в кабинете).

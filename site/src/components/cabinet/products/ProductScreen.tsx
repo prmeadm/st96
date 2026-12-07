@@ -6,6 +6,7 @@ import type { CabinetProductDetail } from '../../../../../crm/shared/saleAgent'
 import type { ProductCtx, ProductSubTab } from './types'
 import { packageLabel, statusLabel, statusHint, statusTone } from './util'
 import SettingsTab from './SettingsTab'
+import AppearanceTab from './AppearanceTab'
 import IntegrationTab from './IntegrationTab'
 import BillingTab from './BillingTab'
 import SupportTab from './SupportTab'
@@ -44,6 +45,7 @@ export default function ProductScreen({ product, ctx, initialSub = 'settings' }:
 
   const tabs: { key: ProductSubTab; label: string }[] = [
     { key: 'settings', label: t.tabs.settings },
+    { key: 'appearance', label: t.tabs.appearance },
     { key: 'integration', label: t.tabs.integration },
     { key: 'billing', label: t.tabs.billing },
     { key: 'support', label: t.tabs.support },
@@ -119,6 +121,7 @@ export default function ProductScreen({ product, ctx, initialSub = 'settings' }:
       </nav>
 
       {sub === 'settings' && <SettingsTab product={product} ctx={ctx} />}
+      {sub === 'appearance' && <AppearanceTab product={product} ctx={ctx} />}
       {sub === 'integration' && <IntegrationTab product={product} ctx={ctx} />}
       {sub === 'billing' && <BillingTab product={product} ctx={ctx} />}
       {sub === 'support' && <SupportTab product={product} ctx={ctx} />}

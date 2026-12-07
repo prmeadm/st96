@@ -61,12 +61,43 @@ export type SalesMethodology =
 export type Persona = 'friendly' | 'expert' | 'business' | 'youth' | 'premium' | 'humorous'
 export type DialogDepth = 'quick_lead' | 'balanced' | 'deep'
 
+export type MascotTheme = 'acid' | 'pink' | 'violet' | 'paper' | 'ink'
+export type MascotAccessory = 'scarf' | 'glasses' | 'earrings'
+export type AccessoryColor = 'pink' | 'acid' | 'violet' | 'paper' | 'ink'
+export type ChatTheme = 'acid' | 'pink' | 'violet' | 'paper'
+
+export type WidgetAppearance = {
+  mascot: MascotTheme
+  accessories: MascotAccessory[]
+  accessory_color: AccessoryColor
+  chat: ChatTheme
+  position: 'right' | 'left'
+}
+
+export type AppearanceOptions = {
+  mascot: MascotTheme[]
+  accessories: MascotAccessory[]
+  accessory_colors: AccessoryColor[]
+  chat: ChatTheme[]
+  positions: ('right' | 'left')[]
+}
+
+export type ProductFeatures = {
+  voice: boolean
+  lead_form: boolean
+  site_actions: boolean
+  proactive: boolean
+  summary: boolean
+}
+
 export type AgentWidgetConfig = {
   name: string
   greeting: string
   tone: 'friendly' | 'expert' | 'concise' | 'sales'
+  /** Акцент чата: вычисляется сервером из appearance.chat. */
   accent: string
   position: 'right' | 'left'
+  appearance: WidgetAppearance
   lang: 'ru' | 'en'
   privacy_url: string | null
   platform: Platform
@@ -90,6 +121,10 @@ export type CabinetProductDetail = CabinetProduct & {
   public_key: string
   embed_snippet: string
   config: AgentWidgetConfig
+  /** Наборы внешнего вида из глобальных настроек продукта (правит админ-панель). */
+  appearance_options: AppearanceOptions
+  /** Включённые функции продукта (глобально, клиент не выключает). */
+  features: ProductFeatures
   install: AgentInstall
   knowledge_text: string
   delivery: AgentDelivery

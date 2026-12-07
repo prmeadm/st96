@@ -51,10 +51,6 @@ export default function KnowledgeTab({ product, ctx }: Props) {
       setError(t.nameRequired)
       return
     }
-    if (!/^#[0-9a-fA-F]{6}$/.test(config.accent)) {
-      setError(t.accentInvalid)
-      return
-    }
     const privacy = (config.privacy_url ?? '').trim()
     if (privacy && !/^https:\/\/[^\s]+\.[^\s]+/.test(privacy)) {
       setError(t.privacyUrlInvalid)
@@ -72,8 +68,6 @@ export default function KnowledgeTab({ product, ctx }: Props) {
             name: config.name,
             greeting: config.greeting,
             tone: config.tone,
-            accent: config.accent,
-            position: config.position,
             lang: config.lang,
             privacy_url: config.privacy_url ?? '',
           },
@@ -159,25 +153,6 @@ export default function KnowledgeTab({ product, ctx }: Props) {
               onChange={(e) => patch('greeting', e.target.value)}
               className={inputClass + ' mt-1 resize-y'}
             />
-          </label>
-          <label className={labelClass}>
-            {t.widgetAccent}
-            <span className="mt-1 flex items-center gap-2">
-              <input
-                type="color"
-                value={/^#[0-9a-fA-F]{6}$/.test(config.accent) ? config.accent : '#d8ff3f'}
-                onChange={(e) => patch('accent', e.target.value)}
-                className="h-11 w-14 cursor-pointer rounded-xl border border-ink-line bg-ink p-1"
-              />
-              <input value={config.accent} maxLength={7} onChange={(e) => patch('accent', e.target.value)} className={inputClass} />
-            </span>
-          </label>
-          <label className={labelClass}>
-            {t.widgetPosition}
-            <select value={config.position} onChange={(e) => patch('position', e.target.value as AgentWidgetConfig['position'])} className={inputClass + ' mt-1'}>
-              <option value="right">{t.positionRight}</option>
-              <option value="left">{t.positionLeft}</option>
-            </select>
           </label>
           <label className={labelClass}>
             {t.widgetLang}

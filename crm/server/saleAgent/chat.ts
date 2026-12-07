@@ -11,6 +11,7 @@ import { buildChips, buildSystemPrompt, buildTranscript, loadKnowledge } from '.
 import {
   activeAgentPeriod,
   DEFAULT_CONFIG,
+  loadProductSettings,
   normalizeConfig,
   normalizeDelivery,
   normalizeLimits,
@@ -63,7 +64,8 @@ function langOf(agent: PublicAgent): 'ru' | 'en' {
 
 /** Данные для инициализации виджета: тема, статус, остаток кредитов. */
 export async function publicConfig(db: Db, agent: PublicAgent): Promise<Record<string, unknown>> {
-  const cfg = normalizeConfig(agent.config, null)
+  const product = await loadProductSettings(db)
+  const cfg = normalizeConfig(agent.config, null, product.appearance, product.defaults)
   const period = await activeAgentPeriod(db, agent.project_id)
   const balance = await getBalance(db, agent.id).catch(() => null)
   const knowledge = await loadKnowledge(db, agent.id)
@@ -78,11 +80,13 @@ export async function publicConfig(db: Db, agent: PublicAgent): Promise<Record<s
       greeting: cfg.greeting,
       accent: cfg.accent,
       position: cfg.position,
+      appearance: cfg.appearance,
       lang: cfg.lang,
       chips: buildChips(knowledge, cfg.lang),
       privacy_url: cfg.privacy_url,
       tone: cfg.tone,
     },
+    features: product.features,
     credits_left: balance?.total_left ?? 0,
     credits_per_message: limits.credits_per_message,
   }
@@ -220,13 +224,14 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
 
   let raw = ''
   let tokens = 0
+  let model = ''
   try {
     const llm = openAiCompatible({
       apiKey,
       ...(env('LLM_BASE_URL') ? { baseUrl: env('LLM_BASE_URL') as string } : {}),
       ...(env('LLM_MODEL') ? { model: env('LLM_MODEL') as string } : {}),
       deadlineMs: 20_000,
-      onUsage: (u) => { tokens = u.total_tokens },
+      onUsage: (u) => { tokens = u.total_tokens; model = u.model },
     })
     raw = await llm({ system, user, feature: 'sale_agent' })
   } catch (e) {
@@ -258,7 +263,7 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
     return err('insufficient_credits', 402, 'Закончились кредиты')
   }
 
-  await saveMessage(db, conv.id, 'assistant', reply, { chips, lead_prompt: leadPrompt })
+  await saveMessage(db, conv.id, 'assistant', reply, { chips, lead_prompt: leadPrompt, model: model || null, tokens })
   try {
     await db.from('sale_agent_conversations').update({
       messages_count: conv.messages_count + 2,
