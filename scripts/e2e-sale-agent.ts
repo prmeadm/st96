@@ -91,6 +91,7 @@ const created = {
   userId: null as string | null,
   orderId: null as string | null,
   periodId: null as string | null,
+  supportPeriodId: null as string | null,
   agentId: null as string | null,
   trialClientId: null as string | null,
   trialProjectId: null as string | null,
@@ -114,6 +115,7 @@ async function cleanup(): Promise<void> {
     ['offer_acceptances', () => (created.orderId ? admin.from('offer_acceptances').delete().eq('order_id', created.orderId) : null)],
     ['orders', () => (created.orderId ? admin.from('orders').delete().eq('id', created.orderId) : null)],
     ['cart_items', () => (created.clientId ? admin.from('cart_items').delete().eq('client_id', created.clientId) : null)],
+    ['support package_periods', () => (created.supportPeriodId ? admin.from('package_periods').delete().eq('id', created.supportPeriodId) : null)],
     ['client_projects', () => (created.projectId ? admin.from('client_projects').delete().eq('id', created.projectId) : null)],
     ['client_accounts', () => (created.userId ? admin.from('client_accounts').delete().eq('user_id', created.userId) : null)],
     ['clients', () => (created.clientId ? admin.from('clients').delete().eq('id', created.clientId) : null)],
@@ -215,6 +217,37 @@ async function main(): Promise<void> {
     .eq('project_id', created.projectId)
     .maybeSingle()
   check(periodRow.data?.credits_limit === 1000, 'лимит периода = 1000 кредитов пакета agent-basic', periodRow.data)
+
+  // Модули кабинета: у проекта есть и поддержка, и агент — видно оба продукта.
+  const supportPkg = await admin.from('packages').select('id, credits').eq('kind', 'support').limit(1).maybeSingle()
+  let supportPeriodId: string | null = null
+  if (supportPkg.data?.id) {
+    const sp = await admin
+      .from('package_periods')
+      .insert({
+        project_id: created.projectId,
+        package_id: supportPkg.data.id,
+        status: 'active',
+        period_start: new Date().toISOString(),
+        period_end: new Date(Date.now() + 20 * 86400_000).toISOString(),
+        credits_limit: supportPkg.data.credits ?? 1000,
+        credits_used: 0,
+      })
+      .select('id')
+      .single()
+    if (sp.error) throw new Error(`package_periods(support): ${sp.error.message}`)
+    supportPeriodId = sp.data.id
+    created.supportPeriodId = supportPeriodId
+  }
+  const modulesRes = await cabinet('modules', { token })
+  const mods = (modulesRes.json.modules as Any[]) || []
+  const agentMod = mods.find((m) => m.product_type === 'sale_agent' && m.project_id === created.projectId)
+  const supportMod = mods.find((m) => m.product_type === 'support' && m.project_id === created.projectId)
+  check(modulesRes.status === 200, 'список модулей отвечает', modulesRes.json)
+  check(!!agentMod, 'в «Моих покупках» есть модуль Sale AI-агента рядом с поддержкой', mods.map((m) => m.product_type))
+  check(!!supportMod, 'модуль поддержки не подменился агентом', mods.map((m) => m.product_type))
+  check(agentMod?.credits?.period_left === 1000, 'у модуля агента свои кредиты', agentMod?.credits)
+  check(supportMod?.credits?.period_left === (supportPkg.data?.credits ?? 1000), 'у модуля поддержки свои кредиты', supportMod?.credits)
 
   // ── 4. Агент появился в «Моих покупках» (ленивый провижининг) ─────────────
   console.log('\n== 4. Продукт в кабинете')

@@ -173,12 +173,7 @@ export async function buildModules(db: Db, clientId: string): Promise<CabinetMod
     topupLeft: number
     paused: boolean
   }
-  const entry = (project: ProjectRow): Entry => {
-    const projectPeriods = periods.filter((p) => p.project_id === project.id)
-    const period =
-      projectPeriods.find((p) => p.status === 'active' && (!p.period_end || new Date(p.period_end).getTime() >= nowTs)) ??
-      projectPeriods[0] ??
-      null
+  const makeEntry = (project: ProjectRow, period: PeriodRow | null): Entry => {
     const pkgId = period?.package_id || project.package_id || null
     const periodCredits = period
       ? Math.max(0, Number(period.credits_limit ?? 0) - Number(period.credits_used ?? 0))
@@ -187,6 +182,11 @@ export async function buildModules(db: Db, clientId: string): Promise<CabinetMod
     const paused = project.settings?.paused === true
     return { period, pkgId, periodCredits, topupLeft, paused }
   }
+  // Лучший период из однотипных: действующий, иначе самый поздний (список уже отсортирован по period_end).
+  const bestPeriod = (list: PeriodRow[]): PeriodRow | null =>
+    list.find((p) => p.status === 'active' && (!p.period_end || new Date(p.period_end).getTime() >= nowTs)) ??
+    list[0] ??
+    null
   const toModuleProject = (project: ProjectRow, e: Entry): ModuleProject => ({
     id: project.id,
     title: project.title,
@@ -197,29 +197,42 @@ export async function buildModules(db: Db, clientId: string): Promise<CabinetMod
   })
 
   // Группировка активных проектов по пакету (или «только кредиты»).
-  const pkgGroups = new Map<string, ProjectRow[]>()
+  // У одного проекта бывает несколько продуктов: пакет поддержки и пакет Sale AI-агента и т. п.,
+  // у каждого свой период, поэтому модуль строится по паре «проект + пакет», а не по проекту целиком.
+  const pkgGroups = new Map<string, { project: ProjectRow; entry: Entry }[]>()
   const entryByProject = new Map<string, Entry>()
   const topupOnly: ProjectRow[] = []
   for (const project of projects) {
     if (project.status !== 'active') continue
-    const e = entry(project)
-    entryByProject.set(project.id, e)
-    if (e.pkgId && (packages.get(e.pkgId) || e.period)) {
-      pkgGroups.set(e.pkgId, [...(pkgGroups.get(e.pkgId) ?? []), project])
-    } else if (e.topupLeft > 0) {
-      topupOnly.push(project)
+    const projectPeriods = periods.filter((p) => p.project_id === project.id)
+    const mainEntry = makeEntry(project, bestPeriod(projectPeriods))
+    entryByProject.set(project.id, mainEntry)
+
+    const periodsByPkg = new Map<string, PeriodRow[]>()
+    for (const p of projectPeriods) {
+      const key = p.package_id ?? ''
+      periodsByPkg.set(key, [...(periodsByPkg.get(key) ?? []), p])
     }
+    let grouped = false
+    for (const [key, list] of periodsByPkg) {
+      const pkgId = key || project.package_id || null
+      const period = bestPeriod(list)
+      if (!pkgId || !(packages.get(pkgId) || period)) continue
+      pkgGroups.set(pkgId, [...(pkgGroups.get(pkgId) ?? []), { project, entry: makeEntry(project, period) }])
+      grouped = true
+    }
+    if (!grouped && mainEntry.topupLeft > 0) topupOnly.push(project)
   }
 
   const modules: CabinetModule[] = []
 
-  for (const [pkgId, projs] of pkgGroups) {
+  for (const [pkgId, rows] of pkgGroups) {
     const pkg = packages.get(pkgId)
-    const mp = projs.map((p) => toModuleProject(p, entryByProject.get(p.id)!))
-    const primary = projs[0]
-    const primaryE = entryByProject.get(primary.id)!
-    const periodLeft = projs.reduce((s, p) => s + entryByProject.get(p.id)!.periodCredits, 0)
-    const topupLeftSum = projs.reduce((s, p) => s + entryByProject.get(p.id)!.topupLeft, 0)
+    const mp = rows.map((r) => toModuleProject(r.project, r.entry))
+    const primary = rows[0].project
+    const primaryE = rows[0].entry
+    const periodLeft = rows.reduce((s, r) => s + r.entry.periodCredits, 0)
+    const topupLeftSum = rows.reduce((s, r) => s + r.entry.topupLeft, 0)
     modules.push({
       module_id: 'pkg:' + pkgId,
       product_type: productTypeOf(pkg?.kind),
@@ -239,7 +252,7 @@ export async function buildModules(db: Db, clientId: string): Promise<CabinetMod
         included: Number(pkg?.credits ?? 0),
         period_end: primaryE.period?.period_end ?? null,
       },
-      documents: dedupDocs(projs.map((p) => docsByProject.get(p.id) ?? [])),
+      documents: dedupDocs(rows.map((r) => docsByProject.get(r.project.id) ?? [])),
       stats: {},
     })
   }
