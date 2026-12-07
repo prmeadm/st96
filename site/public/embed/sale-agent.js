@@ -153,7 +153,7 @@
     '.sa-product-title{font-size:13.5px;font-weight:700;line-height:1.35}',
     '.sa-product-price{margin-top:3px;font-size:13px;color:var(--sa-mute)}',
     '.sa-product-actions{display:flex;gap:8px;margin-top:10px}',
-    '.sa-product-actions .sa-btn{flex:1;padding:8px 10px;font-size:12.5px;white-space:nowrap}',
+    '.sa-product-actions .sa-btn{flex:1;min-width:0;padding:8px 10px;font-size:12.5px;line-height:1.25;text-align:center;white-space:normal;overflow-wrap:anywhere}',
     '.sa-added{align-self:flex-start;font-size:12px;color:var(--sa-mute);padding:0 4px}',
     '.sa-typing{align-self:flex-start;display:flex;gap:4px;padding:12px 14px;background:var(--sa-soft);border:1px solid var(--sa-line);border-radius:14px;border-bottom-left-radius:5px}',
     '.sa-typing i{width:6px;height:6px;border-radius:50%;background:var(--sa-mute);animation:sa-b 1s infinite ease-in-out}',
