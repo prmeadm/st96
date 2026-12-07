@@ -220,6 +220,17 @@ function jsonLdItems(html: string, base: URL): CatalogItem[] {
         const price = num(o.price ?? offers?.price ?? offers?.lowPrice)
         const url = typeof o.url === 'string' ? o.url : (typeof offers?.url === 'string' ? offers.url : '')
         const name = clip(o.name, 300)
+        const attrs: Record<string, string> = {}
+        if (Array.isArray(o.additionalProperty)) {
+          for (const prop of o.additionalProperty.slice(0, 12)) {
+            if (prop && typeof prop === 'object') {
+              const p = prop as Record<string, unknown>
+              const key = clip(p.name, 60)
+              const val = typeof p.value === 'string' || typeof p.value === 'number' ? clip(String(p.value), 80) : ''
+              if (key && val) attrs[key] = val
+            }
+          }
+        }
         if (name) {
           out.push({
             external_id: 'site:' + (url || name),
@@ -232,7 +243,7 @@ function jsonLdItems(html: string, base: URL): CatalogItem[] {
             availability: clip(offers?.availability ?? o.availability, 80).replace(/^https:\/\/schema\.org\//, '') || null,
             category: clip(o.category, 120) || null,
             image_url: typeof o.image === 'string' ? new URL(o.image, base).toString() : null,
-            attrs: {},
+            attrs,
           })
         }
       }

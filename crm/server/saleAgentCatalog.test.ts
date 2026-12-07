@@ -120,3 +120,24 @@ test('actions: не больше двух и только объекты', () =>
   )
   assert.equal(out.length, 2)
 })
+
+test('catalog: JSON-LD additionalProperty попадает в параметры', async () => {
+  const { crawlSite } = await import('./saleAgent/catalog.js')
+  const html = `<html><head><script type="application/ld+json">${JSON.stringify({
+    '@type': 'Product', name: 'Куртка', url: 'https://shop.by/p/3',
+    additionalProperty: [{ '@type': 'PropertyValue', name: 'Размер', value: '42' }],
+  })}</script></head></html>`
+  const realFetch = globalThis.fetch
+  globalThis.fetch = (async (input: any) => {
+    const url = String(input)
+    const body = url.includes('sitemap') ? '<urlset><url><loc>https://shop.by/p/3</loc></url></urlset>' : html
+    return new Response(body, { status: 200, headers: { 'content-type': 'text/html' } })
+  }) as any
+  try {
+    const items = await crawlSite('https://shop.by', { mode: 'site', site: { max_pages: 5, include_services: false }, feed: { url: null, format: 'yml' } } as any)
+    assert.equal(items.length, 1)
+    assert.equal(items[0].attrs['Размер'], '42')
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})
