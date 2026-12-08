@@ -131,9 +131,11 @@ html {
   html {
     scroll-behavior: auto;
   }
-  *,
-  *::before,
-  *::after {
+  /* Маскот AI-агента (классы m96-*) исключаем: он должен моргать и следить
+     за курсором всегда, единообразно на сайте и на клиентских сайтах. */
+  *:not([class*="m96-"]),
+  *:not([class*="m96-"])::before,
+  *:not([class*="m96-"])::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

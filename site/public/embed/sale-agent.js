@@ -233,7 +233,7 @@
     '.m96-talk{animation:m96-talk .32s ease-in-out infinite;transform-box:fill-box;transform-origin:center}',
     '@keyframes m96-talk{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}',
     '.sa-mascot-svg{overflow:visible}',
-    '@media (min-width:640px){.sa-launcher{width:200px;height:200px}.sa-panel{bottom:212px}.sa-flash{bottom:226px}.sa-root[data-pos="right"]{right:20px;bottom:6px}.sa-root[data-pos="left"]{left:20px;bottom:6px}}',
+    '@media (min-width:640px){.sa-launcher{width:160px;height:160px}.sa-panel{bottom:172px}.sa-flash{bottom:186px}.sa-root[data-pos="right"]{right:20px;bottom:6px}.sa-root[data-pos="left"]{left:20px;bottom:6px}}',
     '@media (max-width:520px){.sa-root[data-pos="right"],.sa-root[data-pos="left"]{right:0;left:0;bottom:0}.sa-panel{position:fixed;left:8px;right:8px;bottom:8px;top:auto;width:auto;height:44dvh;max-height:calc(100dvh - 1rem);border-radius:18px;border:1px solid var(--sa-line);box-shadow:0 24px 70px rgba(0,0,0,.3)}.sa-root[data-lead="1"] .sa-panel{height:76dvh}.sa-flash{right:8px;left:auto;bottom:140px}.sa-root[data-pos="left"] .sa-flash{left:8px;right:auto}.sa-root[data-pos="right"] .sa-launcher{position:fixed;right:4px;bottom:8px;width:122px;height:122px}.sa-root[data-pos="left"] .sa-launcher{position:fixed;left:4px;bottom:8px;width:122px;height:122px}}',
     '@media (prefers-reduced-motion:reduce){.sa-panel,.sa-launcher{transition:none}.sa-log{scroll-behavior:auto}.sa-typing i{animation:none;opacity:.6}}',
   ].join('\n');
@@ -755,9 +755,10 @@
     if (!gazeRaf) gazeRaf = window.requestAnimationFrame(gazeMove);
   }
 
-  var reduceMotion = false;
-  try { reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* нет matchMedia */ }
-  if (!reduceMotion && window.requestAnimationFrame && window.addEventListener) {
+  // Маскот следит за курсором всегда: слежение — лёгкий сдвиг зрачков,
+  // его не отключаем через prefers-reduced-motion, чтобы поведение было
+  // единым на сайте и на клиентских сайтах.
+  if (window.requestAnimationFrame && window.addEventListener) {
     window.addEventListener('pointermove', onGazePointer, { passive: true });
     window.addEventListener('pointercancel', gazeReset, { passive: true });
     window.addEventListener('blur', gazeReset);

@@ -862,7 +862,7 @@ export default function SaleWidget() {
             mood={mood}
             interactive
             sparkles
-            className="relative block h-[122px] w-[122px] drop-shadow-[0_26px_50px_rgba(0,0,0,0.7)] sm:h-[200px] sm:w-[200px]"
+            className="relative block h-[122px] w-[122px] drop-shadow-[0_26px_50px_rgba(0,0,0,0.7)] sm:h-[160px] sm:w-[160px]"
           />
         </span>
       </button>
@@ -877,7 +877,7 @@ export default function SaleWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 460, damping: 34 }}
-            className="fixed right-2 bottom-[136px] z-[79] max-w-[min(300px,calc(100vw-1rem))] rounded-2xl border border-acid/40 bg-ink-soft/95 px-3 py-2 text-left text-[12px] leading-snug text-paper shadow-xl backdrop-blur sm:right-4 sm:bottom-[218px]"
+            className="fixed right-2 bottom-[136px] z-[79] max-w-[min(300px,calc(100vw-1rem))] rounded-2xl border border-acid/40 bg-ink-soft/95 px-3 py-2 text-left text-[12px] leading-snug text-paper shadow-xl backdrop-blur sm:right-4 sm:bottom-[178px]"
           >
             <span className="text-acid">→ </span>
             {flash}
@@ -910,7 +910,7 @@ export default function SaleWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.985 }}
             transition={{ type: "spring", stiffness: 420, damping: 34 }}
-            className="fixed right-5 bottom-[222px] z-[80] flex h-[min(660px,calc(100vh-300px))] w-[408px] flex-col overflow-hidden rounded-[26px] border border-ink-line bg-ink-soft shadow-2xl"
+            className="fixed right-5 bottom-[182px] z-[80] flex h-[min(660px,calc(100vh-300px))] w-[408px] flex-col overflow-hidden rounded-[26px] border border-ink-line bg-ink-soft shadow-2xl"
           >
             {header(false)}
             {settings ? settingsPanel() : view === "lead" ? leadPanel() : chatBody(false)}

@@ -84,7 +84,6 @@ const STYLES = `
 .m96-sp{fill:#D8FF3F;stroke:rgba(20,21,14,.3);stroke-width:.8;paint-order:stroke;animation:m96-twinkle 3.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 .m96-sp2{animation-delay:.9s}.m96-sp3{animation-delay:1.8s}
 @keyframes m96-twinkle{0%,100%{opacity:.12;transform:scale(.5)}50%{opacity:.95;transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.m96-bob,.m96-breathe,.m96-shadow,.m96-look,.m96-eyes,.m96-talk,.m96-root{animation:none!important;transition:none!important}.m96-gaze{transition:none}}
 `
 
 function Eyes({ expr, theme }: { expr: Expr; theme: MascotTheme }) {
@@ -230,27 +229,37 @@ export default function Mascot({
   useEffect(() => {
     if (!interactive || typeof window === 'undefined') return
     let raf = 0
-    let idle = 0
+    const reset = () => setGaze({ x: 0, y: 0 })
     const onMove = (e: PointerEvent) => {
       const el = svgRef.current
       if (!el) return
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
         const r = el.getBoundingClientRect()
+        if (!r.width || !r.height) return
+        // Следит за курсором в радиусе 100px от маскота — единое поведение
+        // с виджетом на клиентских сайтах.
+        const ox = Math.max(r.left - e.clientX, 0, e.clientX - r.right)
+        const oy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)
+        if (Math.hypot(ox, oy) > 100) {
+          setGaze({ x: 0, y: 0 })
+          return
+        }
         const dx = e.clientX - (r.left + r.width / 2)
         const dy = e.clientY - (r.top + r.height / 2)
         const d = Math.hypot(dx, dy) || 1
         const k = Math.min(7, d / 16)
         setGaze({ x: (dx / d) * k, y: (dy / d) * (k * 0.8) })
       })
-      window.clearTimeout(idle)
-      idle = window.setTimeout(() => setGaze({ x: 0, y: 0 }), 900)
     }
     window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('pointercancel', reset, { passive: true })
+    window.addEventListener('blur', reset)
     return () => {
       window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointercancel', reset)
+      window.removeEventListener('blur', reset)
       cancelAnimationFrame(raf)
-      window.clearTimeout(idle)
     }
   }, [interactive])
 
@@ -267,7 +276,6 @@ export default function Mascot({
       onPointerLeave={() => {
         if (!interactive) return
         setHover(false)
-        setGaze({ x: 0, y: 0 })
       }}
       onPointerDown={() => {
         if (!interactive) return
