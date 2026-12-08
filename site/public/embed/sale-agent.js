@@ -204,7 +204,7 @@
     '.sa-voice:focus-visible{outline:2px solid var(--sa-ink);outline-offset:2px}',
     '.sa-voice svg{width:17px;height:17px}',
     '.sa-voice.is-on{color:var(--sa-accent)}',
-    '.sa-foot{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 16px 8px;font-size:10.5px;color:var(--sa-mute);text-align:center}',
+    '.sa-foot{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 16px 8px;font-size:10.5px;color:var(--sa-mute);text-align:center}',
     '.sa-foot a{color:var(--sa-mute)}',
     '.sa-made{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--sa-mute);line-height:1}',
     '.sa-made:hover .sa-made-text{text-decoration:underline}',
