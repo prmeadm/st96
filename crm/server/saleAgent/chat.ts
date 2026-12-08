@@ -430,7 +430,7 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
   const system = buildSystemPrompt(agent, promptKnowledge) +
     actionsPrompt(actionsAllowed, anchors, knowledge, cfg.lang, products) +
     '\n\nФормат ответа — СТРОГО валидный JSON: {"reply": "текст ответа", "chips": ["подсказка"], "lead_prompt": false, "actions": []}. ' +
-    'chips — 0–4 короткие подсказки, lead_prompt — true, если уместно предложить оставить контакт.'
+    'chips — до 8 готовых вариантов выбора для клиента (чем больше, тем лучше): при уточнении параметров товара перечисляй в chips возможные значения каждого параметра. lead_prompt — true, если уместно предложить оставить контакт.'
   const user = buildTranscript(msgs)
 
   let raw = ''
@@ -458,7 +458,7 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
   try {
     const parsed = parseJson<{ reply?: unknown; chips?: unknown; lead_prompt?: unknown; actions?: unknown }>(raw)
     reply = clip(parsed.reply, 1500)
-    chips = Array.isArray(parsed.chips) ? parsed.chips.filter((c): c is string => typeof c === 'string').map((c) => clip(c, 40)).filter(Boolean).slice(0, 4) : []
+    chips = Array.isArray(parsed.chips) ? parsed.chips.filter((c): c is string => typeof c === 'string').map((c) => clip(c, 40)).filter(Boolean).slice(0, 8) : []
     leadPrompt = parsed.lead_prompt === true
     actions = validateActions(parsed.actions, actionsAllowed, anchors, products, navTitleMap(knowledge, products))
   } catch {
