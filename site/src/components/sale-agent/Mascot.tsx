@@ -76,7 +76,6 @@ const STYLES = `
 .m96-talk{animation:m96-talk .32s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes m96-talk{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
 .m96-root{transition:transform .4s cubic-bezier(.2,.8,.2,1),filter .4s ease;transform-origin:50% 88%}
-.m96-root.m96-hover{transform:scale(1.06) translateY(-6px)}
 .m96-root.m96-pop{animation:m96-pop .52s cubic-bezier(.2,.8,.2,1)}
 @keyframes m96-pop{0%{transform:scale(1)}28%{transform:scale(1.13) translateY(-12px) rotate(-2deg)}58%{transform:scale(.97) translateY(2px)}100%{transform:scale(1)}}
 .m96-gaze{transition:transform .18s ease-out;will-change:transform}
@@ -215,7 +214,6 @@ export default function Mascot({
   const frame = FRAME[theme]
   const sc = ACC_COLOR[accessoryColor]
   const ink = theme === 'ink'
-  const expr = EXPR[mood] ?? 'neutral'
   const speak = mood === 'speaking'
   const has = (a: MascotAccessory) => accessories.indexOf(a) !== -1
   const svgRef = useRef<SVGSVGElement>(null)
@@ -223,6 +221,8 @@ export default function Mascot({
   const [hover, setHover] = useState(false)
   const [pop, setPop] = useState(false)
   const live = interactive && (gaze.x !== 0 || gaze.y !== 0)
+  // При наведении маскот улыбается (радуется), а не увеличивается.
+  const expr = hover ? 'happy' : (EXPR[mood] ?? 'neutral')
   // Подпись для скринридеров на языке страницы (EN-страницы без кириллицы).
   const lang = useLang()
 
@@ -269,7 +269,7 @@ export default function Mascot({
       width={size}
       height={size}
       viewBox="0 0 320 320"
-      className={'m96-root ' + (hover ? 'm96-hover ' : '') + (pop ? 'm96-pop ' : '') + className}
+      className={'m96-root ' + (pop ? 'm96-pop ' : '') + className}
       role="img"
       aria-label={lang === 'en' ? 'ST96 AI agent' : 'AI-агент ST96'}
       onPointerEnter={() => interactive && setHover(true)}

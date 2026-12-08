@@ -125,7 +125,6 @@
     '.sa-root[data-pos="right"]{right:20px;bottom:20px}',
     '.sa-root[data-pos="left"]{left:20px;bottom:20px}',
     '.sa-launcher{width:122px;height:122px;border:0;background:transparent;padding:0;cursor:pointer;display:block;filter:drop-shadow(0 14px 20px rgba(0,0,0,.16));transition:transform .2s cubic-bezier(.2,.8,.2,1)}',
-    '.sa-launcher:hover{transform:translateY(-4px) scale(1.03)}',
     '.sa-launcher:focus-visible{outline:3px solid var(--sa-accent);outline-offset:6px;border-radius:50%}',
     '.sa-launcher .sa-mascot-svg{width:100%;height:100%;display:block;overflow:visible}',
     '.sa-root[data-open="1"] .sa-launcher{transform:translateY(-2px) scale(.94)}',
@@ -661,6 +660,7 @@
   var look = { theme: 'acid', accessories: [], accColor: 'pink', chat: 'acid' };
   var mood = 'idle';
   var moodTimer = 0;
+  var hovering = false;
 
   function chatThemeOf(accent, chat) {
     if (chat && CHAT_THEMES[chat]) return chat;
@@ -686,7 +686,7 @@
       theme: look.theme,
       accessories: look.accessories,
       accColor: look.accColor,
-      expr: moodExpr(mood),
+      expr: hovering ? 'happy' : moodExpr(mood),
       speaking: mood === 'speaking',
       sparkles: true
     });
@@ -1431,6 +1431,17 @@
   launcher.addEventListener('click', function () {
     if (open) closePanel();
     else openPanel();
+  });
+  // При наведении маскот улыбается (радуется), а не увеличивается.
+  launcher.addEventListener('pointerenter', function () {
+    if (hovering) return;
+    hovering = true;
+    paintMascot();
+  });
+  launcher.addEventListener('pointerleave', function () {
+    if (!hovering) return;
+    hovering = false;
+    paintMascot();
   });
   $('.sa-close').addEventListener('click', closePanel);
   $('.sa-new').addEventListener('click', resetChat);
