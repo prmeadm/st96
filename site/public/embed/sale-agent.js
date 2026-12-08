@@ -63,7 +63,11 @@
       greetingFallback: 'Здравствуйте! Чем могу помочь?',
       privacy: 'Политика конфиденциальности',
       powered: 'AI-агент',
+      madeBy: 'Разработано',
       newChat: 'Новый чат',
+      actOpen: 'Открываю',
+      actShow: 'Показываю',
+      actCart: 'Добавляю в корзину',
       added: 'Добавлено в корзину',
       addToCart: 'В корзину',
       openProduct: 'Открыть',
@@ -101,7 +105,11 @@
       greetingFallback: 'Hello! How can I help?',
       privacy: 'Privacy policy',
       powered: 'AI agent',
+      madeBy: 'Made by',
       newChat: 'New chat',
+      actOpen: 'Opening',
+      actShow: 'Showing',
+      actCart: 'Adding to cart',
       added: 'Added to cart',
       addToCart: 'Add to cart',
       openProduct: 'Open',
@@ -147,6 +155,10 @@
     '.sa-msg.bot{align-self:flex-start;background:var(--sa-soft);border:1px solid var(--sa-line);border-bottom-left-radius:5px}',
     '.sa-msg.me{align-self:flex-end;background:var(--sa-accent);color:var(--sa-accent-ink);border-bottom-right-radius:5px}',
     '.sa-msg.err{align-self:flex-start;background:#fff1f0;border:1px solid #ffd6d2;color:#8a1f13;font-size:13px}',
+    '.sa-msg.sys{align-self:flex-start;font-size:12px;color:var(--sa-mute);padding:0 4px}',
+    '.sa-flash{position:absolute;right:0;bottom:128px;max-width:min(300px,calc(100vw - 2rem));background:#0b0b0f;color:#fff;border-radius:14px;padding:9px 13px;font-size:12.5px;line-height:1.35;text-align:left;box-shadow:0 14px 36px rgba(0,0,0,.32);opacity:0;transform:translateY(8px) scale(.98);pointer-events:none;transition:opacity .18s ease,transform .18s ease;cursor:pointer;z-index:3}',
+    '.sa-flash.is-on{opacity:.97;transform:none;pointer-events:auto}',
+    '.sa-root[data-pos="left"] .sa-flash{right:auto;left:0}',
     '.sa-product{max-width:86%;align-self:flex-start;border:1px solid var(--sa-line);border-radius:14px;background:var(--sa-paper);overflow:hidden}',
     '.sa-product-img{display:block;width:100%;max-height:150px;object-fit:cover;background:var(--sa-soft)}',
     '.sa-product-body{padding:10px 12px 12px}',
@@ -187,10 +199,15 @@
     '.sa-mic svg{width:18px;height:18px}',
     '.sa-mic.is-on{background:var(--sa-accent);border-color:transparent;color:var(--sa-accent-ink)}',
     '.sa-foot-right{display:flex;align-items:center;gap:8px}',
-    '.sa-voice{border:0;background:transparent;color:var(--sa-mute);cursor:pointer;font-size:12px;padding:0;line-height:1}',
-    '.sa-voice.is-on{color:var(--sa-ink)}',
-    '.sa-foot{display:flex;justify-content:space-between;gap:8px;padding:2px 16px 8px;font-size:10.5px;color:var(--sa-mute)}',
+    '.sa-voice{border:0;background:transparent;color:var(--sa-mute);cursor:pointer;font-size:12px;padding:0;line-height:1;display:flex;align-items:center}',
+    '.sa-voice svg{width:15px;height:15px}',
+    '.sa-voice.is-on{color:var(--sa-accent)}',
+    '.sa-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 16px 8px;font-size:10.5px;color:var(--sa-mute)}',
     '.sa-foot a{color:var(--sa-mute)}',
+    '.sa-made{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--sa-mute);line-height:1}',
+    '.sa-made:hover .sa-made-text{text-decoration:underline}',
+    '.sa-made-logo{display:inline-flex;align-items:center;background:#09090b;color:#f5f4ef;border-radius:999px;padding:2px 7px;font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:10px;letter-spacing:-.02em;line-height:1.4}',
+    '.sa-made-logo i{font-style:normal;color:#d8ff3f}',
     '.sa-hidden{display:none!important}',
     '.sa-root[data-pos="right"]{right:14px;bottom:8px}',
     '.sa-root[data-pos="left"]{left:14px;bottom:8px}',
@@ -209,8 +226,8 @@
     '.m96-talk{animation:m96-talk .32s ease-in-out infinite;transform-box:fill-box;transform-origin:center}',
     '@keyframes m96-talk{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}',
     '.sa-mascot-svg{overflow:visible}',
-    '@media (min-width:640px){.sa-launcher{width:164px;height:164px}.sa-panel{bottom:172px}.sa-root[data-pos="right"]{right:20px;bottom:6px}.sa-root[data-pos="left"]{left:20px;bottom:6px}}',
-    '@media (max-width:520px){.sa-root[data-pos="right"],.sa-root[data-pos="left"]{right:0;left:0;bottom:0}.sa-panel{position:fixed;inset:0;width:100%;height:100%;max-height:none;border-radius:0;border:0}.sa-root[data-pos="right"] .sa-launcher{position:fixed;right:8px;bottom:4px}.sa-root[data-pos="left"] .sa-launcher{position:fixed;left:8px;bottom:4px}}',
+    '@media (min-width:640px){.sa-launcher{width:164px;height:164px}.sa-panel{bottom:172px}.sa-flash{bottom:186px}.sa-root[data-pos="right"]{right:20px;bottom:6px}.sa-root[data-pos="left"]{left:20px;bottom:6px}}',
+    '@media (max-width:520px){.sa-root[data-pos="right"],.sa-root[data-pos="left"]{right:0;left:0;bottom:0}.sa-panel{position:fixed;left:8px;right:8px;bottom:8px;top:auto;width:auto;height:44dvh;max-height:calc(100dvh - 1rem);border-radius:18px;border:1px solid var(--sa-line);box-shadow:0 24px 70px rgba(0,0,0,.3)}.sa-root[data-lead="1"] .sa-panel{height:76dvh}.sa-flash{right:8px;left:auto;bottom:120px}.sa-root[data-pos="left"] .sa-flash{left:8px;right:auto}.sa-root[data-pos="right"] .sa-launcher{position:fixed;right:8px;bottom:4px}.sa-root[data-pos="left"] .sa-launcher{position:fixed;left:8px;bottom:4px}}',
     '@media (prefers-reduced-motion:reduce){.sa-panel,.sa-launcher{transition:none}.sa-log{scroll-behavior:auto}.sa-typing i{animation:none;opacity:.6}}',
   ].join('\n');
 
@@ -221,6 +238,7 @@
     send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L3 10.5l7.5 3L14 21z"/></svg>',
     mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
     reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
+    speaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
   };
 
 
@@ -404,10 +422,20 @@
   var retryText = '';
   var features = {};
   var actionsAllowed = {};
-  var voiceOn = false;
+  var voiceOn = read('local', 'st96_sa_voice_' + KEY) === '1';
 
   function tr(key) {
     return (T[lang] && T[lang][key]) || T.ru[key] || key;
+  }
+
+  // Ссылка «Разработано ST96»: UTM-источник — домен сайта, на котором стоит виджет.
+  function madeByHref() {
+    var host = '';
+    try { host = (window.location && window.location.hostname) || ''; } catch (e) { /* location недоступен */ }
+    host = String(host).toLowerCase().replace(/^www\./, '').replace(/[^a-z0-9.-]/g, '');
+    if (!host) host = 'widget';
+    return 'https://st96.by/sale-ai-agent?utm_source=' + encodeURIComponent(host) +
+      '&utm_medium=widget&utm_campaign=sale-ai-agent';
   }
 
   function store(kind, key, value) {
@@ -530,6 +558,7 @@
   root.setAttribute('data-open', '0');
   root.innerHTML =
     '<button class="sa-launcher" type="button" aria-label="' + tr('open') + '" aria-expanded="false"><span class="sa-launcher-mascot"></span></button>' +
+    '<div class="sa-flash" role="status"></div>' +
     '<section class="sa-panel" role="dialog" aria-label="' + tr('title') + '" aria-modal="false">' +
       '<header class="sa-head">' +
         '<div class="sa-avatar" aria-hidden="true"></div>' +
@@ -550,7 +579,7 @@
           '<button class="sa-mic sa-hidden" type="button" aria-label="' + tr('voice') + '" title="' + tr('voice') + '">' + ICONS.mic + '</button>' +
           '<button class="sa-send" type="submit" aria-label="' + tr('send') + '">' + ICONS.send + '</button>' +
         '</form>' +
-        '<div class="sa-foot"><span>' + tr('powered') + ' · ST96</span><span class="sa-foot-right"><button class="sa-voice sa-hidden" type="button" aria-label="' + tr('voiceOn') + '">🔈</button><span class="sa-privacy"></span></span></div>' +
+        '<div class="sa-foot"><a class="sa-made" href="https://st96.by/sale-ai-agent" target="_blank" rel="noopener noreferrer" aria-label="' + tr('madeBy') + ' ST96"><span class="sa-made-text">' + tr('madeBy') + '</span> <span class="sa-made-logo" aria-hidden="true">ST<i>96</i></span></a><span class="sa-foot-right"><button class="sa-voice sa-hidden" type="button" aria-label="' + tr('voiceOn') + '">' + ICONS.speaker + '</button><span class="sa-privacy"></span></span></div>' +
       '</div>' +
     '</section>';
   shadow.appendChild(root);
@@ -566,10 +595,48 @@
   var notice = $('.sa-notice');
   var leadBox = $('.sa-lead');
   var privacyEl = $('.sa-privacy');
+  var madeByEl = $('.sa-made');
+  var madeByText = $('.sa-made-text');
   var statusText = $('.sa-status-text');
   var nameEl = $('.sa-name');
   var avatar = $('.sa-avatar');
   var mascotEl = $('.sa-launcher-mascot');
+  var flashEl = $('.sa-flash');
+  var flashTimer = null;
+
+  // Плашка «что сейчас делает агент» рядом с лаунчером (как в виджете на st96.by).
+  function flash(text) {
+    if (!text) {
+      flashEl.textContent = '';
+      flashEl.classList.remove('is-on');
+      return;
+    }
+    flashEl.textContent = text;
+    flashEl.classList.add('is-on');
+    window.clearTimeout(flashTimer);
+    flashTimer = window.setTimeout(function () { flashEl.classList.remove('is-on'); }, 7000);
+  }
+  flashEl.addEventListener('click', function () { flash(null); openPanel(); });
+
+  // Служебная реплика в чате («Показываю …») — не сохраняется в историю.
+  function note(text) {
+    if (!text) return;
+    var d = document.createElement('div');
+    d.className = 'sa-msg sys';
+    d.textContent = '→ ' + text;
+    log.appendChild(d);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  // При переходе на другую страницу сайт перезагружается, поэтому «что делает агент»
+  // переносим через sessionStorage и показываем уже на новой странице (как в SPA на st96.by).
+  (function restorePendingFlash() {
+    var pending = read('session', 'st96_sa_flash_' + KEY);
+    if (pending) {
+      remove('session', 'st96_sa_flash_' + KEY);
+      flash(pending);
+    }
+  })();
 
   // ── внешний вид: маскот + тема чата ────────────────────────────────────────
   var CHAT_THEMES = {
@@ -665,6 +732,7 @@
 
   voiceBtn.addEventListener('click', function () {
     voiceOn = !voiceOn;
+    store('local', 'st96_sa_voice_' + KEY, voiceOn ? '1' : '0');
     voiceBtn.classList.toggle('is-on', voiceOn);
     voiceBtn.setAttribute('aria-label', voiceOn ? tr('voiceOff') : tr('voiceOn'));
     if (!voiceOn) {
@@ -824,7 +892,9 @@
     input.setAttribute('placeholder', tr('placeholder'));
     input.setAttribute('aria-label', tr('placeholder'));
     sendBtn.setAttribute('aria-label', tr('send'));
-    $('.sa-foot span').textContent = tr('powered') + ' · ST96';
+    madeByEl.href = madeByHref();
+    madeByEl.setAttribute('aria-label', tr('madeBy') + ' ST96');
+    madeByText.textContent = tr('madeBy');
     if (a.privacy_url && /^https?:\/\//i.test(a.privacy_url)) {
       var link = document.createElement('a');
       link.href = a.privacy_url;
@@ -974,6 +1044,11 @@
     }
   }
 
+  function pathLabel(path) {
+    var p = String(path || '');
+    return p === '/' ? (lang === 'en' ? 'the home page' : 'главную') : ('«' + p + '»');
+  }
+
   function runActions(list) {
     if (!Array.isArray(list)) return;
     var done = 0;
@@ -986,6 +1061,11 @@
           var target = new URL(a.path, location.origin);
           if (target.origin !== location.origin) continue;
           done += 1;
+          // как на st96.by: сворачиваем чат и показываем, куда ведёт агент
+          var navFlash = tr('actOpen') + ' ' + pathLabel(a.path);
+          flash(navFlash);
+          store('session', 'st96_sa_flash_' + KEY, navFlash);
+          closePanel();
           location.href = target.pathname + target.search + target.hash;
           return;
         } catch (e) { /* ignore */ }
@@ -994,6 +1074,7 @@
         try { el = document.querySelector(a.target); } catch (e) { el = null; }
         if (!el) continue;
         done += 1;
+        note(tr('actShow') + ' ' + a.target);
         if (a.type === 'scroll') {
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else {
@@ -1006,9 +1087,12 @@
         openLeadForm();
       } else if (a.type === 'product' && actionsAllowed.product) {
         done += 1;
+        note(tr('actShow') + (a.title ? ' ' + a.title : ''));
         productCard(a, false);
       } else if (a.type === 'cart' && actionsAllowed.cart) {
         done += 1;
+        flash(tr('actCart') + (a.title ? ' — ' + a.title : ''));
+        closePanel();
         productCard(a, true);
       }
     }
@@ -1111,6 +1195,7 @@
 
   function openLeadForm() {
     if (leadDone) return;
+    root.setAttribute('data-lead', '1');
     leadBox.textContent = '';
     leadBox.classList.remove('sa-hidden');
     var h = document.createElement('h3');
@@ -1172,6 +1257,7 @@
 
     cancel.addEventListener('click', function () {
       leadBox.classList.add('sa-hidden');
+      root.setAttribute('data-lead', '0');
       leadShown = false;
     });
 
@@ -1306,6 +1392,8 @@
     log.textContent = '';
     chipsEl.textContent = '';
     leadBox.classList.add('sa-hidden');
+    root.setAttribute('data-lead', '0');
+    flash(null);
     blockInput(false);
     setNotice('');
     configPromise = null;
