@@ -199,10 +199,12 @@
     '.sa-mic svg{width:18px;height:18px}',
     '.sa-mic.is-on{background:var(--sa-accent);border-color:transparent;color:var(--sa-accent-ink)}',
     '.sa-foot-right{display:flex;align-items:center;gap:8px}',
-    '.sa-voice{border:0;background:transparent;color:var(--sa-mute);cursor:pointer;font-size:12px;padding:0;line-height:1;display:flex;align-items:center}',
-    '.sa-voice svg{width:15px;height:15px}',
+    '.sa-voice{width:32px;height:32px;border-radius:9px;border:0;background:transparent;color:var(--sa-mute);cursor:pointer;font-size:12px;padding:0;line-height:1;display:flex;align-items:center;justify-content:center;flex:none}',
+    '.sa-voice:hover{background:rgba(0,0,0,.06);color:var(--sa-ink)}',
+    '.sa-voice:focus-visible{outline:2px solid var(--sa-ink);outline-offset:2px}',
+    '.sa-voice svg{width:17px;height:17px}',
     '.sa-voice.is-on{color:var(--sa-accent)}',
-    '.sa-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 16px 8px;font-size:10.5px;color:var(--sa-mute)}',
+    '.sa-foot{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 16px 8px;font-size:10.5px;color:var(--sa-mute);text-align:center}',
     '.sa-foot a{color:var(--sa-mute)}',
     '.sa-made{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--sa-mute);line-height:1}',
     '.sa-made:hover .sa-made-text{text-decoration:underline}',
@@ -566,6 +568,7 @@
           '<div class="sa-name">' + tr('title') + '</div>' +
           '<div class="sa-status"><span class="sa-dot"></span><span class="sa-status-text">' + tr('online') + '</span></div>' +
         '</div>' +
+        '<button class="sa-voice sa-hidden" type="button" aria-label="' + tr('voiceOn') + '">' + ICONS.speaker + '</button>' +
         '<button class="sa-new" type="button" aria-label="' + tr('newChat') + '" title="' + tr('newChat') + '">' + ICONS.reset + '</button>' +
         '<button class="sa-close" type="button" aria-label="' + tr('close') + '">' + ICONS.close + '</button>' +
       '</header>' +
@@ -579,7 +582,7 @@
           '<button class="sa-mic sa-hidden" type="button" aria-label="' + tr('voice') + '" title="' + tr('voice') + '">' + ICONS.mic + '</button>' +
           '<button class="sa-send" type="submit" aria-label="' + tr('send') + '">' + ICONS.send + '</button>' +
         '</form>' +
-        '<div class="sa-foot"><a class="sa-made" href="https://st96.by/sale-ai-agent" target="_blank" rel="noopener noreferrer" aria-label="' + tr('madeBy') + ' ST96"><span class="sa-made-text">' + tr('madeBy') + '</span> <span class="sa-made-logo" aria-hidden="true">ST<i>96</i></span></a><span class="sa-foot-right"><button class="sa-voice sa-hidden" type="button" aria-label="' + tr('voiceOn') + '">' + ICONS.speaker + '</button><span class="sa-privacy"></span></span></div>' +
+        '<div class="sa-foot"><a class="sa-made" href="https://st96.by/sale-ai-agent" target="_blank" rel="noopener noreferrer" aria-label="' + tr('madeBy') + ' ST96"><span class="sa-made-text">' + tr('madeBy') + '</span> <span class="sa-made-logo" aria-hidden="true">ST<i>96</i></span></a><span class="sa-foot-right"><span class="sa-privacy"></span></span></div>' +
       '</div>' +
     '</section>';
   shadow.appendChild(root);
@@ -1062,7 +1065,7 @@
           if (target.origin !== location.origin) continue;
           done += 1;
           // как на st96.by: сворачиваем чат и показываем, куда ведёт агент
-          var navFlash = tr('actOpen') + ' ' + pathLabel(a.path);
+          var navFlash = tr('actOpen') + ' ' + (a.label ? '«' + a.label + '»' : pathLabel(a.path));
           flash(navFlash);
           store('session', 'st96_sa_flash_' + KEY, navFlash);
           closePanel();

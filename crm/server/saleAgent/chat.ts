@@ -267,8 +267,36 @@ export function actionsPrompt(flags: ActionFlags, anchors: string[], knowledge: 
   return '\n' + lines.join('\n')
 }
 
+/** Нормализованный путь для сопоставления (без query/hash). */
+function normalizePath(p: string): string {
+  let s = String(p || '').trim()
+  if (/^https?:\/\//i.test(s)) {
+    try { s = new URL(s).pathname } catch { /* ignore */ }
+  }
+  return s.split('?')[0].split('#')[0] || '/'
+}
+
+/** Путь → человекочитаемое название страницы/товара/услуги для плашки «Открываю …». */
+function navTitleMap(knowledge: KnowledgeRow[], products: ProductRef[]): Map<string, string> {
+  const m = new Map<string, string>()
+  for (const k of knowledge) {
+    if (typeof k.url !== 'string' || !k.url) continue
+    const key = normalizePath(k.url)
+    if (key === '/' || m.has(key)) continue
+    const title = clip(k.title, 120)
+    if (title) m.set(key, title)
+  }
+  for (const p of products) {
+    const key = normalizePath(p.row.url ?? '')
+    if (key === '/' || m.has(key)) continue
+    const title = clip(p.row.title, 120)
+    if (title) m.set(key, title)
+  }
+  return m
+}
+
 /** Валидация действий модели: только разрешённые типы, безопасные пути, известные якоря и товары. */
-export function validateActions(raw: unknown, flags: ActionFlags, anchors: string[], products: ProductRef[] = []): WidgetAction[] {
+export function validateActions(raw: unknown, flags: ActionFlags, anchors: string[], products: ProductRef[] = [], navTitles: Map<string, string> = new Map()): WidgetAction[] {
   if (!Array.isArray(raw)) return []
   const byId = new Map(products.map((p) => [p.id, p]))
   const out: WidgetAction[] = []
@@ -278,7 +306,10 @@ export function validateActions(raw: unknown, flags: ActionFlags, anchors: strin
     const type = typeof a.type === 'string' ? a.type : ''
     if (type === 'navigate' && flags.navigate && typeof a.path === 'string') {
       const path = a.path.trim()
-      if (path.startsWith('/') && !path.startsWith('//') && path.length <= 300 && !/[\\\s]/.test(path)) out.push({ type: 'navigate', path })
+      if (path.startsWith('/') && !path.startsWith('//') && path.length <= 300 && !/[\\\s]/.test(path)) {
+        const label = navTitles.get(normalizePath(path))
+        out.push({ type: 'navigate', path, ...(label ? { label } : {}) })
+      }
     } else if ((type === 'scroll' || type === 'highlight') && flags[type] && typeof a.target === 'string' && anchors.includes(a.target)) {
       out.push({ type, target: a.target })
     } else if (type === 'lead' && flags.lead) {
@@ -295,7 +326,7 @@ export function validateActions(raw: unknown, flags: ActionFlags, anchors: strin
 }
 
 export type WidgetAction =
-  | { type: 'navigate'; path: string }
+  | { type: 'navigate'; path: string; label?: string }
   | { type: 'scroll'; target: string }
   | { type: 'highlight'; target: string }
   | { type: 'lead' }
@@ -429,7 +460,7 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
     reply = clip(parsed.reply, 1500)
     chips = Array.isArray(parsed.chips) ? parsed.chips.filter((c): c is string => typeof c === 'string').map((c) => clip(c, 40)).filter(Boolean).slice(0, 4) : []
     leadPrompt = parsed.lead_prompt === true
-    actions = validateActions(parsed.actions, actionsAllowed, anchors, products)
+    actions = validateActions(parsed.actions, actionsAllowed, anchors, products, navTitleMap(knowledge, products))
   } catch {
     reply = clip(raw, 1500)
   }
