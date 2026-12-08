@@ -6,7 +6,7 @@ export type MascotTheme = 'acid' | 'pink' | 'violet' | 'paper' | 'ink'
 export type MascotAccessory = 'glasses' | 'earrings' | 'scarf'
 export type MascotAccessoryColor = 'pink' | 'acid' | 'violet' | 'paper' | 'ink'
 
-type Expr = 'neutral' | 'happy' | 'surprised' | 'sleepy' | 'shy' | 'curious'
+type Expr = 'neutral' | 'happy' | 'surprised' | 'sleepy' | 'shy' | 'thinking'
 
 const SKIN: Record<MascotTheme, [string, string, string, string, string]> = {
   acid: ['#FDFFB4', '#EEFF74', '#DDFF4A', '#C3E92F', '#9DBE1C'],
@@ -55,12 +55,12 @@ const BODY = [
 
 const EXPR: Record<MascotMood, Expr> = {
   idle: 'neutral',
-  typing: 'curious',
+  typing: 'thinking',
   agree: 'happy',
   error: 'surprised',
   speaking: 'neutral',
 }
-const BLUSH: Record<Expr, number> = { neutral: 0, happy: 0.22, surprised: 0, sleepy: 0.1, shy: 0.5, curious: 0.12 }
+const BLUSH: Record<Expr, number> = { neutral: 0, happy: 0.22, surprised: 0, sleepy: 0.1, shy: 0.5, thinking: 0.12 }
 
 const STYLES = `
 .m96-bob{animation:m96-bob 4.6s var(--ease-in-out,cubic-bezier(.77,0,.175,1)) infinite;transform-origin:50% 82%;will-change:transform}
@@ -84,6 +84,37 @@ const STYLES = `
 .m96-sp2{animation-delay:.9s}.m96-sp3{animation-delay:1.8s}
 @keyframes m96-twinkle{0%,100%{opacity:.12;transform:scale(.5)}50%{opacity:.95;transform:scale(1)}}
 `
+
+function ThinkingEye({ theme, big }: { theme: MascotTheme; big: boolean }) {
+  const c = FACE[theme]
+  const ink = theme === 'ink'
+  const glint = (cx: number, cy: number, r: number) =>
+    ink ? null : <circle cx={cx} cy={cy} r={r} fill="#FFFFFF" opacity={0.9} />
+  if (big) {
+    return ink ? (
+      <>
+        <ellipse cx="126" cy="151" rx="17" ry="20" fill={c} />
+        <circle cx="127" cy="152" r="7.5" fill="#0A0A0C" />
+      </>
+    ) : (
+      <>
+        <ellipse cx="126" cy="151" rx="15" ry="18" fill={c} />
+        {glint(122, 144, 4)}
+      </>
+    )
+  }
+  return ink ? (
+    <>
+      <ellipse cx="194" cy="157" rx="11" ry="14" fill={c} />
+      <circle cx="194" cy="158" r="5" fill="#0A0A0C" />
+    </>
+  ) : (
+    <>
+      <ellipse cx="194" cy="157" rx="9" ry="12" fill={c} />
+      {glint(191, 153, 2.6)}
+    </>
+  )
+}
 
 function Eyes({ expr, theme }: { expr: Expr; theme: MascotTheme }) {
   const c = FACE[theme]
@@ -140,20 +171,11 @@ function Eyes({ expr, theme }: { expr: Expr; theme: MascotTheme }) {
       </>
     )
   }
-  if (expr === 'curious') {
-    return ink ? (
+  if (expr === 'thinking') {
+    return (
       <>
-        <ellipse cx="126" cy="151" rx="17" ry="20" fill={c} />
-        <circle cx="127" cy="152" r="7.5" fill="#0A0A0C" />
-        <ellipse cx="194" cy="157" rx="11" ry="14" fill={c} />
-        <circle cx="194" cy="158" r="5" fill="#0A0A0C" />
-      </>
-    ) : (
-      <>
-        <ellipse cx="126" cy="151" rx="15" ry="18" fill={c} />
-        {glint(122, 144, 4)}
-        <ellipse cx="194" cy="157" rx="9" ry="12" fill={c} />
-        {glint(191, 153, 2.6)}
+        <ThinkingEye theme={theme} big />
+        <ThinkingEye theme={theme} big={false} />
       </>
     )
   }
@@ -181,7 +203,7 @@ function Mouth({ expr, theme, speaking }: { expr: Expr; theme: MascotTheme; spea
   if (expr === 'surprised') return <ellipse cx="160" cy="190" rx="7" ry="9" fill={c} />
   if (expr === 'sleepy') return <path d="M152 190 h16" fill="none" stroke={c} strokeWidth={5} strokeLinecap="round" />
   if (expr === 'shy') return <path d="M150 188 q10 8 20 0" fill="none" stroke={c} strokeWidth={4.5} strokeLinecap="round" />
-  if (expr === 'curious') return <ellipse cx="160" cy="189" rx="6" ry="7.5" fill={c} />
+  if (expr === 'thinking') return <ellipse cx="160" cy="189" rx="6" ry="7.5" fill={c} />
   return <path d="M147 187 q13 11 26 0" fill="none" stroke={c} strokeWidth={5} strokeLinecap="round" />
 }
 
@@ -237,14 +259,8 @@ export default function Mascot({
       raf = requestAnimationFrame(() => {
         const r = el.getBoundingClientRect()
         if (!r.width || !r.height) return
-        // Следит за курсором в радиусе 100px от маскота — единое поведение
+        // Следит за курсором без ограничения по расстоянию — единое поведение
         // с виджетом на клиентских сайтах.
-        const ox = Math.max(r.left - e.clientX, 0, e.clientX - r.right)
-        const oy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)
-        if (Math.hypot(ox, oy) > 100) {
-          setGaze({ x: 0, y: 0 })
-          return
-        }
         const dx = e.clientX - (r.left + r.width / 2)
         const dy = e.clientY - (r.top + r.height / 2)
         const d = Math.hypot(dx, dy) || 1
@@ -424,13 +440,28 @@ export default function Mascot({
             </g>
           )}
 
-          <g className={'m96-gaze' + (live ? ' is-live' : '')} style={{ transform: 'translate(' + gaze.x.toFixed(2) + 'px,' + gaze.y.toFixed(2) + 'px)' }}>
-            <g className="m96-look">
+          {expr === 'thinking' ? (
+            <>
+              <g className={'m96-gaze' + (live ? ' is-live' : '')} style={{ transform: 'translate(' + gaze.x.toFixed(2) + 'px,' + gaze.y.toFixed(2) + 'px)' }}>
+                <g className="m96-look">
+                  <g className="m96-eyes">
+                    <ThinkingEye theme={theme} big />
+                  </g>
+                </g>
+              </g>
               <g className="m96-eyes">
-                <Eyes expr={expr} theme={theme} />
+                <ThinkingEye theme={theme} big={false} />
+              </g>
+            </>
+          ) : (
+            <g className={'m96-gaze' + (live ? ' is-live' : '')} style={{ transform: 'translate(' + gaze.x.toFixed(2) + 'px,' + gaze.y.toFixed(2) + 'px)' }}>
+              <g className="m96-look">
+                <g className="m96-eyes">
+                  <Eyes expr={expr} theme={theme} />
+                </g>
               </g>
             </g>
-          </g>
+          )}
           <Mouth expr={expr} theme={theme} speaking={speak} />
 
           {has('glasses') && (

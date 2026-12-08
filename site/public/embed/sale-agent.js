@@ -300,7 +300,7 @@
         : '<ellipse cx="128" cy="158" rx="10" ry="13" fill="' + face + '"/>' + glint(125, 153, 3) +
           '<ellipse cx="192" cy="158" rx="10" ry="13" fill="' + face + '"/>' + glint(189, 153, 3);
     }
-    if (expr === 'curious') {
+    if (expr === 'thinking') {
       return ink
         ? '<ellipse cx="126" cy="151" rx="17" ry="20" fill="' + face + '"/><circle cx="127" cy="152" r="7.5" fill="#0A0A0C"/>' +
           '<ellipse cx="194" cy="157" rx="11" ry="14" fill="' + face + '"/><circle cx="194" cy="158" r="5" fill="#0A0A0C"/>'
@@ -314,13 +314,24 @@
         '<ellipse cx="194" cy="154" rx="12" ry="16" fill="' + face + '"/>' + glint(190, 148, 3.4);
   }
 
+  function mThinkingEye(face, ink, big) {
+    if (big) {
+      return ink
+        ? '<ellipse cx="126" cy="151" rx="17" ry="20" fill="' + face + '"/><circle cx="127" cy="152" r="7.5" fill="#0A0A0C"/>'
+        : '<ellipse cx="126" cy="151" rx="15" ry="18" fill="' + face + '"/><circle cx="122" cy="144" r="4" fill="#FFFFFF" opacity=".9"/>';
+    }
+    return ink
+      ? '<ellipse cx="194" cy="157" rx="11" ry="14" fill="' + face + '"/><circle cx="194" cy="158" r="5" fill="#0A0A0C"/>'
+      : '<ellipse cx="194" cy="157" rx="9" ry="12" fill="' + face + '"/><circle cx="191" cy="153" r="2.6" fill="#FFFFFF" opacity=".9"/>';
+  }
+
   function mMouth(expr, face, speaking) {
     if (speaking) return '<ellipse class="m96-talk" cx="160" cy="189" rx="9" ry="10" fill="' + face + '"/>';
     if (expr === 'happy') return '<path d="M143 184 q17 19 34 0" fill="none" stroke="' + face + '" stroke-width="5.5" stroke-linecap="round"/>';
     if (expr === 'surprised') return '<ellipse cx="160" cy="190" rx="7" ry="9" fill="' + face + '"/>';
     if (expr === 'sleepy') return '<path d="M152 190 h16" fill="none" stroke="' + face + '" stroke-width="5" stroke-linecap="round"/>';
     if (expr === 'shy') return '<path d="M150 188 q10 8 20 0" fill="none" stroke="' + face + '" stroke-width="4.5" stroke-linecap="round"/>';
-    if (expr === 'curious') return '<ellipse cx="160" cy="189" rx="6" ry="7.5" fill="' + face + '"/>';
+    if (expr === 'thinking') return '<ellipse cx="160" cy="189" rx="6" ry="7.5" fill="' + face + '"/>';
     return '<path d="M147 187 q13 11 26 0" fill="none" stroke="' + face + '" stroke-width="5" stroke-linecap="round"/>';
   }
 
@@ -412,7 +423,10 @@
       '<g class="m96-bob"><g class="m96-breathe">' +
       '<g fill="url(#' + id('skin') + ')">' + body + '</g>' +
       '<g clip-path="url(#' + id('bodyClip') + ')">' + shade + '</g>' + earrings + scarf +
-      '<g class="m96-gaze"><g class="m96-look"><g class="m96-eyes">' + mEyes(expr, face, ink) + '</g></g></g>' +
+      (expr === 'thinking'
+        ? '<g class="m96-gaze"><g class="m96-look"><g class="m96-eyes">' + mThinkingEye(face, ink, true) + '</g></g></g>' +
+          '<g class="m96-eyes">' + mThinkingEye(face, ink, false) + '</g>'
+        : '<g class="m96-gaze"><g class="m96-look"><g class="m96-eyes">' + mEyes(expr, face, ink) + '</g></g></g>') +
       mMouth(expr, face, o.speaking === true) + glasses + blush +
       '</g></g></svg>';
     return svg;
@@ -675,7 +689,7 @@
 
   function moodExpr(m) {
     if (m === 'happy') return 'happy';
-    if (m === 'curious') return 'curious';
+    if (m === 'thinking') return 'thinking';
     if (m === 'surprised') return 'surprised';
     if (m === 'sleepy') return 'sleepy';
     return 'neutral';
@@ -703,8 +717,7 @@
     }
   }
 
-  // ── маскот следит глазами за курсором в радиусе 100px ──────────────────────
-  var GAZE_RADIUS = 100;
+  // ── маскот следит глазами за курсором без ограничения по расстоянию ─────────
   var gazeNodes = [];
   var gazePtr = null;
   var gazeRaf = 0;
@@ -732,15 +745,6 @@
       var n = gazeNodes[i];
       var r = n.svg.getBoundingClientRect();
       if (!r.width || !r.height) continue;
-      var ox = Math.max(r.left - ptr.x, 0, ptr.x - r.right);
-      var oy = Math.max(r.top - ptr.y, 0, ptr.y - r.bottom);
-      if (Math.sqrt(ox * ox + oy * oy) > GAZE_RADIUS) {
-        if (n.gaze.classList.contains('is-live')) {
-          n.gaze.classList.remove('is-live');
-          n.gaze.style.transform = '';
-        }
-        continue;
-      }
       var dx = ptr.x - (r.left + r.width / 2);
       var dy = ptr.y - (r.top + r.height / 2);
       var d = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -1191,7 +1195,7 @@
     renderChips([]);
     busy = true;
     sendBtn.disabled = true;
-    setMood('curious');
+    setMood('thinking', 7000);
     showTyping(true);
     track('message');
 
