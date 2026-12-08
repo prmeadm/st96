@@ -79,11 +79,12 @@ const STYLES = `
 .m96-root.m96-hover{transform:scale(1.06) translateY(-6px)}
 .m96-root.m96-pop{animation:m96-pop .52s cubic-bezier(.2,.8,.2,1)}
 @keyframes m96-pop{0%{transform:scale(1)}28%{transform:scale(1.13) translateY(-12px) rotate(-2deg)}58%{transform:scale(.97) translateY(2px)}100%{transform:scale(1)}}
-.m96-gaze{transition:transform .16s ease-out}
-.m96-sp{animation:m96-twinkle 3.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-.m96-sp2{animation-delay:.8s}.m96-sp3{animation-delay:1.7s}
-@keyframes m96-twinkle{0%,100%{opacity:.12;transform:scale(.55)}50%{opacity:.95;transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.m96-bob,.m96-breathe,.m96-shadow,.m96-look,.m96-eyes,.m96-talk,.m96-root{animation:none!important;transition:none!important}}
+.m96-gaze{transition:transform .18s ease-out;will-change:transform}
+.m96-gaze.is-live .m96-look{animation:none}
+.m96-sp{fill:#D8FF3F;stroke:rgba(20,21,14,.3);stroke-width:.8;paint-order:stroke;animation:m96-twinkle 3.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.m96-sp2{animation-delay:.9s}.m96-sp3{animation-delay:1.8s}
+@keyframes m96-twinkle{0%,100%{opacity:.12;transform:scale(.5)}50%{opacity:.95;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.m96-bob,.m96-breathe,.m96-shadow,.m96-look,.m96-eyes,.m96-talk,.m96-root{animation:none!important;transition:none!important}.m96-gaze{transition:none}}
 `
 
 function Eyes({ expr, theme }: { expr: Expr; theme: MascotTheme }) {
@@ -222,6 +223,7 @@ export default function Mascot({
   const [gaze, setGaze] = useState({ x: 0, y: 0 })
   const [hover, setHover] = useState(false)
   const [pop, setPop] = useState(false)
+  const live = interactive && (gaze.x !== 0 || gaze.y !== 0)
   // Подпись для скринридеров на языке страницы (EN-страницы без кириллицы).
   const lang = useLang()
 
@@ -287,19 +289,33 @@ export default function Mascot({
           <stop offset="60%" stopColor="#5B730E" stopOpacity="0.05" />
           <stop offset="100%" stopColor="#48590A" stopOpacity="0.34" />
         </radialGradient>
-        <filter id={id('fuzz')} x="-25%" y="-25%" width="150%" height="150%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.048 0.055" numOctaves={5} seed={9} result="n" />
-          <feDisplacementMap in="SourceGraphic" in2="n" scale={5.5} xChannelSelector="R" yChannelSelector="G" />
-          <feGaussianBlur stdDeviation={0.25} />
-        </filter>
-        <filter id={id('soft')} x="-80%" y="-80%" width="260%" height="260%">
-          <feGaussianBlur stdDeviation={14} />
-        </filter>
+        <radialGradient id={id('gloss')}>
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.55} />
+          <stop offset="55%" stopColor="#FFFFFF" stopOpacity={0.18} />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
+        </radialGradient>
+        <radialGradient id={id('gloss2')}>
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.8} />
+          <stop offset="60%" stopColor="#FFFFFF" stopOpacity={0.3} />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
+        </radialGradient>
+        <radialGradient id={id('low')}>
+          <stop offset="0%" stopColor="#6F8A14" stopOpacity={0.3} />
+          <stop offset="70%" stopColor="#6F8A14" stopOpacity={0.08} />
+          <stop offset="100%" stopColor="#6F8A14" stopOpacity={0} />
+        </radialGradient>
+        <radialGradient id={id('low2')}>
+          <stop offset="0%" stopColor="#DFFF5E" stopOpacity={0.45} />
+          <stop offset="65%" stopColor="#DFFF5E" stopOpacity={0.12} />
+          <stop offset="100%" stopColor="#DFFF5E" stopOpacity={0} />
+        </radialGradient>
+        <radialGradient id={id('shadowG')}>
+          <stop offset="0%" stopColor="#000000" stopOpacity={0.5} />
+          <stop offset="55%" stopColor="#000000" stopOpacity={0.22} />
+          <stop offset="100%" stopColor="#000000" stopOpacity={0} />
+        </radialGradient>
         <filter id={id('soft6')} x="-60%" y="-60%" width="220%" height="220%">
           <feGaussianBlur stdDeviation={6} />
-        </filter>
-        <filter id={id('shadowBlur')} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation={12} />
         </filter>
         <filter id={id('accDrop')} x="-30%" y="-30%" width="160%" height="160%">
           <feDropShadow dx={0} dy={2.5} stdDeviation={2.2} floodColor="#000000" floodOpacity={0.42} />
@@ -336,36 +352,39 @@ export default function Mascot({
         </radialGradient>
       </defs>
 
-      <ellipse className="m96-shadow" cx="160" cy="268" rx="92" ry="16" fill="#000000" opacity={0.5} filter={'url(#' + id('shadowBlur') + ')'} />
+      <ellipse className="m96-shadow" cx="160" cy="268" rx="104" ry="19" fill={'url(#' + id('shadowG') + ')'} />
 
       {sparkles && (
-        <g fill="#EEFF74">
-          <path className="m96-sp" d="M286 96 l1.8 5.2 5.2 1.8 -5.2 1.8 -1.8 5.2 -1.8 -5.2 -5.2 -1.8 5.2 -1.8 Z" />
-          <path className="m96-sp m96-sp2" d="M34 150 l1.6 4.6 4.6 1.6 -4.6 1.6 -1.6 4.6 -1.6 -4.6 -4.6 -1.6 4.6 -1.6 Z" />
-          <path className="m96-sp m96-sp3" d="M280 214 l1.4 4 4 1.4 -4 1.4 -1.4 4 -1.4 -4 -4 -1.4 4 -1.4 Z" />
+        <g className="m96-sparkles">
+          <g transform="translate(287 100) scale(1.55)">
+            <path className="m96-sp" d="M0 -7 L1.9 -1.9 L7 0 L1.9 1.9 L0 7 L-1.9 1.9 L-7 0 L-1.9 -1.9 Z" />
+          </g>
+          <g transform="translate(33 152) scale(1.3)">
+            <path className="m96-sp m96-sp2" d="M0 -7 L1.9 -1.9 L7 0 L1.9 1.9 L0 7 L-1.9 1.9 L-7 0 L-1.9 -1.9 Z" />
+          </g>
+          <g transform="translate(277 214) scale(1.15)">
+            <path className="m96-sp m96-sp3" d="M0 -7 L1.9 -1.9 L7 0 L1.9 1.9 L0 7 L-1.9 1.9 L-7 0 L-1.9 -1.9 Z" />
+          </g>
         </g>
       )}
 
       <g className="m96-bob">
         <g className="m96-breathe">
-          <g filter={'url(#' + id('fuzz') + ')'}>
-            <g fill={'url(#' + id('skin') + ')'}>
-              {BODY.map((c, i) => (
-                <circle key={i} cx={c.cx} cy={c.cy} r={c.r} />
-              ))}
-            </g>
-            <g clipPath={'url(#' + id('bodyClip') + ')'}>
-              {!ink && (
-                <>
-                  <rect x="40" y="40" width="240" height="240" fill={'url(#' + id('shade') + ')'} />
-                  <ellipse cx="122" cy="106" rx="70" ry="46" fill="#FFFFFF" opacity={0.34} filter={'url(#' + id('soft') + ')'} />
-                  <ellipse cx="102" cy="98" rx="28" ry="18" fill="#FFFFFF" opacity={0.5} filter={'url(#' + id('soft6') + ')'} />
-                  <ellipse cx="160" cy="232" rx="118" ry="32" fill="#6F8A14" opacity={0.16} filter={'url(#' + id('soft') + ')'} />
-                  <ellipse cx="160" cy="252" rx="90" ry="14" fill="#DFFF5E" opacity={0.3} filter={'url(#' + id('soft6') + ')'} />
-                </>
-              )}
-              <path d="M96 150 Q150 78 226 146" fill="none" stroke="#FFFFFF" strokeWidth={5} strokeLinecap="round" opacity={ink ? 0.12 : 0.35} filter={'url(#' + id('soft6') + ')'} />
-            </g>
+          <g fill={'url(#' + id('skin') + ')'}>
+            {BODY.map((c, i) => (
+              <circle key={i} cx={c.cx} cy={c.cy} r={c.r} />
+            ))}
+          </g>
+          <g clipPath={'url(#' + id('bodyClip') + ')'}>
+            {!ink && (
+              <>
+                <rect x="40" y="40" width="240" height="240" fill={'url(#' + id('shade') + ')'} />
+                <ellipse cx="122" cy="106" rx="82" ry="58" fill={'url(#' + id('gloss') + ')'} />
+                <ellipse cx="102" cy="98" rx="34" ry="23" fill={'url(#' + id('gloss2') + ')'} />
+                <ellipse cx="160" cy="232" rx="128" ry="40" fill={'url(#' + id('low') + ')'} />
+                <ellipse cx="160" cy="252" rx="96" ry="18" fill={'url(#' + id('low2') + ')'} />
+              </>
+            )}
           </g>
 
           {has('earrings') && (
@@ -397,7 +416,7 @@ export default function Mascot({
             </g>
           )}
 
-          <g className="m96-gaze" style={{ transform: 'translate(' + gaze.x.toFixed(2) + 'px,' + gaze.y.toFixed(2) + 'px)' }}>
+          <g className={'m96-gaze' + (live ? ' is-live' : '')} style={{ transform: 'translate(' + gaze.x.toFixed(2) + 'px,' + gaze.y.toFixed(2) + 'px)' }}>
             <g className="m96-look">
               <g className="m96-eyes">
                 <Eyes expr={expr} theme={theme} />
