@@ -1,0 +1,8 @@
+# Decisions made by a person, each citing an ADR in DECISIONS.md.
+
+[[size]]
+adr = "ADR-001"
+date = "2026-12-10"
+reason = "the unit leans on JS engine behavior no Rust crate reproduces: V8's legacy Date.parse (month-word prefixes, two-digit-year pivot, rollover days), the \\B(?=(\\d{3})+(?!\\d)) regex lookahead, UTF-16 string indexing, and dynamically-typed inputs the original answers with TypeError; the size is mostly a reusable JS-semantics layer, not repeated logic"
+unit = "crm/shared/cabinet/"
+max = 9

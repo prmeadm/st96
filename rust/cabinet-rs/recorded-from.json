@@ -1,0 +1,27 @@
+{
+  "unit": "crm/shared/cabinet/",
+  "files": 1,
+  "fingerprint": "fe63747486cc61e6",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 1582,
+  "cases_hash": "c78be0bf476d12bd",
+  "coverage": {
+    "lines": 140,
+    "reached": 140,
+    "files": [
+      {
+        "file": "crm/shared/cabinet/docText.ts",
+        "lines": 140,
+        "reached": 140,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1582,
+  "dropped": 0,
+  "inapplicable": 0
+}

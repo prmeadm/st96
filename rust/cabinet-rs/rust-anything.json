@@ -1,0 +1,150 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "crm/shared/cabinet/",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "cabinet-rs",
+  "exports": [
+    {
+      "name": "docDate",
+      "file": "crm/shared/cabinet/docText.ts",
+      "line": 46,
+      "params": [
+        {
+          "name": "iso",
+          "ts_type": "string | null",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "renderDocumentText",
+      "file": "crm/shared/cabinet/docText.ts",
+      "line": 54,
+      "params": [
+        {
+          "name": "d",
+          "ts_type": "({\n  /** готовый текст документа, если сервер уже отрендерил его (приоритетнее повторного рендера) */\n  text?: string\n  id: string\n  kind: ('invoice' | 'act' | 'receipt')\n  number: string\n  status: string\n  amount: number\n  currency: string\n  issued_at: string | null\n  order_number?: string | null\n  expires_at?: string | null\n  buyer?: string | null\n  items?: { title: string; quantity: number; amount: number }[]\n  legacy?: boolean\n})",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "scoreDocument",
+      "file": "crm/shared/cabinet/docText.ts",
+      "line": 95,
+      "params": [
+        {
+          "name": "query",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "d",
+          "ts_type": "({\n  /** готовый текст документа, если сервер уже отрендерил его (приоритетнее повторного рендера) */\n  text?: string\n  id: string\n  kind: ('invoice' | 'act' | 'receipt')\n  number: string\n  status: string\n  amount: number\n  currency: string\n  issued_at: string | null\n  order_number?: string | null\n  expires_at?: string | null\n  buyer?: string | null\n  items?: { title: string; quantity: number; amount: number }[]\n  legacy?: boolean\n})",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "docText",
+      "file": "crm/shared/cabinet/docText.ts",
+      "line": 118,
+      "params": [
+        {
+          "name": "d",
+          "ts_type": "({\n  /** готовый текст документа, если сервер уже отрендерил его (приоритетнее повторного рендера) */\n  text?: string\n  id: string\n  kind: ('invoice' | 'act' | 'receipt')\n  number: string\n  status: string\n  amount: number\n  currency: string\n  issued_at: string | null\n  order_number?: string | null\n  expires_at?: string | null\n  buyer?: string | null\n  items?: { title: string; quantity: number; amount: number }[]\n  legacy?: boolean\n})",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "pickRelevantDocuments",
+      "file": "crm/shared/cabinet/docText.ts",
+      "line": 125,
+      "params": [
+        {
+          "name": "query",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "docs",
+          "ts_type": "({\n  /** готовый текст документа, если сервер уже отрендерил его (приоритетнее повторного рендера) */\n  text?: string\n  id: string\n  kind: ('invoice' | 'act' | 'receipt')\n  number: string\n  status: string\n  amount: number\n  currency: string\n  issued_at: string | null\n  order_number?: string | null\n  expires_at?: string | null\n  buyer?: string | null\n  items?: { title: string; quantity: number; amount: number }[]\n  legacy?: boolean\n})[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "opts",
+          "ts_type": "{ k?: number; maxChars?: number }",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "({\n  /** готовый текст документа, если сервер уже отрендерил его (приоритетнее повторного рендера) */\n  text?: string\n  id: string\n  kind: ('invoice' | 'act' | 'receipt')\n  number: string\n  status: string\n  amount: number\n  currency: string\n  issued_at: string | null\n  order_number?: string | null\n  expires_at?: string | null\n  buyer?: string | null\n  items?: { title: string; quantity: number; amount: number }[]\n  legacy?: boolean\n})[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "documentsBlock",
+      "file": "crm/shared/cabinet/docText.ts",
+      "line": 150,
+      "params": [
+        {
+          "name": "query",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "docs",
+          "ts_type": "({\n  /** готовый текст документа, если сервер уже отрендерил его (приоритетнее повторного рендера) */\n  text?: string\n  id: string\n  kind: ('invoice' | 'act' | 'receipt')\n  number: string\n  status: string\n  amount: number\n  currency: string\n  issued_at: string | null\n  order_number?: string | null\n  expires_at?: string | null\n  buyer?: string | null\n  items?: { title: string; quantity: number; amount: number }[]\n  legacy?: boolean\n})[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "opts",
+          "ts_type": "{ k?: number; maxChars?: number }",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": []
+}
