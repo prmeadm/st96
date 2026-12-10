@@ -78,6 +78,7 @@ const rust = await measure('rust (pdf-rs)', async (input) => port.renderPdf(inpu
 
 let original = null
 try {
+  process.env.RUST_ANYTHING_UNIT_PDF = 'original' // «original» — настоящий TS; без kill-switch pdf.ts после enable отдаёт Rust
   const { renderPdf } = await import(resolve(repo, 'crm/server/cabinet/pdf.ts'))
   original = await measure('typescript (pdf.ts)', async (input) => renderPdf(input))
 } catch (error) {
