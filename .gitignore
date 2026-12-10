@@ -37,3 +37,11 @@ brand/screens-b-leasing/
 
 # Локальные артефакты handoff/доставки
 .dsh/
+
+# graphify: в git только текущий граф, отчёт и справочники секций; кэш, снапшоты и html — локальны
+graphify-out/cache/
+graphify-out/graph.html
+graphify-out/cost.json
+graphify-out/2026-*/
+graphify-out/memory/
+graphify-out/reflections/

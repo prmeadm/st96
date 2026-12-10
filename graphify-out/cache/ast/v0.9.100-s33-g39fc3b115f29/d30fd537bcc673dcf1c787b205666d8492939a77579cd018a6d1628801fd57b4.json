@@ -1,1 +1,0 @@
-{"nodes": [{"id": "$graphify-root$_crm_supabase_migrations_0046_agent_trial_7_days_sql", "label": "0046_agent_trial_7_days.sql", "file_type": "code", "source_file": "crm/supabase/migrations/0046_agent_trial_7_days.sql", "source_location": null}], "edges": []}
