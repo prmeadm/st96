@@ -52,9 +52,9 @@ const outbox = (key: string, title: string, hint: string, variables: string[], s
   html: st96Email({ heading, content: paragraphs.map(p).join(''), preheader: paragraphs[0], buttonHref: cta ? '{{cabinet_url}}' : undefined, buttonLabel: cta }),
 })
 
-const staff = (key: string, title: string, hint: string, variables: string[], subject: string, heading: string, paragraphs: string[], buttonLabel: string): EmailTemplateDef => ({
+const staff = (key: string, title: string, hint: string, variables: string[], subject: string, heading: string, paragraphs: string[], buttonLabel: string, buttonHref: string = '{{admin_url}}'): EmailTemplateDef => ({
   key, group: 'staff', title, hint, variables, subject,
-  html: st96Email({ heading, content: paragraphs.map(p).join(''), preheader: paragraphs[0], buttonHref: '{{admin_url}}', buttonLabel }),
+  html: st96Email({ heading, content: paragraphs.map(p).join(''), preheader: paragraphs[0], buttonHref, buttonLabel }),
 })
 
 const auth = (key: string, title: string, hint: string, subject: string, heading: string, paragraphs: string[], buttonHref?: string, buttonLabel?: string, extraVars: string[] = []): EmailTemplateDef => ({
@@ -130,11 +130,11 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     ['Аккаунт {{ .Provider }} отвязан как способ входа.', 'Если это были не вы — напишите в поддержку.'], undefined, undefined, ['.Provider']),
 
   // ── Персонал: приглашения и уведомления админам (очередь crm.email_outbox) ──
-  staff('staff_invite', 'Приглашение в админ-панель', 'Сотруднику при выдаче доступа (логин/пароль).',
-    ['email', 'password', 'admin_url'],
+  staff('staff_invite', 'Приглашение в админ-панель', 'Сотруднику при выдаче доступа (одноразовая ссылка установки пароля).',
+    ['email', 'setup_url'],
     'Доступ в админ-панель ST96', 'Доступ в админ-панель ST96',
-    ['Здравствуйте! Вам выдан доступ в админ-панель ST96.', 'Логин: {{email}}', 'Пароль: {{password}}', 'Нажмите кнопку, чтобы открыть панель, и войдите с этими данными.'],
-    'Открыть админ-панель'),
+    ['Здравствуйте! Вам выдан доступ в админ-панель ST96.', 'Логин: {{email}}', 'Кнопка ниже открывает одноразовую ссылку для установки пароля. Ссылка действует ограниченное время; если она истекла — попросите владельца выслать новую.', 'После установки пароля вход в панель: логин и пароль.'],
+    'Установить пароль и открыть панель', '{{setup_url}}'),
   staff('admin_order_created', 'Новая заявка', 'Админам при создании новой заявки.',
     ['order_number', 'client', 'service', 'amount', 'currency', 'payer_type', 'next_step', 'admin_url'],
     'Новая заявка {{order_number}} — ST96', 'Новая заявка {{order_number}}',

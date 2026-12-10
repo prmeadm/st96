@@ -13,12 +13,16 @@ export async function confirmOrderPaid(db: Db, orderId: string | null): Promise<
   if (!orderId) return
   try {
     const { data } = await db.rpc('cabinet_confirm_payment', { p_order_id: orderId, p_admin: null })
-    const result = (data ?? {}) as { ok?: boolean; idempotent?: boolean }
+    const result = (data ?? {}) as { ok?: boolean; idempotent?: boolean; error?: string; paid_minor?: number }
     if (result.ok || result.idempotent) {
       // Оплачен пакет Sale AI-агента — сразу выдаём клиенту экземпляр, без шага админа.
       await ensureModuleForOrder(db, orderId)
       return
     }
+    // Банковские платежи не покрывают сумму заказа (0064): НЕ активируем и НЕ
+    // помечаем заказ оплаченным — администраторы увидят платёж в письме
+    // notifyPaymentReceived и разберутся вручную (возврат/доплата).
+    if (result.error === 'amount_mismatch') return
   } catch {
     // RPC не сработал (сеть) — ниже всё равно помечаем оплаченным.
   }

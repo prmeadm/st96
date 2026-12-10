@@ -23,8 +23,9 @@ fn is_marker_object(o: &serde_json::Map<String, serde_json::Value>) -> bool {
 }
 
 fn parse_json_value(text: &str) -> Result<serde_json::Value, String> {
+    // Глубина входа ограничена лимитом serde (128): враждебная глубокая вложенность
+    // падает TypeError, а не переполнением стека (SIGSEGV, который catch_unwind не ловит).
     let mut de = serde_json::Deserializer::from_str(text);
-    de.disable_recursion_limit();
     let value = <serde_json::Value as serde::Deserialize>::deserialize(&mut de)
         .map_err(|e| format!("TypeError: {e}"))?;
     de.end().map_err(|e| format!("TypeError: {e}"))?;
@@ -32,9 +33,16 @@ fn parse_json_value(text: &str) -> Result<serde_json::Value, String> {
 }
 
 fn unwrap_object_markers(value: serde_json::Value) -> serde_json::Value {
+    unwrap_object_markers_depth(value, 0)
+}
+
+fn unwrap_object_markers_depth(value: serde_json::Value, depth: usize) -> serde_json::Value {
+    if depth > 64 {
+        return value; // защита от переполнения стека на враждебной вложенности
+    }
     match value {
         serde_json::Value::Array(items) => {
-            serde_json::Value::Array(items.into_iter().map(unwrap_object_markers).collect())
+            serde_json::Value::Array(items.into_iter().map(|v| unwrap_object_markers_depth(v, depth + 1)).collect())
         }
         serde_json::Value::Object(mut o) => {
             if o.len() == 1
@@ -46,13 +54,13 @@ fn unwrap_object_markers(value: serde_json::Value) -> serde_json::Value {
                 return serde_json::Value::Object(
                     inner
                         .into_iter()
-                        .map(|(k, v)| (k, unwrap_object_markers(v)))
+                        .map(|(k, v)| (k, unwrap_object_markers_depth(v, depth + 1)))
                         .collect(),
                 );
             }
             serde_json::Value::Object(
                 o.into_iter()
-                    .map(|(k, v)| (k, unwrap_object_markers(v)))
+                    .map(|(k, v)| (k, unwrap_object_markers_depth(v, depth + 1)))
                     .collect(),
             )
         }
@@ -236,7 +244,6 @@ pub fn from_json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String
         return serde_json::from_str::<T>("null").map_err(|e| format!("TypeError: {e}"));
     }
     let mut de = serde_json::Deserializer::from_str(text);
-    de.disable_recursion_limit();
     let value =
         <T as serde::Deserialize>::deserialize(&mut de).map_err(|e| format!("TypeError: {e}"))?;
     de.end().map_err(|e| format!("TypeError: {e}"))?;

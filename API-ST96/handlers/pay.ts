@@ -100,12 +100,19 @@ export default async function handler(req: Request) {
     if (orderId) {
       const { data: order } = await db
         .from('orders')
-        .select('client_id, number, payer_type')
+        .select('client_id, number, payer_type, status, amount')
         .eq('id', orderId)
         .maybeSingle()
       if (!order || order.client_id !== clientId) return json({ error: 'order_not_found' }, 404)
+      // Оплата принимается только за неистекший/неаннулированный заказ: иначе деньги
+      // списываются без активации (истёкший заказ RPC не подтвердит).
+      if ((order as { status?: string }).status !== 'pending_payment') return json({ error: 'order_not_payable' }, 409)
       // Онлайн-эквайринг — только для физлиц; юрлица платят по счёту на расчётный счёт (подтверждает админ вручную).
       if ((order as { payer_type?: string }).payer_type === 'legal') return json({ error: 'legal_pays_by_invoice' }, 422)
+      // Сверка суммы: старт оплаты с суммой меньше суммы заказа создал бы «оплату за 1 BYN»
+      // (банк подтвердит платёж, а сверка на подтверждении — уже поздно для UX).
+      const orderMinor = Math.round(Number((order as { amount?: number }).amount ?? 0) * 100)
+      if (!Number.isFinite(orderMinor) || amount < orderMinor) return json({ error: 'amount_below_order', orderAmountMinor: orderMinor }, 400)
       // На платёжной странице показываем, за что именно платит клиент (позиции заказа).
       const { data: items } = await db.from('order_items').select('title').eq('order_id', orderId)
       const titles = ((items ?? []) as { title: string | null }[]).map((i) => i.title).filter((t): t is string => !!t).slice(0, 6)

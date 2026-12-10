@@ -15,6 +15,18 @@ async function cookieUserId(req: Request): Promise<string | null> {
   return r ? r.user.id : null
 }
 
+/** Идентификатор админа из cookie-сессии st96_sid (или старый Bearer). Для audit_log: ручное
+ * подтверждение оплаты при cookie-входе иначе писалось бы без актора. null = не найден. */
+export async function adminUserId(req: Request, url: string, key: string): Promise<string | null> {
+  const uid = await cookieUserId(req)
+  if (uid) return uid
+  const jwt = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
+  if (!jwt) return null
+  const db = client(url, key)
+  const { data: u } = await db.auth.getUser(jwt).catch(() => ({ data: { user: null } }))
+  return u.user?.id ?? null
+}
+
 /** Пускает только администраторов: cookie-сессия st96_sid (или старый Bearer) проверяется по таблице admins. null = можно. */
 export async function requireAdmin(req: Request, url: string, key: string): Promise<Response | null> {
   const db = client(url, key)

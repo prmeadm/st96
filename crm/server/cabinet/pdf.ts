@@ -6,7 +6,7 @@ if (__rustAnything_pdf_rs) { renderPdf = __rustAnything_pdf_rs.renderPdf }
 // <<< rust-anything: pdf-rs
 import { gunzipSync } from 'node:zlib'
 import { PDFDocument, PDFString, rgb } from 'pdf-lib'
-import { OFFER_DATE_LABEL } from '../../shared/offer.js'
+import { OFFER_DATE_LABEL, OFFER_DATE_LABEL_EN } from '../../shared/offer.js'
 import fontkit from '@pdf-lib/fontkit'
 import { INTER_TTF_GZ_B64 } from './font.js'
 import { SIGNATURE_PNG_B64 } from './signatureAsset.js'
@@ -177,6 +177,7 @@ const S = {
 export async function renderPdf(input: PdfInput): Promise<Uint8Array> {
   const en = input.language === 'en'
   const t = en ? S.en : S.ru
+  const offerLabel = en ? OFFER_DATE_LABEL_EN : OFFER_DATE_LABEL
   const ex: ExecutorFull = { ...EXECUTOR, ...(input.executor || {}) }
   const locale = en ? 'en-GB' : 'ru-RU'
   const money = (n: number, c: string) =>
@@ -371,7 +372,7 @@ export async function renderPdf(input: PdfInput): Promise<Uint8Array> {
     y = sigY - Math.max(sigH * 0.78, 46) - 12
     text(t.act_unilateral, 7.5, DIM)
     y -= 11
-    text(t.offer_ref + ' ' + OFFER_DATE_LABEL + ':', 7.5, DIM)
+    text(t.offer_ref + ' ' + offerLabel + ':', 7.5, DIM)
     const actOfferY = y - 9
     page.drawText(offerUrl, { x: left, y: actOfferY, size: 8, font, color: INK })
     try {
@@ -425,7 +426,7 @@ export async function renderPdf(input: PdfInput): Promise<Uint8Array> {
 
   // Сноска на публичную оферту (акцепт оплатой) + кликабельная ссылка.
   y = sigY - Math.max(sigH * 0.78, 18) - 24
-  text(t.offer + ' ' + OFFER_DATE_LABEL + ':', 7.5, DIM)
+  text(t.offer + ' ' + offerLabel + ':', 7.5, DIM)
   const offerY = y - 12
   page.drawText(offerUrl, { x: left, y: offerY, size: 8, font, color: INK })
   try {

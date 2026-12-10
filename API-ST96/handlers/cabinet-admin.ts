@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { ensureAgentForOrder } from '../../crm/server/saleAgent/provision.js'
 import { grantAgentTrial, TrialError } from '../../crm/server/saleAgent/trial.js'
 import { dbSchema } from '../../crm/server/env.js'
-import { requireAdmin, json } from '../../crm/server/adminAuth.js'
+import { requireAdmin, json, adminUserId } from '../../crm/server/adminAuth.js'
 import { paymentSummaryByOrder } from '../../crm/server/paymentSummary.js'
 import { buildModules } from '../../crm/server/cabinet/modules.js'
 
@@ -134,9 +134,7 @@ export default async function handler(req: Request) {
   if (action === 'confirm_payment' || action === 'void_order') {
     const orderId = typeof body.order_id === 'string' ? body.order_id : ''
     if (!orderId) return json({ error: 'order_id is required' }, 400)
-    const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
-    const { data: authUser } = await db.auth.getUser(jwt)
-    const adminId = authUser?.user?.id ?? null
+    const adminId = await adminUserId(req, url, key)
     const fn = action === 'confirm_payment' ? 'cabinet_confirm_payment' : 'cabinet_void_order'
     const { data, error } = await db.rpc(fn, { p_order_id: orderId, p_admin: adminId })
     if (error) return json({ error: 'transaction_failed' }, 500)

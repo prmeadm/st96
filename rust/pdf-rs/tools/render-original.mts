@@ -15,6 +15,10 @@ const here = dirname(fileURLToPath(import.meta.url))
 const crate = resolve(here, '..')
 const repo = resolve(crate, '../..')
 
+// The original must be the original: `crm/server/cabinet/pdf.ts` carries the enable
+// block that rebinds renderPdf to the Rust module, so force the kill switch before
+// importing it.
+process.env.RUST_ANYTHING_UNIT_PDF = 'original'
 const { renderPdf } = await import(resolve(repo, 'crm/server/cabinet/pdf.ts'))
 
 const which = process.argv[2] ?? 'all'

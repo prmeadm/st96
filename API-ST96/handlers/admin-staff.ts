@@ -10,14 +10,6 @@ type Db = any
 const ROLES = ['owner', 'manager', 'support', 'analyst', 'billing']
 const ADMIN = 'https://st96.by/admin'
 
-const genPassword = () => {
-  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
-  const arr = new Uint8Array(12)
-  crypto.getRandomValues(arr)
-  let p = ''
-  for (let i = 0; i < 12; i++) p += chars[arr[i] % chars.length]
-  return 'ST96-' + p.slice(0, 4) + '-' + p.slice(4, 8)
-}
 
 const callerId = async (req: Request, db: Db) => {
   const jwt = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
@@ -52,9 +44,8 @@ export default async function handler(req: Request) {
     const role = String(body.role || 'manager')
     if (!email.includes('@')) return json({ error: 'bad_email' }, 400)
     if (!ROLES.includes(role)) return json({ error: 'bad_role' }, 400)
-    const password = genPassword()
     const { data: au, error: auErr } = await db.auth.admin.createUser({
-      email, password, email_confirm: true,
+      email, email_confirm: true,
       user_metadata: { name: name || undefined, surname: surname || undefined },
     })
     if (auErr || !au?.user) return json({ error: auErr?.message || 'create_user_failed' }, 400)
@@ -62,7 +53,12 @@ export default async function handler(req: Request) {
       user_id: au.user.id, role, email, name: name || null, surname: surname || null, phone: phone || null, invited_at: new Date().toISOString(),
     })
     if (insErr) return json({ error: 'admins_insert_failed' }, 500)
-    await db.from('email_outbox').insert({ to_email: email, template: 'staff_invite', status: 'queued', payload: { email, password, admin_url: ADMIN } })
+    // Пароль больше не отправляется письмом (plaintext в почте — P3 ревью): сотрудник
+    // получает одноразовую ссылку Supabase recovery и сам устанавливает пароль.
+    const link = await db.auth.admin.generateLink({ type: 'recovery', email })
+      .then((r: { data?: { properties?: { action_link?: string }; action_link?: string } }) => (r.data?.properties?.action_link ?? r.data?.action_link) as string | undefined)
+      .catch(() => undefined)
+    await db.from('email_outbox').insert({ to_email: email, template: 'staff_invite', status: 'queued', payload: { email, setup_url: link, admin_url: ADMIN } })
     return json({ ok: true, user_id: au.user.id })
   }
 

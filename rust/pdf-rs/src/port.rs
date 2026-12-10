@@ -18,6 +18,8 @@
 #![forbid(unsafe_code)]
 
 mod pinned;
+#[path = "port/offer_labels.rs"]
+mod offer_labels;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -51,8 +53,20 @@ const LINE_HEIGHT: f32 = 24.0;
 
 const OFFER_URL: &str = "https://st96.by/offer";
 
-/// `OFFER_DATE_LABEL` from `crm/shared/offer.ts`; the `en` documents use it too.
+/// `OFFER_DATE_LABEL`/`OFFER_DATE_LABEL_EN` из `crm/shared/offer.ts`.
+/// build.rs перегенерирует `port/offer_labels.rs` из источника при каждой сборке
+/// в репо; константы ниже — fallback для сборки вне репо и сверка через тест.
 const OFFER_DATE_LABEL: &str = "06 декабря 2026 г";
+const OFFER_DATE_LABEL_EN: &str = "December 6, 2026";
+
+/// Активный label оферты: из build.rs-перегенерированного источника, с fallback на
+/// локальные константы, и EN-вариант для англоязычных документов (оригинал использовал
+/// русскую метку и в EN — P3 ревью, исправлено вместе с источником).
+fn offer_label(en: bool) -> &'static str {
+    let ru = if offer_labels::OFFER_DATE_LABEL.is_empty() { OFFER_DATE_LABEL } else { offer_labels::OFFER_DATE_LABEL };
+    let en_label = if offer_labels::OFFER_DATE_LABEL_EN.is_empty() { OFFER_DATE_LABEL_EN } else { offer_labels::OFFER_DATE_LABEL_EN };
+    if en { en_label } else { ru }
+}
 
 const INTER_TTF: &[u8] = include_bytes!("../assets/inter.ttf");
 const SIGNATURE_PNG: &[u8] = include_bytes!("../assets/signature.png");
@@ -1642,7 +1656,7 @@ fn draw_document(
         canvas.text(s.act_unilateral, 7.5, DIM, LEFT);
         canvas.y -= 11.0;
         canvas.text(
-            &format!("{} {}:", s.offer_ref, OFFER_DATE_LABEL),
+            &format!("{} {}:", s.offer_ref, offer_label(en)),
             7.5,
             DIM,
             LEFT,
@@ -1702,7 +1716,7 @@ fn draw_document(
 
     canvas.y = sig_y - (sig_h * 0.78).max(18.0) - 24.0;
     canvas.text(
-        &format!("{} {}:", s.offer, OFFER_DATE_LABEL),
+        &format!("{} {}:", s.offer, offer_label(en)),
         7.5,
         DIM,
         LEFT,
