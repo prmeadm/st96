@@ -1,3 +1,9 @@
+// >>> rust-anything: pdf-rs is on. `rust-anything disable ../../../rust/pdf-rs` removes this block.
+// @ts-ignore
+const __rustAnything_pdf_rs = ((p) => p && p.env.RUST_ANYTHING_MODE !== 'old' && p.env.RUST_ANYTHING_UNIT_PDF !== 'original' && (() => { try { const m = p.getBuiltinModule('node:module'); const at = p.getBuiltinModule('node:path').join(import.meta.dirname, "../../../rust/pdf-rs/index.cjs"); return m.createRequire(at)(at) } catch (e) { if (p.env.RUST_ANYTHING_MODE === 'new') throw e } })())(globalThis.process)
+// @ts-ignore
+if (__rustAnything_pdf_rs) { renderPdf = __rustAnything_pdf_rs.renderPdf }
+// <<< rust-anything: pdf-rs
 import { gunzipSync } from 'node:zlib'
 import { PDFDocument, PDFString, rgb } from 'pdf-lib'
 import { OFFER_DATE_LABEL } from '../../shared/offer.js'

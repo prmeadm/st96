@@ -1,0 +1,45 @@
+{
+  "unit": "crm/server/cabinet/pdf.ts",
+  "files": 4,
+  "fingerprint": "0f6effb0a0dd863d",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 69,
+  "cases_hash": "3b39e9af13706715",
+  "coverage": {
+    "lines": 429,
+    "reached": 425,
+    "files": [
+      {
+        "file": "crm/server/cabinet/font.ts",
+        "lines": 2,
+        "reached": 2,
+        "missed": ""
+      },
+      {
+        "file": "crm/server/cabinet/pdf.ts",
+        "lines": 416,
+        "reached": 412,
+        "missed": "381-382, 435-436"
+      },
+      {
+        "file": "crm/server/cabinet/signatureAsset.ts",
+        "lines": 4,
+        "reached": 4,
+        "missed": ""
+      },
+      {
+        "file": "crm/shared/offer.ts",
+        "lines": 7,
+        "reached": 7,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 69,
+  "dropped": 0,
+  "inapplicable": 0
+}

@@ -1,0 +1,31 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "crm/server/cabinet/pdf.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "pdf-rs",
+  "exports": [
+    {
+      "name": "renderPdf",
+      "file": "crm/server/cabinet/pdf.ts",
+      "line": 171,
+      "params": [
+        {
+          "name": "input",
+          "ts_type": "({\n  kind: ('invoice' | 'act' | 'receipt')\n  number: string\n  date: Date\n  orderNumber: string\n  amount: number\n  currency: string\n  payerType: 'individual' | 'legal'\n  buyer: Record<string, unknown>\n  client: {\n    name: string | null\n    company: string | null\n    email: string | null\n    phone: string | null\n    legal_name: string | null\n    unp: string | null\n    legal_address: string | null\n    bank_details: string | null\n    contact_position?: string | null\n    contact_name?: string | null\n  }\n  items: { title: string; quantity: number; amount: number; credits?: number | null }[]\n  expiresAt?: string | null\n  language?: 'ru' | 'en'\n  executor?: {\n  name?: string\n  unp?: string\n  okpo?: string\n  address?: string\n  account?: string\n  bank?: string\n  swift?: string\n  director?: string\n  directorShort?: string\n  vat?: string\n  phone?: string\n  email?: string\n}\n  /** Если не передан — используется встроенное факсимиле подписи. */\n  signaturePng?: Uint8Array\n  /** true — не рисовать подпись и место печати (например, для чека). */\n  noSignature?: boolean\n})",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Promise<Uint8Array>",
+      "is_async": true,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "bindings"
+}

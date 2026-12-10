@@ -6,3 +6,9 @@ date = "2026-12-10"
 reason = "the unit leans on JS engine behavior no Rust crate reproduces: V8's legacy Date.parse (month-word prefixes, two-digit-year pivot, rollover days), the \\B(?=(\\d{3})+(?!\\d)) regex lookahead, UTF-16 string indexing, and dynamically-typed inputs the original answers with TypeError; the size is mostly a reusable JS-semantics layer, not repeated logic"
 unit = "crm/shared/cabinet/"
 max = 9
+
+[[behavior]]
+adr = "ADR-002"
+date = "2026-12-10"
+reason = "renderPdf returns PDF bytes produced by pdf-lib's serializer (object streams, flate xref stream, non-subsetted 876KB font). Byte equality would lock the port into pdf-lib's serializer and its defects instead of the product's behavior: the client-visible document. The port is visually equivalent (same layout, texts, colors, signature, link annotation) and behaviorally equivalent on error classes (TypeError on garbage inputs, from cases.jsonl); verified by tools/verify.py (pymupdf span comparison) and the original's own pdf.test.ts against the Rust module"
+unit = "crm/server/cabinet/pdf.ts"
