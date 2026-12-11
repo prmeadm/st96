@@ -2,6 +2,7 @@
 // в проде это Supabase, в тестах — память.
 import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from './env.js'
+import { minskNow } from './workingHours.js'
 import type { Funnel, JobRow, RunRow } from './funnels/types.js'
 import type { TemplateRow } from './templates.js'
 import type { AudienceClient, BroadcastRow, Segment } from './broadcasts.js'
@@ -76,6 +77,21 @@ export type MessageInsert = {
   text: string | null
   tg_chat_id: number | null
   tg_message_id: number | null
+}
+
+/** Модуль кредитов клиента для /balance: активный период пакета или докупленные остатки. */
+export type CreditModule = {
+  title: string
+  kind: 'package' | 'topup'
+  period_end: string | null
+  credits_left: number
+  credits_limit: number
+}
+
+/** Баланс и расход кредитов клиента для команды /balance в боте. */
+export type ClientCreditsOverview = {
+  modules: CreditModule[]
+  usage_today: { credits: number; messages: number }
 }
 
 export interface Repo {
@@ -204,6 +220,8 @@ export interface Repo {
   getInvoice(id: string): Promise<InvoiceRow | null>
   listInvoices(clientId: string): Promise<InvoiceRow[]>
   updateInvoice(id: string, patch: Partial<Omit<InvoiceInsert, 'client_id' | 'kind' | 'amount'>>): Promise<void>
+  /** Баланс кредитов клиента для /balance: активные периоды пакетов (поддержка и агент), докупки и расход агентов за сегодня. Только чтение. */
+  clientCreditsOverview(clientId: string): Promise<ClientCreditsOverview>
   insertAudit(a: AuditInsert): Promise<void>
   listAudit(projectId: string): Promise<AgentAuditRow[]>
 }
@@ -767,6 +785,47 @@ export function supabaseRepo(url: string, key: string): Repo {
     },
     async updateInvoice(id, patch) {
       ok(await db.from('invoices').update(patch).eq('id', id), 'updateInvoice')
+    },
+    async clientCreditsOverview(clientId) {
+      // Активные периоды пакетов проектов клиента (и поддержки, и Sale AI-агента) — с названием пакета.
+      const modules: CreditModule[] = []
+      const projects = (ok(await db.from('client_projects').select('id').eq('client_id', clientId), 'clientCreditsOverview projects') ?? []) as { id: string }[]
+      if (projects.length) {
+        const periods = (ok(await db
+          .from('package_periods')
+          .select('period_end, credits_limit, credits_used, packages(title)')
+          .eq('status', 'active')
+          .gt('period_end', new Date().toISOString())
+          .in('project_id', projects.map((p) => p.id))
+          .order('period_end'), 'clientCreditsOverview periods') ?? []) as unknown as { period_end: string; credits_limit: number | null; credits_used: number | null; packages: { title: string }[] | null }[]
+        for (const p of periods) {
+          modules.push({
+            title: p.packages?.[0]?.title ?? 'Пакет',
+            kind: 'package',
+            period_end: p.period_end,
+            credits_left: Math.max((p.credits_limit ?? 0) - (p.credits_used ?? 0), 0),
+            credits_limit: p.credits_limit ?? 0,
+          })
+        }
+      }
+      // Докупленные кредиты не сгорают: показываем одной строкой — суммарный остаток.
+      const topups = (ok(await db.from('client_credit_topups').select('credits, credits_used').eq('client_id', clientId), 'clientCreditsOverview topups') ?? []) as { credits: number; credits_used: number }[]
+      const topupLeft = topups.reduce((s, t) => s + Math.max(t.credits - t.credits_used, 0), 0)
+      if (topupLeft > 0) {
+        modules.push({ title: 'Докуплено', kind: 'topup', period_end: null, credits_left: topupLeft, credits_limit: topups.reduce((s, t) => s + t.credits, 0) })
+      }
+      // Расход Sale AI-агентов клиента за сегодня (день по Минску, как рабочие часы).
+      let usage_today = { credits: 0, messages: 0 }
+      const agents = (ok(await db.from('sale_agents').select('id').eq('client_id', clientId), 'clientCreditsOverview agents') ?? []) as { id: string }[]
+      if (agents.length) {
+        const usageRows = (ok(await db
+          .from('sale_agent_usage')
+          .select('credits, messages')
+          .in('agent_id', agents.map((a) => a.id))
+          .eq('period_start', minskNow(new Date()).iso), 'clientCreditsOverview usage') ?? []) as { credits: number; messages: number }[]
+        usage_today = usageRows.reduce((s, u) => ({ credits: s.credits + (u.credits ?? 0), messages: s.messages + (u.messages ?? 0) }), usage_today)
+      }
+      return { modules, usage_today }
     },
     async insertAudit(a) {
       ok(await db.from('agent_audit_log').insert(a), 'insertAudit')

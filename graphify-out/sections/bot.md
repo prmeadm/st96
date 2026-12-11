@@ -2,7 +2,7 @@
 
 Вебхук Telegram, /start и /stop, темы клиентов в группе «Лиды ST96», команды сотрудников (/shablon, /book, //заметка, /close), пересылка диалога человеку.
 
-Граф раздела: `graphify-out/sections/bot/graph.json` (55 узлов, 97 внутренних связей).
+Граф раздела: `graphify-out/sections/bot/graph.json` (58 узлов, 102 внутренних связей).
 
 ## С чего начать сессию
 
@@ -15,30 +15,30 @@
 
 - `st96_leads_bot/bot/dialog.ts` — 13 узл.
 - `st96_leads_bot/bot/bot.ts` — 11 узл.
+- `st96_leads_bot/bot/bot.test.ts` — 11 узл.
 - `st96_leads_bot/bot/siteRef.ts` — 11 узл.
-- `st96_leads_bot/bot/bot.test.ts` — 10 узл.
 - `st96_leads_bot/bot/support.ts` — 5 узл.
-- `st96_leads_bot/bot/texts.ts` — 3 узл.
+- `st96_leads_bot/bot/texts.ts` — 5 узл.
 - `api/telegram.ts` — 2 узл.
 
 ## Главные узлы (больше всего связей)
 
 - `createBot()` (st96_leads_bot/bot/bot.ts:L101)
 - `sendContent()` (st96_leads_bot/bot/dialog.ts:L176)
-- `beginStart()` (st96_leads_bot/bot/bot.ts:L68)
 - `handleTopicMessage()` (st96_leads_bot/bot/dialog.ts:L80)
-- `ensureClient()` (st96_leads_bot/bot/bot.ts:L34)
+- `beginStart()` (st96_leads_bot/bot/bot.ts:L68)
 - `sendTemplate()` (st96_leads_bot/bot/dialog.ts:L242)
-- `relayToAdmins()` (st96_leads_bot/bot/dialog.ts:L52)
-- `resumeAi()` (st96_leads_bot/bot/support.ts:L14)
+- `ensureClient()` (st96_leads_bot/bot/bot.ts:L34)
 - `verifySiteRef()` (st96_leads_bot/bot/siteRef.ts:L41)
+- `resumeAi()` (st96_leads_bot/bot/support.ts:L14)
+- `relayToAdmins()` (st96_leads_bot/bot/dialog.ts:L52)
 - `ensureTopic()` (st96_leads_bot/bot/dialog.ts:L38)
-- `issueSiteRef()` (st96_leads_bot/bot/siteRef.ts:L60)
-- `cardText()` (st96_leads_bot/bot/dialog.ts:L23)
+- `signSiteRef()` (st96_leads_bot/bot/siteRef.ts:L27)
+- `linkLeadClient()` (st96_leads_bot/bot/bot.ts:L25)
 
 ## От чего зависит (вызовы в другие разделы)
 
-- **Данные и инфраструктура** (60): `.bumpTemplateUsed()`, `.claimUpdate()`, `.confirmTelegramAuth()`, `.findActiveRun()`, `.findClient()`, `.findClientById()`
+- **Данные и инфраструктура** (61): `.bumpTemplateUsed()`, `.claimUpdate()`, `.clientCreditsOverview()`, `.confirmTelegramAuth()`, `.findActiveRun()`, `.findClient()`
 - **Воронки** (35): `CAPTION_LIMIT`, `Env`, `NOT_A_FILE_ERROR`, `TRIGGER`, `canonicalVideoUrl()`, `demo.ts`
 - **Запись на встречу** (13): `bookingUrl()`, `createBooking()`, `decideBooking()`, `loadDirectAdmins()`, `notify.ts`, `notifyClientDecision()`
 - **Заявки и клиенты** (10): `clickablePhone()`, `ingestGroupMessage()`, `ingestLead()`, `leads/ingest.ts`, `parse.ts`, `parseLead()`

@@ -1,5 +1,6 @@
 // Репозиторий в памяти: для тестов логики без базы.
-import type { ClientRow, LeadInsert, MessageInsert, NoteInsert, Repo } from './repo.js'
+import type { ClientRow, CreditModule, LeadInsert, MessageInsert, NoteInsert, Repo } from './repo.js'
+import { minskNow } from './workingHours.js'
 import type { Funnel, JobRow, RunRow } from './funnels/types.js'
 import type { TemplateRow } from './templates.js'
 import type { AudienceClient, BroadcastRow } from './broadcasts.js'
@@ -36,6 +37,11 @@ export type MemoryRepo = Repo & {
   supportJobs: SupportJobRow[]
   invoices: InvoiceRow[]
   audit: AgentAuditRow[]
+  /** докупленные кредиты клиента (crm.client_credit_topups), для /balance */
+  creditTopups: { client_id: string; project_id: string | null; credits: number; credits_used: number }[]
+  /** Sale AI-агенты клиента (crm.sale_agents) и их дневной расход (crm.sale_agent_usage) */
+  saleAgents: { id: string; client_id: string; project_id: string | null }[]
+  saleAgentUsage: { agent_id: string; period_start: string; messages: number; credits: number }[]
   /** часы для тестов: время создания заявок */
   clock: () => Date
   recipients: { broadcast_id: string; client_id: string; status: 'pending' | 'sending' | 'sent' | 'failed'; error?: string }[]
@@ -47,7 +53,7 @@ export function memoryRepo(): MemoryRepo {
   const id = (p: string) => `${p}${++seq}`
   const seen = new Set<number>()
   const r: MemoryRepo = {
-    clients: [], leads: [], notes: [], messages: [], funnels: [], runs: [], events: [], tags: new Map(), templates: [], templateEvents: [], tgLinks: new Map(), cabinetLinks: new Map(), cabinetAuthTokens: new Map(), cabinetAccounts: new Map(), llmUsage: [], broadcasts: [], agentTasks: [], settings: new Map(), bookings: [], packages: [], clientProjects: [], scenarios: [], periods: [], supportJobs: [], invoices: [], audit: [], clock: () => new Date(), recipients: [], jobs: [], runStartedAt: new Map(),
+    clients: [], leads: [], notes: [], messages: [], funnels: [], runs: [], events: [], tags: new Map(), templates: [], templateEvents: [], tgLinks: new Map(), cabinetLinks: new Map(), cabinetAuthTokens: new Map(), cabinetAccounts: new Map(), llmUsage: [], broadcasts: [], agentTasks: [], settings: new Map(), bookings: [], packages: [], clientProjects: [], scenarios: [], periods: [], supportJobs: [], invoices: [], audit: [], clock: () => new Date(), recipients: [], jobs: [], runStartedAt: new Map(), creditTopups: [], saleAgents: [], saleAgentUsage: [],
     async claimUpdate(u) { if (seen.has(u)) return false; seen.add(u); return true },
     async findClient({ tgUserId, phone, username, topicId }) {
       if (topicId) return r.clients.find((c) => c.admin_topic_id === topicId) ?? null
@@ -313,6 +319,34 @@ export function memoryRepo(): MemoryRepo {
     async getInvoice(iid) { return r.invoices.find((x) => x.id === iid) ?? null },
     async listInvoices(clientId) { return r.invoices.filter((x) => x.client_id === clientId).reverse() },
     async updateInvoice(iid, patch) { Object.assign(r.invoices.find((x) => x.id === iid)!, patch) },
+    async clientCreditsOverview(clientId) {
+      // Активные периоды пакетов проектов клиента (поддержка и агент), затем суммарная докупка.
+      const modules: CreditModule[] = []
+      const projectIds = new Set(r.clientProjects.filter((p) => p.client_id === clientId).map((p) => p.id))
+      const nowMs = r.clock().getTime()
+      for (const p of r.periods) {
+        if (!projectIds.has(p.project_id) || p.status !== 'active' || Date.parse(p.period_end) <= nowMs) continue
+        modules.push({
+          title: r.packages.find((k) => k.id === p.package_id)?.title ?? 'Пакет',
+          kind: 'package',
+          period_end: p.period_end,
+          credits_left: Math.max((p.credits_limit ?? 0) - p.credits_used, 0),
+          credits_limit: p.credits_limit ?? 0,
+        })
+      }
+      const topups = r.creditTopups.filter((t) => t.client_id === clientId && t.credits_used < t.credits)
+      const topupLeft = topups.reduce((s, t) => s + (t.credits - t.credits_used), 0)
+      if (topupLeft > 0) {
+        modules.push({ title: 'Докуплено', kind: 'topup', period_end: null, credits_left: topupLeft, credits_limit: topups.reduce((s, t) => s + t.credits, 0) })
+      }
+      // Расход Sale AI-агентов клиента за сегодня (день по Минску, как рабочие часы).
+      const agentIds = new Set(r.saleAgents.filter((a) => a.client_id === clientId).map((a) => a.id))
+      const today = minskNow(r.clock()).iso
+      const usage_today = r.saleAgentUsage
+        .filter((u) => agentIds.has(u.agent_id) && u.period_start === today)
+        .reduce((s, u) => ({ credits: s.credits + (u.credits ?? 0), messages: s.messages + (u.messages ?? 0) }), { credits: 0, messages: 0 })
+      return { modules, usage_today }
+    },
     async insertAudit(a) { r.audit.push({ id: ++seq, client_id: null, project_id: null, job_id: null, payload: null, created_at: r.clock().toISOString(), ...a }) },
     async listAudit(projectId) { return r.audit.filter((x) => x.project_id === projectId).reverse() },
   }
