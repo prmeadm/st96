@@ -15,14 +15,17 @@ export type ConsultReq = {
   lang: Lang
   name?: string | null
   clientId?: string | null
+  /** Персональная ссылка записи по токену (?k=); передаёт воркер через bookingUrlFor.
+   *  Без неё остаётся общая ссылка /book без привязки к клиенту. */
+  bookUrl?: string | null
   /** По умолчанию да: предлагать запись на встречу. */
   offerBooking?: boolean
   now?: Date
 }
 
 /** Правила консультанта: тон, допродажа, честный отказ, рабочие часы, запись. */
-function rules(lang: Lang, askBooking: boolean, clientId?: string | null): string[] {
-  const book = bookingUrl(clientId)
+function rules(lang: Lang, askBooking: boolean, bookUrl?: string | null): string[] {
+  const book = bookUrl || bookingUrl()
   const base = [
     'Ты — консультант креативной студии ST96. Общаешься с человеком в Telegram.',
     'Голос и тон: всегда на «ты», никогда на «вы». Ты свой — лёгкий, слегка неформальный, живой. Без официоза и без цензуры, местами с юмором, но по делу.',
@@ -48,7 +51,7 @@ function rules(lang: Lang, askBooking: boolean, clientId?: string | null): strin
 export function buildConsultSystem(r: ConsultReq): string {
   const lang = r.lang
   return [
-    rules(lang, r.offerBooking !== false, r.clientId).join('\n'),
+    rules(lang, r.offerBooking !== false, r.bookUrl).join('\n'),
     '',
     'Услуги студии (с сайта st96.by):',
     servicesBrief(lang),

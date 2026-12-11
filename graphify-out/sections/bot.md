@@ -14,33 +14,33 @@
 ## Файлы
 
 - `st96_leads_bot/bot/dialog.ts` — 13 узл.
-- `st96_leads_bot/bot/bot.ts` — 11 узл.
-- `st96_leads_bot/bot/bot.test.ts` — 11 узл.
 - `st96_leads_bot/bot/siteRef.ts` — 11 узл.
+- `st96_leads_bot/bot/bot.test.ts` — 11 узл.
+- `st96_leads_bot/bot/bot.ts` — 11 узл.
 - `st96_leads_bot/bot/support.ts` — 5 узл.
 - `st96_leads_bot/bot/texts.ts` — 5 узл.
 - `api/telegram.ts` — 2 узл.
 
 ## Главные узлы (больше всего связей)
 
-- `createBot()` (st96_leads_bot/bot/bot.ts:L101)
-- `sendContent()` (st96_leads_bot/bot/dialog.ts:L176)
+- `createBot()` (st96_leads_bot/bot/bot.ts:L102)
+- `sendContent()` (st96_leads_bot/bot/dialog.ts:L177)
 - `handleTopicMessage()` (st96_leads_bot/bot/dialog.ts:L80)
-- `beginStart()` (st96_leads_bot/bot/bot.ts:L68)
-- `sendTemplate()` (st96_leads_bot/bot/dialog.ts:L242)
-- `ensureClient()` (st96_leads_bot/bot/bot.ts:L34)
-- `verifySiteRef()` (st96_leads_bot/bot/siteRef.ts:L41)
+- `beginStart()` (st96_leads_bot/bot/bot.ts:L69)
+- `sendTemplate()` (st96_leads_bot/bot/dialog.ts:L243)
+- `ensureClient()` (st96_leads_bot/bot/bot.ts:L35)
+- `ensureTopic()` (st96_leads_bot/bot/dialog.ts:L38)
 - `resumeAi()` (st96_leads_bot/bot/support.ts:L14)
 - `relayToAdmins()` (st96_leads_bot/bot/dialog.ts:L52)
-- `ensureTopic()` (st96_leads_bot/bot/dialog.ts:L38)
-- `signSiteRef()` (st96_leads_bot/bot/siteRef.ts:L27)
-- `linkLeadClient()` (st96_leads_bot/bot/bot.ts:L25)
+- `verifySiteRef()` (st96_leads_bot/bot/siteRef.ts:L41)
+- `issueSiteRef()` (st96_leads_bot/bot/siteRef.ts:L60)
+- `linkLeadClient()` (st96_leads_bot/bot/bot.ts:L26)
 
 ## От чего зависит (вызовы в другие разделы)
 
 - **Данные и инфраструктура** (61): `.bumpTemplateUsed()`, `.claimUpdate()`, `.clientCreditsOverview()`, `.confirmTelegramAuth()`, `.findActiveRun()`, `.findClient()`
 - **Воронки** (35): `CAPTION_LIMIT`, `Env`, `NOT_A_FILE_ERROR`, `TRIGGER`, `canonicalVideoUrl()`, `demo.ts`
-- **Запись на встречу** (13): `bookingUrl()`, `createBooking()`, `decideBooking()`, `loadDirectAdmins()`, `notify.ts`, `notifyClientDecision()`
+- **Запись на встречу** (17): `bookingUrlFor()`, `createBooking()`, `decideBooking()`, `loadDirectAdmins()`, `notify.ts`, `notifyClientDecision()`
 - **Заявки и клиенты** (10): `clickablePhone()`, `ingestGroupMessage()`, `ingestLead()`, `leads/ingest.ts`, `parse.ts`, `parseLead()`
 - **Шаблоны и медиа** (6): `TPL_KINDS`, `TemplateKind`, `TemplateRow`, `fillTemplate()`, `templates.ts`
 

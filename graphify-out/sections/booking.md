@@ -2,7 +2,7 @@
 
 Расписание и слоты, заявки на встречу, подтверждение кнопками, уведомления и .ics, напоминания, страница /book, раздел «Запись» в админке.
 
-Граф раздела: `graphify-out/sections/booking/graph.json` (138 узлов, 337 внутренних связей).
+Граф раздела: `graphify-out/sections/booking/graph.json` (139 узлов, 339 внутренних связей).
 
 ## С чего начать сессию
 
@@ -13,40 +13,40 @@
 
 ## Файлы
 
-- `crm/server/booking/schedule.ts` — 45 узл.
+- `crm/server/booking/schedule.ts` — 46 узл.
 - `crm/server/booking/service.ts` — 31 узл.
 - `crm/admin/pages/BookingPage.tsx` — 12 узл.
 - `crm/book/BookPage.tsx` — 8 узл.
-- `crm/server/booking/booking.test.ts` — 7 узл.
 - `crm/server/booking/notify.ts` — 7 узл.
+- `crm/server/booking/booking.test.ts` — 7 узл.
 - `crm/booking/MonthGrid.tsx` — 6 узл.
 - `crm/server/booking/types.ts` — 5 узл.
 - `crm/shared/data/serviceOptions.ts` — 4 узл.
 - `crm/server/booking/ics.ts` — 4 узл.
 - `crm/shared/data/bookingGoals.ts` — 2 узл.
 - `crm/book/index.html` — 2 узл.
-- `api/booking.ts` — 2 узл.
 - `api/booking-admin.ts` — 2 узл.
+- `api/booking.ts` — 2 узл.
 - `crm/book/main.tsx` — 1 узл.
 
 ## Главные узлы (больше всего связей)
 
 - `createBooking()` (crm/server/booking/service.ts:L98)
-- `bookingUrl()` (crm/server/booking/schedule.ts:L179)
 - `ScheduleTab()` (crm/admin/pages/BookingPage.tsx:L146)
-- `dayInfo()` (crm/server/booking/schedule.ts:L114)
+- `dayInfo()` (crm/server/booking/schedule.ts:L115)
+- `bookingUrlFor()` (crm/server/booking/schedule.ts:L197)
 - `BookingRow` (crm/server/booking/types.ts:L4)
+- `normalizeSchedule()` (crm/server/booking/schedule.ts:L73)
 - `notifyClientDecision()` (crm/server/booking/notify.ts:L48)
-- `normalizeSchedule()` (crm/server/booking/schedule.ts:L72)
+- `addDays()` (crm/server/booking/schedule.ts:L45)
+- `bookingUrl()` (crm/server/booking/schedule.ts:L180)
 - `decideBooking()` (crm/server/booking/service.ts:L174)
-- `addDays()` (crm/server/booking/schedule.ts:L44)
-- `whenLabel()` (crm/server/booking/schedule.ts:L171)
+- `whenLabel()` (crm/server/booking/schedule.ts:L172)
 - `BookingPage()` (crm/admin/pages/BookingPage.tsx:L30)
-- `isDate()` (crm/server/booking/schedule.ts:L48)
 
 ## От чего зависит (вызовы в другие разделы)
 
-- **Данные и инфраструктура** (51): `.countRecentBookings()`, `.enqueueJob()`, `.findClient()`, `.findClientById()`, `.getBooking()`, `.getSetting()`
+- **Данные и инфраструктура** (53): `.countRecentBookings()`, `.enqueueJob()`, `.findClient()`, `.findClientById()`, `.getBooking()`, `.getSetting()`
 - **Оболочка админки** (17): `Icon()`, `Icon.tsx`, `Seg()`, `Seg.tsx`, `admin/types.ts`, `api.ts`
 - **Заявки и клиенты** (11): `ContactLinks()`, `ContactLinks.tsx`, `clickablePhone()`, `normalizePhone()`, `normalizeTelegram()`, `parse.ts`
 - **Сайт st96.by** (8): `POLICY_PATH`, `PhoneField()`, `PhoneField.tsx`, `privacy.ts`
@@ -54,9 +54,9 @@
 
 ## Кто зависит от раздела (менять осторожно)
 
-- **Бот и диалоги** (13): `bookingUrl()`, `createBooking()`, `decideBooking()`, `loadDirectAdmins()`, `notify.ts`, `notifyClientDecision()`
+- **Бот и диалоги** (17): `bookingUrlFor()`, `createBooking()`, `decideBooking()`, `loadDirectAdmins()`, `notify.ts`, `notifyClientDecision()`
 - **Данные и инфраструктура** (12): `BookingInsert`, `BookingRow`, `booking/types.ts`
-- **Воронки** (10): `FORMAT_KEYS`, `FormatKey`, `ServiceKey`, `bookingUrl()`, `hasFreeSlots()`, `schedule.ts`
+- **Воронки** (11): `FORMAT_KEYS`, `FormatKey`, `ServiceKey`, `bookingUrl()`, `bookingUrlFor()`, `hasFreeSlots()`
 - **Оболочка админки** (3): `BookingPage()`, `BookingPage.tsx`
 - **Шаблоны и медиа** (3): `bookingUrl()`, `schedule.ts`
 

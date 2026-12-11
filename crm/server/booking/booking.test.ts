@@ -4,7 +4,7 @@ import { Api } from 'grammy'
 import { memoryRepo } from '../memoryRepo'
 import { buildIcs } from './ics'
 import { notifyAdminsNewBooking, notifyClientDecision, tickBookingReminders, whenLabel } from './notify'
-import { dayInfo, defaultSchedule, normalizeSchedule, slotAvailable, toInstant, type DayBooking } from './schedule'
+import { dayInfo, defaultSchedule, normalizeSchedule, slotAvailable, toInstant, bookingUrlFor, type DayBooking } from './schedule'
 import { MEET_SETTING, clientContacts, loadDirectAdmins, parseNicks, saveDirectAdmins, createBooking, decideBooking, loadMeetDefault, monthAvailability, saveMeetDefault, saveSchedule, loadSchedule } from './service'
 
 const NOW = new Date('2026-10-20T06:00:00Z') // вторник 09:00 по Минску
@@ -269,6 +269,21 @@ test('заявка приходит лично администратору по
   assert.deepEqual(parseNicks('@Studia96, other_admin;  bad, @x'), ['studia96', 'other_admin'])
   assert.deepEqual((await saveDirectAdmins(repo, '@one_admin, two_admin')).ok && (await loadDirectAdmins(repo)), ['one_admin', 'two_admin'])
   assert.deepEqual(await (async () => { await saveDirectAdmins(repo, ''); return loadDirectAdmins(repo) })(), [], 'пустой список = только группа')
+})
+
+test('личная ссылка записи: токен вместо UUID — создаётся один, резолвится к клиенту, неизвестный — null', async () => {
+  const repo = memoryRepo()
+  const c = await repo.insertClient({ name: 'Анна', source: 'site' })
+  const token = await repo.getOrCreateBookingToken(c.id)
+  assert.match(token, /^[a-f0-9]{32}$/, 'crypto random, 32 hex')
+  assert.equal(await repo.getOrCreateBookingToken(c.id), token, 'один и тот же токен при повторном обращении')
+  assert.equal(await repo.resolveBookingToken(token), c.id, 'токен резолвится к клиенту')
+  assert.equal(await repo.resolveBookingToken('deadbeefdeadbeefdeadbeefdeadbeef'), null, 'неизвестный токен — null')
+  // ссылка строится с токеном (?k=), не с UUID (?c=)
+  const url = await bookingUrlFor(repo, c.id)
+  assert.equal(url, `https://st96.by/book?k=${token}`, 'в URL токен, не UUID клиента')
+  const withOpts = await bookingUrlFor(repo, c.id, { service: 'ai', format: 'video', run: 'r1', node: 'n1' })
+  assert.match(withOpts, /k=[a-f0-9]{32}&s=ai&f=video&r=r1&n=n1/)
 })
 
 test('выбранные пункты услуги попадают в начало комментария; чужие пункты и повторы отбрасываются', async () => {

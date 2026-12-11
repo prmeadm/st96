@@ -1,6 +1,7 @@
 // Расчёт свободных слотов: правила -> закрытые дни -> блоки -> существующие заявки -> лимиты.
 // Часовой пояс Минск (UTC+3, без перехода на летнее время): даты и время считаем строками «ГГГГ-ММ-ДД» и минутами от полуночи.
 import { SERVICE_SLUGS, SITE_SERVICES } from '../catalog.js'
+import type { Repo } from '../repo.js'
 
 export const TZ_OFFSET_MIN = 180
 // Услуги берутся только с сайта (server/catalog.ts ← src/data/services.ts)
@@ -185,4 +186,21 @@ export function bookingUrl(clientId?: string | null, opts: { service?: ServiceKe
   if (opts.node) q.set('n', opts.node)
   const s = q.toString()
   return `${BOOK_ORIGIN}/book${s ? `?${s}` : ''}`
+}
+
+/**
+ * Личная ссылка записи по токену (рекомендация №3 аудита): вместо UUID клиента (?c=) —
+ * невыговариваемый токен (?k=), который не утекает через referer/логи и не перечисляется.
+ * Токен создаётся при первом обращении и далее живёт у клиента. Старая bookingUrl(c=) остаётся
+ * для мест без repo (предпросмотр в админке и совместимость старых ссылок).
+ */
+export async function bookingUrlFor(repo: Pick<Repo, 'getOrCreateBookingToken'>, clientId: string, opts: { service?: ServiceKey; format?: FormatKey; run?: string; node?: string } = {}): Promise<string> {
+  const token = await repo.getOrCreateBookingToken(clientId)
+  const q = new URLSearchParams()
+  q.set('k', token)
+  if (opts.service) q.set('s', opts.service)
+  if (opts.format) q.set('f', opts.format)
+  if (opts.run) q.set('r', opts.run)
+  if (opts.node) q.set('n', opts.node)
+  return `${BOOK_ORIGIN}/book?${q}`
 }

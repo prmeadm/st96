@@ -1,5 +1,6 @@
 // Прямое подключение к Postgres (через пулер, IPv4) — реализация поддержки без service_role.
 // Нужна только worker-у поддержки на сервере: опрос очереди, сценарий, период, аудит, списание.
+import { randomBytes } from 'node:crypto'
 import pg from 'pg'
 import type { ClientRow, Repo } from '../../crm/server/repo.js'
 import type { AgentScenarioRow, ClientProjectRow, InvoiceRow, PackagePeriodRow, SupportJobRow } from './types.js'
@@ -7,7 +8,7 @@ import type { AgentScenarioRow, ClientProjectRow, InvoiceRow, PackagePeriodRow, 
 // Методы, которые нужны worker-у и period.ts. memoryRepo/supabaseRepo их тоже удовлетворяют (Pick из Repo).
 export type SupportRepo = Pick<Repo,
   | 'findProject' | 'listProjects' | 'listProjectsByClient' | 'getScenario' | 'findClientById' | 'currentPeriod' | 'getPeriod' | 'listPeriods' | 'insertPeriod' | 'updatePeriod'
-  | 'getInvoice' | 'updateInvoice' | 'insertAudit' | 'updateSupportJob' | 'listQueuedSupportJobs' | 'claimSupportJob' | 'findAwaitingConfirmationJob' | 'findWaitingMaterialJob' | 'updateClient' | 'getSetting'
+  | 'getInvoice' | 'updateInvoice' | 'insertAudit' | 'updateSupportJob' | 'listQueuedSupportJobs' | 'claimSupportJob' | 'findAwaitingConfirmationJob' | 'findWaitingMaterialJob' | 'updateClient' | 'getSetting' | 'getOrCreateBookingToken'
 >
 
 // timestamptz/timestamp/date → строки (совпадает с типами строк support/types.ts)
@@ -86,6 +87,16 @@ export function pgRepo(connectionString: string): SupportRepo {
       if ('edits_json' in p && p.edits_json != null) p.edits_json = j(p.edits_json)
       if ('result_json' in p && p.result_json != null) p.result_json = j(p.result_json)
       await update('support_jobs', id, p)
+    },
+    // Личная ссылка записи (?k=): токен один на клиента (unique по client_id), генерируется здесь.
+    async getOrCreateBookingToken(clientId) {
+      const row = await one<{ token: string }>(
+        `insert into crm.booking_links (client_id, token) values ($1, $2)
+         on conflict (client_id) do update set client_id = excluded.client_id
+         returning token`,
+        [clientId, randomBytes(16).toString('hex')],
+      )
+      return row!.token
     },
   }
 }

@@ -106,6 +106,10 @@ export interface Repo {
   countLeads(clientId: string): Promise<number>
   saveTgLink(token: string, v: { tg_user_id: number; username: string | null; first_name: string | null }): Promise<void>
   getTgLink(token: string): Promise<{ username: string | null; first_name: string | null } | null>
+  /** Личная ссылка записи: токен клиента (?k= вместо ?c=); создаётся при первом обращении (32 hex, crypto random). */
+  getOrCreateBookingToken(clientId: string): Promise<string>
+  /** Токен личной ссылки → id клиента; null — неизвестный токен. Обновляет last_used_at (best-effort). */
+  resolveBookingToken(token: string): Promise<string | null>
   /** Одноразовый токен из кабинета (cab_): погасить и вернуть аккаунт. */
   useCabinetLink(token: string): Promise<{ user_id: string; client_id: string } | null>
   /** Привязать Telegram к аккаунту кабинета; null — не удалось (например, Telegram уже у другого клиента). */
@@ -344,6 +348,26 @@ export function supabaseRepo(url: string, key: string): Repo {
     },
     async getTgLink(token) {
       return ok(await db.from('tg_links').select('username, first_name').eq('token', token).gte('created_at', new Date(Date.now() - 3_600_000).toISOString()).maybeSingle(), 'getTgLink') as { username: string | null; first_name: string | null } | null
+    },
+    async getOrCreateBookingToken(clientId) {
+      // Токен генерируется в приложении (WebCrypto random, 32 hex — работает и на Edge), не в базе:
+      // невыговариваемый и не перечислимый.
+      const token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
+      const found = ok(await db.from('booking_links').select('token').eq('client_id', clientId).maybeSingle(), 'getOrCreateBookingToken') as { token: string } | null
+      if (found) return found.token
+      const ins = await db.from('booking_links').insert({ client_id: clientId, token }).select('token').maybeSingle()
+      if (ins.data) return (ins.data as { token: string }).token
+      // Редкая гонка: параллельный запрос уже создал токен этому клиенту — берём существующий.
+      const again = ok(await db.from('booking_links').select('token').eq('client_id', clientId).maybeSingle(), 'getOrCreateBookingToken') as { token: string } | null
+      if (again) return again.token
+      throw new Error(`getOrCreateBookingToken: ${ins.error?.message}`)
+    },
+    async resolveBookingToken(token) {
+      const row = ok(await db.from('booking_links').select('client_id').eq('token', token).maybeSingle(), 'resolveBookingToken') as { client_id: string } | null
+      if (!row) return null
+      // Когда ссылку открыли: метрика использования, сбой обновления не ломает приём ссылки
+      void db.from('booking_links').update({ last_used_at: new Date().toISOString() }).eq('token', token).then(() => undefined, () => undefined)
+      return row.client_id
     },
     async useCabinetLink(token) {
       const now = new Date().toISOString()

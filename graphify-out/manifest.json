@@ -104,9 +104,9 @@
     "semantic_hash": "5731ed8d3d29ed419f72dcbe10608f3d"
   },
   "docs/PLATFORM.md": {
-    "mtime": 1796939662.6726868,
-    "seen": 1796969076.2459066,
-    "ast_hash": "f01125a44bca4a67e1c51f16b8e855f4",
+    "mtime": 1796970100.6525273,
+    "seen": 1796970147.4644084,
+    "ast_hash": "8e5162a21ab34d75d92b53d0d28249d7",
     "semantic_hash": ""
   },
   "api/send-template.ts": {
@@ -434,10 +434,10 @@
     "semantic_hash": "754976254e8d1bf7d1fbd87d820e921c"
   },
   "crm/book/BookPage.tsx": {
-    "mtime": 1796926545.0598726,
-    "seen": 1796969076.2425408,
-    "ast_hash": "d1629139975fab010efa5d65015ffea9",
-    "semantic_hash": "d1629139975fab010efa5d65015ffea9"
+    "mtime": 1796969875.2637348,
+    "seen": 1796970147.461946,
+    "ast_hash": "a198d166d2fe5a90bd2d0cc24ae3e976",
+    "semantic_hash": ""
   },
   "crm/book/main.tsx": {
     "mtime": 1796926545.0638726,
@@ -458,10 +458,10 @@
     "semantic_hash": ""
   },
   "crm/server/booking/booking.test.ts": {
-    "mtime": 1796926545.0738728,
-    "seen": 1796969076.2426322,
-    "ast_hash": "dab54d32a180af4ca615eb36c17bd54e",
-    "semantic_hash": "dab54d32a180af4ca615eb36c17bd54e"
+    "mtime": 1796969888.116951,
+    "seen": 1796970147.4620044,
+    "ast_hash": "520aed572c444c2539812c84bc29ffa2",
+    "semantic_hash": ""
   },
   "crm/server/booking/ics.ts": {
     "mtime": 1796926545.0738728,
@@ -470,16 +470,16 @@
     "semantic_hash": "db858cb84a4036fd708e87c39b5356bf"
   },
   "crm/server/booking/notify.ts": {
-    "mtime": 1796926545.0748727,
-    "seen": 1796969076.2426436,
-    "ast_hash": "5e656f0fbd3b4c84b75aa0455236c867",
-    "semantic_hash": "5e656f0fbd3b4c84b75aa0455236c867"
+    "mtime": 1796969799.2994566,
+    "seen": 1796970147.4620168,
+    "ast_hash": "fab9f114569286b448668ea40da51a4e",
+    "semantic_hash": ""
   },
   "crm/server/booking/schedule.ts": {
-    "mtime": 1796926545.075873,
-    "seen": 1796969076.242649,
-    "ast_hash": "af37ad8a297651227026b7cfff7d92e3",
-    "semantic_hash": "af37ad8a297651227026b7cfff7d92e3"
+    "mtime": 1796969797.0884194,
+    "seen": 1796970147.4620233,
+    "ast_hash": "e1867e2540b09bc5489b298699dabcab",
+    "semantic_hash": ""
   },
   "crm/server/booking/service.ts": {
     "mtime": 1796926545.0828729,
@@ -518,16 +518,16 @@
     "semantic_hash": "405f21678292988a1cb956cd52f9b0c4"
   },
   "crm/server/funnels/engine.test.ts": {
-    "mtime": 1796926545.1298738,
-    "seen": 1796969076.2427416,
-    "ast_hash": "d60325d80e6a5a78334c0c33ae3ac2cf",
-    "semantic_hash": "d60325d80e6a5a78334c0c33ae3ac2cf"
+    "mtime": 1796970033.1313913,
+    "seen": 1796970147.4621286,
+    "ast_hash": "2975d978ef5cfd708a80311e6a7f2303",
+    "semantic_hash": ""
   },
   "crm/server/funnels/engine.ts": {
-    "mtime": 1796926545.1328738,
-    "seen": 1796969076.242746,
-    "ast_hash": "3f75faa71e1b75d0810383651716753b",
-    "semantic_hash": "3f75faa71e1b75d0810383651716753b"
+    "mtime": 1796969946.6639364,
+    "seen": 1796970147.4621346,
+    "ast_hash": "415972920525826bd75e4e0347d7f7f4",
+    "semantic_hash": ""
   },
   "crm/server/funnels/realFunnel.test.ts": {
     "mtime": 1796926545.1328738,
@@ -626,22 +626,22 @@
     "semantic_hash": "33adf6b5e9eb920a971cbc567f154f7e"
   },
   "crm/server/memoryRepo.ts": {
-    "mtime": 1796968848.6124434,
-    "seen": 1796969076.2428298,
-    "ast_hash": "66e73e71c51ac4d6f38ad93b691218a4",
+    "mtime": 1796969789.870298,
+    "seen": 1796970147.4622324,
+    "ast_hash": "6ed2fcbb5536a71950e27b6b3268e929",
     "semantic_hash": ""
   },
   "crm/server/repo.ts": {
-    "mtime": 1796968949.5761447,
-    "seen": 1796969076.2428727,
-    "ast_hash": "5497eea211f17246f0c30ba0c62dfceb",
+    "mtime": 1796969946.6169355,
+    "seen": 1796970147.462279,
+    "ast_hash": "2fd9aed52300d669deb652ae08f39a39",
     "semantic_hash": ""
   },
   "crm/server/templates.ts": {
-    "mtime": 1796926545.1578743,
-    "seen": 1796969076.2439535,
-    "ast_hash": "7687a5f82582957a3efcb59701cf5926",
-    "semantic_hash": "7687a5f82582957a3efcb59701cf5926"
+    "mtime": 1796969817.4887626,
+    "seen": 1796970147.4624307,
+    "ast_hash": "7d885decf001d8535d12b2f283d3589a",
+    "semantic_hash": ""
   },
   "crm/server/translate.test.ts": {
     "mtime": 1796926545.1588743,
@@ -1988,10 +1988,10 @@
     "semantic_hash": "e4f49fc3833909d0289135fb1a7697b9"
   },
   "API-ST96/handlers/booking.ts": {
-    "mtime": 1796926544.965871,
-    "seen": 1796969076.2416644,
-    "ast_hash": "d76c47972f2884af5306d288096bf1a5",
-    "semantic_hash": "d76c47972f2884af5306d288096bf1a5"
+    "mtime": 1796969868.566622,
+    "seen": 1796970147.4612455,
+    "ast_hash": "1ffde44c47a325d732c09ca6e91121cb",
+    "semantic_hash": ""
   },
   "API-ST96/handlers/broadcast.ts": {
     "mtime": 1796926544.965871,
@@ -2186,10 +2186,10 @@
     "semantic_hash": "226571a92a99ccdf6193641f613d0d23"
   },
   "st96_leads_bot/Support-agent/consult.ts": {
-    "mtime": 1796926545.920887,
-    "seen": 1796969076.2454877,
-    "ast_hash": "0c4185dff134e82d8f000b4f7d27dfe0",
-    "semantic_hash": "0c4185dff134e82d8f000b4f7d27dfe0"
+    "mtime": 1796969842.28718,
+    "seen": 1796970147.463997,
+    "ast_hash": "882e8a2812a0b6472bc01fe613c6771c",
+    "semantic_hash": ""
   },
   "st96_leads_bot/Support-agent/creator.test.ts": {
     "mtime": 1796926545.920887,
@@ -2252,10 +2252,10 @@
     "semantic_hash": "0aacb2fa5ba19cea81e8002c36bb85a3"
   },
   "st96_leads_bot/Support-agent/pgRepo.ts": {
-    "mtime": 1796926545.921887,
-    "seen": 1796969076.2455685,
-    "ast_hash": "93c39710a36d239e19da23577749c97e",
-    "semantic_hash": "93c39710a36d239e19da23577749c97e"
+    "mtime": 1796969855.072395,
+    "seen": 1796970147.464065,
+    "ast_hash": "ebac052fd1cd329b385a2766f835694e",
+    "semantic_hash": ""
   },
   "st96_leads_bot/Support-agent/projects.test.ts": {
     "mtime": 1796926545.921887,
@@ -2276,10 +2276,10 @@
     "semantic_hash": "e9f493d6d220f7c2ba2ee926314218fd"
   },
   "st96_leads_bot/Support-agent/reply.ts": {
-    "mtime": 1796926545.922887,
-    "seen": 1796969076.2455902,
-    "ast_hash": "0ff480819cd5fa7553de93039c6476c4",
-    "semantic_hash": "0ff480819cd5fa7553de93039c6476c4"
+    "mtime": 1796969849.3932996,
+    "seen": 1796970147.4640887,
+    "ast_hash": "f0544effae46e50bab2ba2b8d003b926",
+    "semantic_hash": ""
   },
   "st96_leads_bot/Support-agent/repo.test.ts": {
     "mtime": 1796926545.922887,
@@ -2318,10 +2318,10 @@
     "semantic_hash": "3b28f702b78534c7f145097604e02202"
   },
   "st96_leads_bot/Support-agent/worker.ts": {
-    "mtime": 1796926545.924887,
-    "seen": 1796969076.2456434,
-    "ast_hash": "b552e5477758eb33e78b54f5fdb17278",
-    "semantic_hash": "b552e5477758eb33e78b54f5fdb17278"
+    "mtime": 1796969861.9765112,
+    "seen": 1796970147.4641304,
+    "ast_hash": "835a7c2592a9a2a59309c09cf881678f",
+    "semantic_hash": ""
   },
   "st96_leads_bot/Support-agent/workspaceFolders.test.ts": {
     "mtime": 1796926545.924887,
@@ -2336,22 +2336,22 @@
     "semantic_hash": "4f9e162f092a4fddab00d3e2304b69fd"
   },
   "st96_leads_bot/bot/bot.test.ts": {
-    "mtime": 1796968884.8510542,
-    "seen": 1796969076.2456594,
-    "ast_hash": "fc4c8c0b1dd1084afb9865f971b5a8b2",
+    "mtime": 1796970033.180392,
+    "seen": 1796970147.4641485,
+    "ast_hash": "098476d7f1b56b3c980f5bbc8f8ef6f3",
     "semantic_hash": ""
   },
   "st96_leads_bot/bot/bot.ts": {
-    "mtime": 1796968951.7251809,
-    "seen": 1796969076.245665,
-    "ast_hash": "8bff2ed0c805dd4cc00408cbf4be2ce6",
+    "mtime": 1796969834.6150508,
+    "seen": 1796970147.4641538,
+    "ast_hash": "1c417be1dd5e5e041ab20e2b477f6ca6",
     "semantic_hash": ""
   },
   "st96_leads_bot/bot/dialog.ts": {
-    "mtime": 1796926545.925887,
-    "seen": 1796969076.2456698,
-    "ast_hash": "aa18b67639d4ce12f7604a9f2e95caf0",
-    "semantic_hash": "aa18b67639d4ce12f7604a9f2e95caf0"
+    "mtime": 1796969829.8979714,
+    "seen": 1796970147.4641593,
+    "ast_hash": "5d3f639704e767fb59bf57fade41f239",
+    "semantic_hash": ""
   },
   "st96_leads_bot/bot/keyboard.test.ts": {
     "mtime": 1796926545.926887,
@@ -3965,6 +3965,18 @@
     "mtime": 1796937214.9862876,
     "seen": 1796969076.246394,
     "ast_hash": "1e52dc15cb11660e5908d96cdd0b2896",
+    "semantic_hash": ""
+  },
+  "crm/supabase/migrations/0066_booking_links.sql": {
+    "mtime": 1796969775.7560604,
+    "seen": 1796970147.462989,
+    "ast_hash": "249e47d70d2ce8973226b77c5e1d313b",
+    "semantic_hash": ""
+  },
+  "scripts/load-cabinet.js": {
+    "mtime": 1796969529.9199235,
+    "seen": 1796970147.463364,
+    "ast_hash": "d789521aa075f8ae81331ca266c11535",
     "semantic_hash": ""
   },
   "package-lock.json": {

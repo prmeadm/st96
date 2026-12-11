@@ -19,6 +19,9 @@ export type SupportReplyInput = {
   lang: Lang
   name?: string | null
   clientId?: string | null
+  /** Персональная ссылка записи по токену (?k=); передаёт воркер через bookingUrlFor.
+   *  Без неё остаётся общая ссылка /book без привязки к клиенту. */
+  bookUrl?: string | null
 }
 
 const TONE = [
@@ -55,7 +58,7 @@ function situation(status: SupportReplyStatus, reason: string | undefined, book:
 /** Системная подсказка: тон + сценарий проекта + конкретная ветка. */
 export function buildSupportSystem(r: SupportReplyInput): string {
   const s = r.scenario
-  const book = bookingUrl(r.clientId)
+  const book = r.bookUrl || bookingUrl()
   return [
     'Ты — ИИ-агент поддержки клиента студии ST96. Отвечаешь клиенту в Telegram.',
     ...TONE,
@@ -86,7 +89,7 @@ export async function replySupport(ask: Llm, r: SupportReplyInput): Promise<stri
   } catch { /* модель не дала JSON — детерминированный резерв ниже */ }
   if (answer) return answer
   // Детерминированный резерв, если модель не дала ответа (или вернула не-JSON).
-  const book = bookingUrl(r.clientId)
+  const book = r.bookUrl || bookingUrl()
   if (r.status === 'out_of_scope') return 'Это выходит за рамки вашего пакета поддержки — оценивается отдельно. Предлагаю записаться на встречу, чтобы обсудить: ' + book
   if (r.status === 'awaiting_payment') return 'Лимит по пакету исчерпан — для продолжения нужен новый пакет. Менеджер свяжется с вами.'
   return ''

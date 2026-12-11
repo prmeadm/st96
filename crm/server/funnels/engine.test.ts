@@ -55,7 +55,9 @@ test('кнопка «Услуги»: ответ со ссылкой, затем 
   assert.ok(only(calls, 'text').some((c) => /Наши услуги/.test(c.text!) && JSON.stringify(c.buttons).includes('st96.by')))
   const link = only(calls, 'text').find((c) => /Выберите удобное время/.test(c.text!))!
   assert.ok(link, 'клиент получил сообщение с выбором времени')
-  assert.match(JSON.stringify(link.buttons), new RegExp(`https://st96.by/book\\?c=${client.id}&(?:s=[a-z_]+&)?r=${run.id}&n=b1`))
+  // личная ссылка — по токену (?k=), а не по UUID клиента (?c=)
+  const token = await repo.getOrCreateBookingToken(client.id)
+  assert.match(JSON.stringify(link.buttons), new RegExp(`https://st96.by/book\\?k=${token}&(?:s=[a-z_]+&)?r=${run.id}&n=b1`))
   assert.equal(repo.runs[0].status, 'waiting')
   assert.equal(repo.runs[0].vars.__wait, 'booking')
   assert.ok(!repo.clients[0].human_until, 'бот не замолкает: ждём запись, а не человека')
@@ -342,7 +344,8 @@ test('условия записи: «есть свободные слоты» и
   a.setNow(new Date('2026-10-20T06:00:00Z'))
   const client = await a.clientP
   await startFunnel(a.env, a.funnel, client)
-  assert.match(only(a.calls, 'text')[0]!.text!, new RegExp(`Запишитесь: https://st96.by/book\\?c=${client.id}`))
+  // {запись} подставляет личную ссылку по токену (?k=), без UUID клиента
+  assert.match(only(a.calls, 'text')[0]!.text!, new RegExp(`Запишитесь: https://st96.by/book\\?k=${await a.repo.getOrCreateBookingToken(client.id)}`))
   // записываем клиента: условие «записан» становится истинным
   a.repo.bookings.push({ id: 'b1', client_id: client.id, run_id: null, run_node: null, service: 'production', format: 'call', starts_at: '2026-10-22T08:00:00.000Z', ends_at: '2026-10-22T08:30:00.000Z', name: 'М', company: null, telegram: null, phone: null, goal: null, comment: null, status: 'pending', meet_url: null, source: 'site', reminded_at: null, created_at: '', decided_at: null })
   a.calls.length = 0

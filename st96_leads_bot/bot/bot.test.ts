@@ -332,10 +332,11 @@ test('/book в теме отправляет клиенту личную ссы�
   const client = repo.clients[0]
   await send(topicMsg(client.admin_topic_id!, '/book', 22))
   const toClient = calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === 555).pop()!
-  assert.match(String(toClient.payload.text), new RegExp(`Выберите удобное время.*https://st96\\.by/book\\?c=${client.id}`))
+  // личная ссылка — по токену (?k=), без UUID клиента
+  assert.match(String(toClient.payload.text), new RegExp(`Выберите удобное время.*https://st96\\.by/book\\?k=${await repo.getOrCreateBookingToken(client.id)}`))
   const inTopic = calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === GROUP).pop()!
   assert.match(String(inTopic.payload.text), /Ссылка на запись отправлена клиенту/)
-  assert.ok(repo.messages.some((m) => m.direction === 'admin' && /book\?c=/.test(String(m.text))))
+  assert.ok(repo.messages.some((m) => m.direction === 'admin' && /book\?k=/.test(String(m.text))))
 })
 
 const UID = '0b9f3c2e-1d4a-4e5b-9c6d-7e8f90a1b2c3'

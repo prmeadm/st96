@@ -25,10 +25,12 @@ export const TPL_GENERAL = 'Общее'
 export const TPL_SERVICES = [TPL_GENERAL, ...SITE_SERVICES.map((s) => s.ru)]
 export const TPL_VARS = ['{имя}', '{компания}', '{ник}', '{запись}']
 
-/** Подстановка переменных клиента; та же, что в воронках */
-export const fillTemplate = (text: string, c: { id?: string; name: string | null; tg_username: string | null; company: string | null }) =>
+/** Подстановка переменных клиента; та же, что в воронках.
+ *  book — персональная ссылка записи по токену (bookingUrlFor); без неё остаётся старая
+ *  ссылка c UUID (места без repo: предпросмотр в админке). */
+export const fillTemplate = (text: string, c: { id?: string; name: string | null; tg_username: string | null; company: string | null }, book?: string) =>
   text
     .replace(/\{имя\}|\{name\}/gi, c.name || c.tg_username || '')
     .replace(/\{компания\}|\{company\}/gi, c.company ?? '')
     .replace(/\{ник\}/gi, c.tg_username ? `@${c.tg_username}` : '')
-    .replace(/\{запись\}|\{booking\}/gi, bookingUrl(c.id))
+    .replace(/\{запись\}|\{booking\}/gi, book ?? bookingUrl(c.id))

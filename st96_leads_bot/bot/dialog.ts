@@ -5,7 +5,7 @@
 //   «/close» в теме          -> диалог закрыт, тема закрывается.
 import { InlineKeyboard, type Api } from 'grammy'
 import { UNKNOWN_SERVICE, serviceLabel } from '../../crm/server/catalog.js'
-import { bookingUrl } from '../../crm/server/booking/schedule.js'
+import { bookingUrlFor } from '../../crm/server/booking/schedule.js'
 import { clickablePhone } from '../../crm/server/leads/parse.js'
 import { CAPTION_LIMIT, NOT_A_FILE_ERROR, canonicalVideoUrl, youtubeEmbeddable, errorText, isVideoPageUrl, splitText, youtubeId, youtubeThumb } from '../../crm/server/media.js'
 import type { ClientRow, Repo } from '../../crm/server/repo.js'
@@ -99,7 +99,7 @@ export async function handleTopicMessage(api: Api, repo: Repo, groupChatId: numb
   }
   if (/^\/book(@\w+)?$/i.test(text)) {
     // личная ссылка на запись: клиенту уходит приглашение, в теме остаётся ссылка (её можно скопировать)
-    const url = bookingUrl(client.id)
+    const url = await bookingUrlFor(repo, client.id)
     if (!client.tg_user_id) {
       await api.sendMessage(groupChatId, `Клиент не писал боту, отправить ему нечего. Личная ссылка на запись:\n${url}`, { message_thread_id: m.threadId, link_preview_options: { is_disabled: true } })
       return 'ignored'
@@ -172,12 +172,13 @@ export async function showTemplateMenu(api: Api, repo: Repo, groupChatId: number
 
 export type Content = { kind: TemplateKind; body: string; body_en: string | null; media_url: string | null }
 
-/** Отправка содержимого клиенту с подстановкой переменных; язык клиента учитывается. Возвращает отправленный текст. */
-export async function sendContent(api: Api, client: ClientRow, c: Content, footer = ''): Promise<string> {
+/** Отправка содержимого клиенту с подстановкой переменных; язык клиента учитывается. Возвращает отправленный текст.
+ *  book — персональная ссылка записи по токену (для {запись}); без неё остаётся старая ссылка c UUID. */
+export async function sendContent(api: Api, client: ClientRow, c: Content, footer = '', book?: string): Promise<string> {
   if (!client.tg_user_id) throw new Error('у клиента нет Telegram')
   const chat = client.tg_user_id
   const raw = client.language === 'en' && c.body_en ? c.body_en : c.body
-  const text = (fillTemplate(raw, client).trim() + footer).trim()
+  const text = (fillTemplate(raw, client, book).trim() + footer).trim()
   const sendLong = async (t: string) => { for (const part of splitText(t)) await api.sendMessage(chat, part, { link_preview_options: { is_disabled: true } }) }
   if (c.kind === 'text') {
     await sendLong(text)
@@ -240,7 +241,9 @@ export async function sendContent(api: Api, client: ClientRow, c: Content, foote
 
 /** Отправка шаблона клиенту из темы или с карточки. */
 export async function sendTemplate(api: Api, repo: Repo, client: ClientRow, t: TemplateRow): Promise<void> {
-  const text = await sendContent(api, client, t)
+  // В шаблоне есть {запись} — подставляем персональную ссылку по токену (без UUID клиента в URL)
+  const book = /\{запись\}|\{booking\}/i.test(t.body + ' ' + (t.body_en ?? '')) ? await bookingUrlFor(repo, client.id) : undefined
+  const text = await sendContent(api, client, t, '', book)
   await repo.insertMessage({ client_id: client.id, direction: 'admin', kind: t.kind === 'text' ? 'text' : t.kind, text: text || null, tg_chat_id: client.tg_user_id, tg_message_id: null })
   await repo.bumpTemplateUsed(t.id)
 }
