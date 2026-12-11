@@ -439,6 +439,29 @@ RLS включён; `storage.buckets` содержит `documents`; на про�
 Первый вход: `POST /api/cabinet action=bootstrap` — создаёт/находит карточку клиента и `client_accounts`,
 возвращает профиль, `onboarding_status`, корзину и активный заказ.
 
+### 6.1 Вход через Google на своём домене (`st96.by`)
+
+Чтобы Google показывал на экране входа `st96.by`, а не `*.supabase.co`, обмен кода идёт через наш
+callback на `st96.by` (см. `crm/server/googleOAuth.ts`, `api/auth-google-callback.ts`). Сессию
+по-прежнему выдаёт Supabase Auth: id_token от Google меняется через `signInWithIdToken`
+(grant_type=id_token), пользователи не дублируются.
+
+- Поток: `GET /api/auth?action=google` → 302 на `accounts.google.com` (Authorization Code + PKCE S256 +
+  state/nonce в зашифрованной HttpOnly-cookie `st96_oauth`, 10 мин) → `GET /api/auth-google-callback`
+  обменивает код (client_secret только на сервере) → сессия в `st96_sid`.
+- Если `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` не заданы — `action=google` откатывается на прежний
+  путь через Supabase OAuth (без простоя).
+- Env (Vercel): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Sensitive), опционально
+  `GOOGLE_REDIRECT_URI` (рекомендуется `https://st96.by/api/auth-google-callback` — фиксирует origin
+  независимо от `www`). `GOOGLE_CLIENT_ID` обязан совпадать с Client ID из Supabase Dashboard →
+  Authentication → Providers → Google (GoTrue сверяет `aud` в id_token).
+- Google Cloud Console → Google Auth Platform → Clients → Web-клиент → Authorized redirect URIs:
+  добавить `https://st96.by/api/auth-google-callback` (рядом с существующим callback Supabase).
+- Безопасность: state (CSRF, сравнение в постоянном времени), PKCE S256, nonce (Google получает
+  `hex(sha256(nonce))`, Supabase — сам nonce), строгий `redirect_uri` на сервере, анти-open-redirect,
+  одноразовая cookie состояния, отказ при `email_verified=false`. Ошибки наружу generic
+  (`/auth?error=google`).
+
 ---
 
 ## 7. Идентификация и слияние карточки клиента

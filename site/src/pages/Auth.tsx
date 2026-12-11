@@ -53,6 +53,7 @@ const T = {
     errUnconfirmed: 'Email ещё не подтверждён. Проверьте почту — ссылка уже отправлена.',
     errRate: 'Слишком много попыток. Подождите минуту и попробуйте снова.',
     errCommon: 'Не получилось. Попробуйте ещё раз.',
+    errGoogle: 'Не удалось войти через Google. Попробуйте ещё раз.',
     sentTitle: 'Проверьте почту',
     sentText: (email: string) =>
       'Мы отправили ссылку для подтверждения на ' + email + '. Перейдите по ней — и кабинет откроется.',
@@ -130,6 +131,7 @@ const T = {
     errUnconfirmed: 'Email is not confirmed yet. Check your inbox — the link has been sent.',
     errRate: 'Too many attempts. Wait a minute and try again.',
     errCommon: 'Something went wrong. Try again.',
+    errGoogle: 'Could not sign in with Google. Please try again.',
     sentTitle: 'Check your inbox',
     sentText: (email: string) =>
       'We sent a confirmation link to ' + email + '. Follow it and your cabinet will open.',
@@ -232,6 +234,7 @@ export default function Auth({ lang }: { lang?: Lang }) {
     if (rawNext.startsWith('/') && !rawNext.startsWith('//')) return rawNext
     return localePath(l, '/cabinet')
   }, [rawNext, l])
+  const errorFromQuery = search.get('error') === 'google' ? t.errGoogle : null
 
   const [tab, setTab] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
@@ -268,6 +271,15 @@ export default function Auth({ lang }: { lang?: Lang }) {
     const refresh_token = params.get('refresh_token') || ''
     if (access_token) setResetTokens({ access_token, refresh_token })
   }, [resetMode])
+
+  // Возврат после неудачного входа через Google: /auth?error=google.
+  useEffect(() => {
+    if (search.get('error') !== 'google') return
+    const params = new URLSearchParams(search.toString())
+    params.delete('error')
+    const q = params.toString()
+    window.history.replaceState({}, '', window.location.pathname + (q ? '?' + q : ''))
+  }, [search])
 
   // Возврат в кабинет после внешнего входа: ?add=… из /support сохраняем, чтобы не потерять корзину.
   useEffect(() => {
@@ -624,9 +636,9 @@ export default function Auth({ lang }: { lang?: Lang }) {
             <p className="py-16 text-center text-sm text-paper-dim">{t.existingSession}</p>
           ) : (
             <>
-              {error && (
+              {(error || errorFromQuery) && (
                 <p role="alert" className="mt-4 rounded-xl border border-pink/30 bg-pink/10 px-3 py-2 text-sm text-paper">
-                  <span className="font-semibold text-pink">{t.errorLabel}.</span> {error}
+                  <span className="font-semibold text-pink">{t.errorLabel}.</span> {error || errorFromQuery}
                 </p>
               )}
 

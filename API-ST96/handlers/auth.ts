@@ -12,6 +12,7 @@ import {
   type SessionPayload,
   type SessionUser,
 } from '../../crm/server/authSession.js'
+import { startGoogleOAuth } from '../../crm/server/googleOAuth.js'
 
 export const config = { runtime: 'edge' }
 
@@ -83,8 +84,12 @@ export default async function handler(req: Request) {
     return res
   }
 
-  // --- GET /api/auth?action=google → OAuth (implicit): обратно приходит на /succes#access_token… ---
+  // --- GET /api/auth?action=google → вход через Google ---
   if (action === 'google') {
+    // Свой обмен кода на st96.by (Google показывает «st96.by», а не *.supabase.co), когда
+    // заданы GOOGLE_CLIENT_ID/SECRET; иначе — прежний путь через Supabase OAuth (fallback).
+    const started = await startGoogleOAuth(req, url.searchParams.get('redirect'))
+    if (started) return started
     if (!client) return json({ error: { code: 'not_configured', message: 'Auth is not configured' } }, 503)
     let redirect = url.searchParams.get('redirect') || '/succes'
     if (!redirect.startsWith('/') || redirect.startsWith('//')) redirect = '/succes'

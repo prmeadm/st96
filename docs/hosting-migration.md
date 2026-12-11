@@ -210,7 +210,8 @@ cron и вебхук бота); делать только если владел�
 31 роут (обёртки `api/*.ts` ↔ обработчики `API-ST96/handlers/*.ts`):
 
 `admin-db`, `admin-payments`, `admin-staff`, `admin-storage`, `agent-model`, `agent`, `analytics-admin`,
-`auth`, `booking-admin`, `booking`, `broadcast`, `cabinet-admin`, `cabinet-pdf`, `cabinet`, `catalog`,
+`auth`, `auth-google-callback` (callback Google OAuth на st96.by), `booking-admin`, `booking`, `broadcast`,
+`cabinet-admin`, `cabinet-pdf`, `cabinet`, `catalog`,
 `client-log`, `email-templates`, `geo`, `ingest`, `jobs`, `lead-admin`, `lead`, `mail`, `packages`,
 `pay-callback`, `pay`, `sale-agent`, `send-template`, `status`, `telegram`, `translate`.
 

@@ -42,10 +42,11 @@ function unb64url(s: string): Uint8Array {
   return out
 }
 
-export async function encryptSession(payload: SessionPayload): Promise<string> {
+// Шифрует произвольный JSON тем же ключом (сессия, OAuth-state и т.п.).
+export async function sealJson(value: unknown): Promise<string> {
   const key = await deriveKey(secret())
   const iv = crypto.getRandomValues(new Uint8Array(12))
-  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(payload)))
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(value)))
   const body = new Uint8Array(ct)
   const buf = new Uint8Array(12 + body.length)
   buf.set(iv, 0)
@@ -53,16 +54,24 @@ export async function encryptSession(payload: SessionPayload): Promise<string> {
   return b64url(buf)
 }
 
-export async function decryptSession(token: string): Promise<SessionPayload | null> {
+export async function openJson<T>(token: string): Promise<T | null> {
   if (!token) return null
   try {
     const key = await deriveKey(secret())
     const buf = unb64url(token)
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12))
-    return JSON.parse(dec.decode(pt)) as SessionPayload
+    return JSON.parse(dec.decode(pt)) as T
   } catch {
     return null
   }
+}
+
+export async function encryptSession(payload: SessionPayload): Promise<string> {
+  return sealJson(payload)
+}
+
+export async function decryptSession(token: string): Promise<SessionPayload | null> {
+  return openJson<SessionPayload>(token)
 }
 
 export function parseCookies(header: string | null | undefined): Record<string, string> {
@@ -73,7 +82,13 @@ export function parseCookies(header: string | null | undefined): Record<string, 
     if (i < 0) continue
     const k = part.slice(0, i).trim()
     const v = part.slice(i + 1).trim()
-    if (k) out[k] = decodeURIComponent(v)
+    if (k) {
+      try {
+        out[k] = decodeURIComponent(v)
+      } catch {
+        out[k] = v // кривой % в cookie не должен ронять весь парсинг
+      }
+    }
   }
   return out
 }
