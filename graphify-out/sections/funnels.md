@@ -21,17 +21,17 @@
 - `crm/admin/builder/Editor.tsx` — 12 узл.
 - `st96_leads_bot/bot/telegramOut.ts` — 10 узл.
 - `crm/server/funnels/realFunnel.test.ts` — 9 узл.
-- `crm/server/funnels/engine.test.ts` — 8 узл.
 - `crm/admin/ui/VideoNoteField.tsx` — 8 узл.
-- `crm/server/funnels/retry.ts` — 6 узл.
+- `crm/server/funnels/engine.test.ts` — 8 узл.
 - `crm/admin/builder/Builder.tsx` — 6 узл.
-- `crm/admin/pages/FunnelsPage.tsx` — 4 узл.
-- `crm/server/funnels/triggers.ts` — 4 узл.
+- `crm/server/funnels/retry.ts` — 6 узл.
 - `crm/admin/builder/Preview.tsx` — 4 узл.
 - `crm/admin/pages/FunnelPage.tsx` — 4 узл.
+- `crm/admin/pages/FunnelsPage.tsx` — 4 узл.
+- `crm/server/funnels/triggers.ts` — 4 узл.
 - `st96_leads_bot/bot/videonote.test.ts` — 3 узл.
-- `crm/admin/builder/Edges.tsx` — 3 узл.
 - `crm/server/funnels/validate.ts` — 3 узл.
+- `crm/admin/builder/Edges.tsx` — 3 узл.
 - `crm/server/funnels/demo.ts` — 3 узл.
 - `st96_leads_bot/bot/keyboard.test.ts` — 2 узл.
 - `crm/server/media.test.ts` — 2 узл.
@@ -40,16 +40,16 @@
 
 - `telegramOut()` (st96_leads_bot/bot/telegramOut.ts:L55)
 - `advance()` (crm/server/funnels/engine.ts:L203)
-- `Editor()` (crm/admin/builder/Editor.tsx:L119)
 - `Ic()` (crm/admin/builder/Nodes.tsx:L21)
+- `Editor()` (crm/admin/builder/Editor.tsx:L119)
 - `Inner()` (crm/admin/builder/Builder.tsx:L23)
+- `Funnel` (crm/server/funnels/types.ts:L12)
 - `Shell()` (crm/admin/builder/Nodes.tsx:L25)
 - `str()` (crm/server/funnels/types.ts:L36)
-- `Funnel` (crm/server/funnels/types.ts:L12)
 - `handleClick()` (crm/server/funnels/engine.ts:L113)
 - `VideoNoteField()` (crm/admin/ui/VideoNoteField.tsx:L70)
-- `startFunnel()` (crm/server/funnels/engine.ts:L93)
 - `Graph` (crm/server/funnels/types.ts:L10)
+- `startFunnel()` (crm/server/funnels/engine.ts:L93)
 
 ## От чего зависит (вызовы в другие разделы)
 
@@ -64,7 +64,7 @@
 
 - **Бот и диалоги** (35): `CAPTION_LIMIT`, `Env`, `NOT_A_FILE_ERROR`, `TRIGGER`, `canonicalVideoUrl()`, `demo.ts`
 - **Данные и инфраструктура** (15): `Funnel`, `JobRow`, `RunRow`, `funnels/types.ts`
-- **Оболочка админки** (4): `FunnelPage()`, `FunnelPage.tsx`, `FunnelsPage()`, `FunnelsPage.tsx`
+- **Оболочка админки** (6): `FunnelPage()`, `FunnelPage.tsx`, `FunnelsPage()`, `FunnelsPage.tsx`
 
 ## Типичные задачи этого раздела
 

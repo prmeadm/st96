@@ -8,7 +8,7 @@ import { telegramOut } from './telegramOut.js'
 import { isWorkingTime, offhoursTextFromFunnels } from '../../crm/server/workingHours.js'
 import { notifyClientDecision } from '../../crm/server/booking/notify.js'
 import { decideBooking, loadDirectAdmins } from '../../crm/server/booking/service.js'
-import { T, type Lang } from './texts.js'
+import { shortDate, T, type Lang } from './texts.js'
 import { verifySiteRef } from './siteRef.js'
 import { isErr } from '../../crm/server/result.js'
 
@@ -256,6 +256,28 @@ export function createBot(token: string, repo: Repo, opts: { groupChatId: number
     const { client } = await ensureClient(repo, ctx.from)
     await repo.updateClient(client.id, { opted_out_at: new Date().toISOString() })
     await ctx.reply(T[client.language].stopped)
+  })
+
+  // /balance: сколько кредитов осталось (пакеты и докупки) и расход Sale AI-агентов за сегодня.
+  bot.command('balance', async (ctx) => {
+    if (ctx.chat.type !== 'private' || !ctx.from) return
+    const { client } = await ensureClient(repo, ctx.from)
+    const t = T[client.language]
+    const { modules, usage_today } = await repo.clientCreditsOverview(client.id)
+    if (!modules.length) {
+      // Ни пакета, ни докупки: показываем, где купить; карточке без привязки кабинета — ещё и подсказку про личный кабинет.
+      const hint = client.tg_user_id ? '' : `\n${t.balanceLinkHint}`
+      await ctx.reply(`${t.balanceNone}${hint}`, { link_preview_options: { is_disabled: true } })
+      return
+    }
+    const lines: string[] = [t.balanceHeader]
+    for (const m of modules) {
+      if (m.kind === 'package') lines.push(t.balancePackage(m.title, m.credits_left, m.credits_limit, shortDate(m.period_end!)))
+      else lines.push(t.balanceTopup(m.credits_left))
+    }
+    lines.push(t.balanceUsage(usage_today.messages, usage_today.credits))
+    lines.push(t.balanceCabinet)
+    await ctx.reply(lines.join('\n'), { link_preview_options: { is_disabled: true } })
   })
 
   // Кнопки согласия из старых сообщений бота (теперь бот их не присылает) продолжают работать

@@ -8,6 +8,7 @@ import { ingestLead } from '../../crm/server/leads/ingest'
 import { parseLead } from '../../crm/server/leads/parse'
 import { demoGraph } from '../../crm/server/funnels/demo'
 import { TRIGGER } from '../../crm/server/funnels/types'
+import { minskNow } from '../../crm/server/workingHours'
 
 const GROUP = -1001
 
@@ -488,5 +489,60 @@ test('поддержка: человек в теме ставит ИИ на па
   assert.ok(calls.some((c) => c.method === 'sendMessage' && c.payload.chat_id === GROUP && /ИИ-агент вернулся/.test(String(c.payload.text))))
   await send(msg('новая задача'))
   assert.equal(repo.supportJobs.length, 2, 'после /startai обращение снова создаётся')
+})
+
+const BAL_ENT = { entities: [{ type: 'bot_command', offset: 0, length: 8 }] }
+
+test('/balance: период + докупка + расход за сегодня — в ответе числа и название пакета', async () => {
+  const { repo, calls, send } = setup()
+  const cl = await repo.insertClient({ tg_user_id: 555, name: 'Мария', language: 'ru' })
+  const pkg = await repo.insertPackage({ code: 'standard', title: 'Стандартный' })
+  const pr = await repo.insertProject({ client_id: cl.id, status: 'active' })
+  await repo.insertPeriod({ project_id: pr.id, package_id: pkg.id, period_start: '2026-10-01', period_end: '2026-12-31', status: 'active', credits_limit: 2240, credits_used: 1040 })
+  repo.creditTopups.push({ client_id: cl.id, project_id: null, credits: 500, credits_used: 200 })
+  repo.saleAgents.push({ id: 'ag1', client_id: cl.id, project_id: pr.id })
+  repo.saleAgentUsage.push({ agent_id: 'ag1', period_start: '2026-10-20', messages: 15, credits: 15 }) // сегодня по часам теста (13:00 по Минску)
+  await send(msg('/balance', BAL_ENT))
+  const text = calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === 555).map((c) => String(c.payload.text)).join('\n')
+  assert.match(text, /Ваши кредиты/)
+  assert.match(text, /Стандартный/)
+  assert.match(text, /1200 из 2240/)
+  assert.match(text, /до 31\.12/)
+  assert.match(text, /Докуплено: 300/)
+  assert.match(text, /15 сообщений \/ 15 кредитов/)
+  assert.match(text, /https:\/\/st96\.by\/cabinet/)
+})
+
+test('/balance: клиент без пакетов и докупок — подсказка, где купить', async () => {
+  const { calls, send } = setup()
+  await send(msg('/balance', BAL_ENT))
+  const text = calls.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === 555).map((c) => String(c.payload.text)).join('\n')
+  assert.match(text, /Активных пакетов нет/)
+  assert.match(text, /https:\/\/st96\.by\/cabinet/)
+  assert.doesNotMatch(text, /Пакет|Докуплено/)
+})
+
+test('memoryRepo.clientCreditsOverview возвращает засеянные периоды, докупки и расход', async () => {
+  const repo = memoryRepo()
+  const cl = await repo.insertClient({ tg_user_id: 555, name: 'Мария', language: 'ru' })
+  const pkg = await repo.insertPackage({ code: 'standard', title: 'Стандартный' })
+  const pr = await repo.insertProject({ client_id: cl.id, status: 'active' })
+  // часы по умолчанию — реальное время: период в будущем, расход за сегодня по Минску
+  await repo.insertPeriod({ project_id: pr.id, package_id: pkg.id, period_start: '2026-01-01', period_end: '2099-12-31', status: 'active', credits_limit: 2240, credits_used: 1040 })
+  repo.creditTopups.push({ client_id: cl.id, project_id: null, credits: 500, credits_used: 200 })
+  repo.saleAgents.push({ id: 'ag1', client_id: cl.id, project_id: pr.id })
+  const today = minskNow(repo.clock()).iso
+  repo.saleAgentUsage.push({ agent_id: 'ag1', period_start: today, messages: 15, credits: 15 })
+  repo.saleAgentUsage.push({ agent_id: 'ag1', period_start: '2000-01-01', messages: 99, credits: 99 }) // другой день — не считается
+  const ov = await repo.clientCreditsOverview(cl.id)
+  assert.deepEqual(ov.modules, [
+    { title: 'Стандартный', kind: 'package', period_end: '2099-12-31', credits_left: 1200, credits_limit: 2240 },
+    { title: 'Докуплено', kind: 'topup', period_end: null, credits_left: 300, credits_limit: 500 },
+  ])
+  assert.deepEqual(ov.usage_today, { credits: 15, messages: 15 })
+  // клиент без данных
+  const empty = await repo.clientCreditsOverview('c-none')
+  assert.deepEqual(empty.modules, [])
+  assert.deepEqual(empty.usage_today, { credits: 0, messages: 0 })
 })
 
