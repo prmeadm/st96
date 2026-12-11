@@ -22,6 +22,8 @@ export type MemoryRepo = Repo & {
   templates: TemplateRow[]
   templateEvents: { template_id: string; kind: string }[]
   tgLinks: Map<string, { username: string | null; first_name: string | null }>
+  /** личные ссылки записи: токен → клиент (для тестов bookingUrlFor/resolveBookingToken) */
+  bookingLinks: Map<string, string>
   cabinetLinks: Map<string, { user_id: string; client_id: string; expires_at: string; used_at: string | null }>
   cabinetAuthTokens: Map<string, { status: 'pending' | 'confirmed'; expires_at: string; tg_user_id?: number; tg_username?: string | null; tg_first_name?: string | null }>
   cabinetAccounts: Map<string, string>
@@ -53,7 +55,7 @@ export function memoryRepo(): MemoryRepo {
   const id = (p: string) => `${p}${++seq}`
   const seen = new Set<number>()
   const r: MemoryRepo = {
-    clients: [], leads: [], notes: [], messages: [], funnels: [], runs: [], events: [], tags: new Map(), templates: [], templateEvents: [], tgLinks: new Map(), cabinetLinks: new Map(), cabinetAuthTokens: new Map(), cabinetAccounts: new Map(), llmUsage: [], broadcasts: [], agentTasks: [], settings: new Map(), bookings: [], packages: [], clientProjects: [], scenarios: [], periods: [], supportJobs: [], invoices: [], audit: [], clock: () => new Date(), recipients: [], jobs: [], runStartedAt: new Map(), creditTopups: [], saleAgents: [], saleAgentUsage: [],
+    clients: [], leads: [], notes: [], messages: [], funnels: [], runs: [], events: [], tags: new Map(), templates: [], templateEvents: [], tgLinks: new Map(), bookingLinks: new Map(), cabinetLinks: new Map(), cabinetAuthTokens: new Map(), cabinetAccounts: new Map(), llmUsage: [], broadcasts: [], agentTasks: [], settings: new Map(), bookings: [], packages: [], clientProjects: [], scenarios: [], periods: [], supportJobs: [], invoices: [], audit: [], clock: () => new Date(), recipients: [], jobs: [], runStartedAt: new Map(), creditTopups: [], saleAgents: [], saleAgentUsage: [],
     async claimUpdate(u) { if (seen.has(u)) return false; seen.add(u); return true },
     async findClient({ tgUserId, phone, username, topicId }) {
       if (topicId) return r.clients.find((c) => c.admin_topic_id === topicId) ?? null
@@ -84,6 +86,17 @@ export function memoryRepo(): MemoryRepo {
     async leadContacts(cid) { return r.leads.filter((l) => l.client_id === cid).reverse().map((l) => ({ name: l.name, phone: l.phone, telegram: l.telegram, company: l.company })) },
     async saveTgLink(token, v) { r.tgLinks.set(token, { username: v.username, first_name: v.first_name }) },
     async getTgLink(token) { return r.tgLinks.get(token) ?? null },
+    async getOrCreateBookingToken(clientId) {
+      const ex = r.bookingLinks.get(clientId)
+      if (ex) return ex
+      const token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
+      r.bookingLinks.set(clientId, token)
+      return token
+    },
+    async resolveBookingToken(token) {
+      for (const [cid, t] of r.bookingLinks) if (t === token) return cid
+      return null
+    },
     async useCabinetLink(token) {
       const link = r.cabinetLinks.get(token)
       if (!link || link.used_at || Date.parse(link.expires_at) <= Date.now()) return null

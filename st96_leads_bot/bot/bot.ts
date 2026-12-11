@@ -7,6 +7,7 @@ import { pickFunnel } from '../../crm/server/funnels/triggers.js'
 import { telegramOut } from './telegramOut.js'
 import { isWorkingTime, offhoursTextFromFunnels } from '../../crm/server/workingHours.js'
 import { notifyClientDecision } from '../../crm/server/booking/notify.js'
+import { bookingUrlFor } from '../../crm/server/booking/schedule.js'
 import { decideBooking, loadDirectAdmins } from '../../crm/server/booking/service.js'
 import { shortDate, T, type Lang } from './texts.js'
 import { verifySiteRef } from './siteRef.js'
@@ -322,7 +323,10 @@ export function createBot(token: string, repo: Repo, opts: { groupChatId: number
       if (muted) {
         if ((m.text ?? m.caption ?? '').trim() && !isWorkingTime(clock())) {
           try {
-            const reply = fill(offhoursTextFromFunnels(await repo.listPublishedFunnels(), client.language), client, {})
+            const raw = offhoursTextFromFunnels(await repo.listPublishedFunnels(), client.language)
+            // {запись} в тексте — персональная ссылка по токену (без UUID клиента в URL)
+            const book = /\{запись\}|\{booking\}/i.test(raw) ? await bookingUrlFor(repo, client.id) : undefined
+            const reply = fill(raw, client, {}, book)
             const last = await repo.lastOutboundAt(client.id, reply)
             if (!last || clock().getTime() - Date.parse(last) > OFFHOURS_REPEAT_MS) {
               await ctx.reply(reply, { link_preview_options: { is_disabled: true } })

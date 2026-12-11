@@ -48,8 +48,14 @@ export default async function handler(req: Request) {
       offlineDays: S.rules.offlineDays, today, horizon: S.rules.horizon, month, days,
     })
   }
-  // Личная ссылка записи: контакты клиента подставляются в форму из его карточки (id клиента в ссылке известен только ему; почта и прочие данные не отдаются)
+  // Личная ссылка записи: контакты клиента подставляются в форму из его карточки.
+  // Новые ссылки — по токену (?k=): не утекает UUID клиента через referer/логи.
+  // Старые ?c=<uuid> продолжают работать (совместимость 30+ дней, пока живы в переписках).
   if (b.action === 'client') {
+    if (typeof b.token === 'string' && /^[a-f0-9]{32}$/.test(b.token)) {
+      const cid = await repo.resolveBookingToken(b.token).catch(() => null)
+      return json({ client: cid ? await clientContacts(repo, cid) : null })
+    }
     const id = typeof b.id === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(b.id) ? b.id : null
     return json({ client: id ? await clientContacts(repo, id) : null })
   }
@@ -70,10 +76,15 @@ export default async function handler(req: Request) {
   }
   if (b.action === 'create') {
     if (typeof b.website === 'string' && b.website) return json({ ok: true }) // ловушка для ботов: скрытое поле
+    // Новые личные ссылки — токен (?k=); старые ?c=<uuid> продолжают работать (совместимость 30+ дней)
+    let clientId: unknown = b.clientId
+    if (typeof b.token === 'string' && /^[a-f0-9]{32}$/.test(b.token)) {
+      clientId = (await repo.resolveBookingToken(b.token).catch(() => null)) ?? undefined
+    }
     const r = await createBooking(repo, {
       service: b.service, format: b.format, date: b.date, time: b.time, name: b.name, company: b.company, telegram: b.telegram, phone: b.phone,
-      goal: b.goal, comment: b.comment, topics: b.topics, clientId: b.clientId, runId: typeof b.runId === 'string' ? b.runId : null, runNode: typeof b.runNode === 'string' ? b.runNode : null,
-      source: typeof b.runId === 'string' ? 'funnel' : typeof b.clientId === 'string' ? 'link' : 'site',
+      goal: b.goal, comment: b.comment, topics: b.topics, clientId, runId: typeof b.runId === 'string' ? b.runId : null, runNode: typeof b.runNode === 'string' ? b.runNode : null,
+      source: typeof b.runId === 'string' ? 'funnel' : clientId != null ? 'link' : 'site',
     }, now)
     if (isErr(r)) return json({ error: r.error }, r.status)
     const token = process.env.TELEGRAM_BOT_TOKEN

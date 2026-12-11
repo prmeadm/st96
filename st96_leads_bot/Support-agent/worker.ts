@@ -13,6 +13,7 @@ import { spendCorrections, spendCredits, spendFeatures } from './period.js'
 import { CREDIT_PRICES_KEY, creditCost, parseCreditPrices, type SupportAttachment, type SupportJobRow } from './types.js'
 import { downloadTelegramFile, downloadTelegramVoice, sendTelegramVoice, synthesizeVoice, transcribeAudio } from './voice.js'
 import { consultAnswer } from './consult.js'
+import { bookingUrlFor } from '../../crm/server/booking/schedule.js'
 import { replySupport } from './reply.js'
 import { isProjectsQuestion, pickProject, projectLabel, projectsListText } from './projects.js'
 import { isConfirmation, isRejection } from './confirm.js'
@@ -343,7 +344,9 @@ async function processJob(repo: SupportRepo, job: SupportJobRow) {
     if (requestText.trim()) {
       try {
         const client = await repo.findClientById(job.client_id)
-        answer = (await consultAnswer(askDeepSeek, { question: requestText, lang: client?.language ?? 'ru', name: client?.name ?? null, clientId: job.client_id })).trim()
+        // Персональная ссылка записи по токену; сбой базы не должен рвать ответ клиенту
+        const bookUrl = await bookingUrlFor(repo, job.client_id).catch(() => null)
+        answer = (await consultAnswer(askDeepSeek, { question: requestText, lang: client?.language ?? 'ru', name: client?.name ?? null, clientId: job.client_id, bookUrl })).trim()
       } catch (e) {
         console.error('consult (no project) failed', e instanceof Error ? e.message : e)
       }
@@ -428,6 +431,8 @@ async function processJob(repo: SupportRepo, job: SupportJobRow) {
   if (d.status !== 'thanks' && requestText.trim()) {
     try {
       const client = await repo.findClientById(job.client_id)
+      // Персональная ссылка записи по токену; сбой базы не должен рвать ответ клиенту
+      const bookUrl = await bookingUrlFor(repo, job.client_id).catch(() => null)
       if (period?.status === 'active') {
         answer = await replySupport(askDeepSeek, {
           scenario: input.scenario,
@@ -437,10 +442,11 @@ async function processJob(repo: SupportRepo, job: SupportJobRow) {
           lang: client?.language ?? 'ru',
           name: client?.name ?? null,
           clientId: job.client_id,
+          bookUrl,
         })
       } else {
         answer = await consultAnswer(askDeepSeek, {
-          question: requestText, lang: client?.language ?? 'ru', name: client?.name ?? null, clientId: job.client_id,
+          question: requestText, lang: client?.language ?? 'ru', name: client?.name ?? null, clientId: job.client_id, bookUrl,
         })
       }
     } catch (e) {

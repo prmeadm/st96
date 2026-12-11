@@ -1,5 +1,5 @@
 // Исполнитель воронок: проводит клиента по схеме. Логика повторяет предпросмотр в конструкторе.
-import { bookingUrl, FORMAT_KEYS, type FormatKey, type ServiceKey } from '../booking/schedule.js'
+import { bookingUrl, bookingUrlFor, FORMAT_KEYS, type FormatKey, type ServiceKey } from '../booking/schedule.js'
 import { serviceByLabel } from '../catalog.js'
 import { hasFreeSlots } from '../booking/service.js'
 import type { ClientRow, Repo } from '../repo.js'
@@ -82,12 +82,14 @@ function evalRule(r: Rule, c: CondCtx): boolean {
   }
 }
 
-export const fill = (text: string, client: ClientRow, vars: Record<string, unknown>) =>
+/** Подстановка переменных клиента. book — персональная ссылка записи по токену (bookingUrlFor);
+ *  без неё остаётся старая ссылка c UUID (места без repo: предпросмотр, тесты). */
+export const fill = (text: string, client: ClientRow, vars: Record<string, unknown>, book?: string) =>
   text
     .replace(/\{имя\}|\{name\}/gi, client.name || client.tg_username || '')
     .replace(/\{компания\}|\{company\}/gi, client.company ?? '')
     .replace(/\{ник\}/gi, client.tg_username ? `@${client.tg_username}` : '')
-    .replace(/\{запись\}|\{booking\}/gi, bookingUrl(client.id))
+    .replace(/\{запись\}|\{booking\}/gi, book ?? bookingUrl(client.id))
     .replace(/\{var\.([^}]+)\}/g, (_m, k: string) => String(vars[k] ?? ''))
 
 export async function startFunnel(env: Env, funnel: Funnel, client: ClientRow): Promise<Outcome | null> {
@@ -216,6 +218,14 @@ export async function advance(env: Env, funnel: Funnel, client: ClientRow, run: 
     await repo.updateRun(run.id, { status, current_node: id, vars, finished_at: new Date().toISOString() })
     return status === 'stopped' ? 'handoff' : 'done'
   }
+  // {запись} в тексте — персональная ссылка по токену (без UUID клиента); считаем её только
+  // когда переменная реально встретилась, чтобы не ходить в базу на каждом шаге.
+  let bookLink: string | null = null
+  const fillT = async (text: string): Promise<string> => {
+    if (!/\{запись\}|\{booking\}/i.test(text)) return fill(text, client, vars)
+    bookLink ??= await bookingUrlFor(repo, client.id)
+    return fill(text, client, vars, bookLink)
+  }
 
   let guard = 0
   let sends = 0
@@ -248,7 +258,7 @@ export async function advance(env: Env, funnel: Funnel, client: ClientRow, run: 
           pos = i
           const u = units[i]!
           const buttons = i === units.length - 1 && kb.length ? kb : undefined
-          const text = u.text ? fill(str(lang === 'en' && u.text.en ? u.text.en : u.text.text), client, vars) : ''
+          const text = u.text ? await fillT(str(lang === 'en' && u.text.en ? u.text.en : u.text.text)) : ''
           if (!u.media) {
             await env.out.sendText(chat, text, buttons)
             await repo.insertMessage({ client_id: client.id, direction: 'out', kind: 'text', text, tg_chat_id: chat, tg_message_id: null })
@@ -299,7 +309,7 @@ export async function advance(env: Env, funnel: Funnel, client: ClientRow, run: 
           await repo.enqueueJob('resume_run', at, { runId: run.id })
           return 'waiting_timer'
         }
-        if (a.kind === 'notify') await env.out.notifyAdmins(client, fill(v, client, vars))
+        if (a.kind === 'notify') await env.out.notifyAdmins(client, await fillT(v))
         else if (a.kind === 'addtag' || a.kind === 'deltag') {
           for (const t of v.split(',').map((x) => x.trim()).filter(Boolean)) await (a.kind === 'addtag' ? repo.addTag(client.id, t) : repo.removeTag(client.id, t))
         } else if (a.kind === 'segment' && v) await repo.addTag(client.id, `сегмент:${v}`)
@@ -318,7 +328,7 @@ export async function advance(env: Env, funnel: Funnel, client: ClientRow, run: 
       // Вне рабочих часов клиент получает отдельный текст (его правят в конструкторе, блок «Передать человеку»);
       // пустое поле — стандартный текст из workingHours.ts
       const offHours = !isWorkingTime(nowOf(env))
-      const text = fill(offHours ? offhoursMessage(d, lang) : str(d.message), client, vars)
+      const text = await fillT(offHours ? offhoursMessage(d, lang) : str(d.message))
       if (chat && text.trim() && mayPush) {
         await env.out.sendText(chat, text)
         await repo.insertMessage({ client_id: client.id, direction: 'out', kind: 'text', text, tg_chat_id: chat, tg_message_id: null })
@@ -336,7 +346,7 @@ export async function advance(env: Env, funnel: Funnel, client: ClientRow, run: 
         continue
       }
       const own = str(lang === 'en' && str(d.messageEn).trim() ? d.messageEn : d.message).trim()
-      const text = fill(own || (lang === 'en' ? OFFHOURS_MESSAGE.en : OFFHOURS_MESSAGE.ru), client, vars)
+      const text = await fillT(own || (lang === 'en' ? OFFHOURS_MESSAGE.en : OFFHOURS_MESSAGE.ru))
       if (chat && text.trim() && mayPush) {
         await env.out.sendText(chat, text)
         await repo.insertMessage({ client_id: client.id, direction: 'out', kind: 'text', text, tg_chat_id: chat, tg_message_id: null })
@@ -354,8 +364,9 @@ export async function advance(env: Env, funnel: Funnel, client: ClientRow, run: 
       }
       const sv = asArray<string>(d.services).map(serviceKeyOf).filter((x): x is ServiceKey => !!x)
       const fm = asArray<string>(d.formats).map(formatKeyOf).filter((x): x is FormatKey => !!x)
-      const url = bookingUrl(client.id, { service: sv.length === 1 ? sv[0] : undefined, format: fm.length === 1 ? fm[0] : undefined, run: run.id, node: node.id })
-      const text = fill(str(lang === 'en' && d.messageEn ? d.messageEn : d.message) || (lang === 'en' ? 'Pick a convenient time for the meeting:' : 'Выберите удобное время для встречи:'), client, vars)
+      // Личная ссылка записи — по токену: воронка ведёт клиента на его страницу без UUID в URL
+      const url = await bookingUrlFor(repo, client.id, { service: sv.length === 1 ? sv[0] : undefined, format: fm.length === 1 ? fm[0] : undefined, run: run.id, node: node.id })
+      const text = await fillT(str(lang === 'en' && d.messageEn ? d.messageEn : d.message) || (lang === 'en' ? 'Pick a convenient time for the meeting:' : 'Выберите удобное время для встречи:'))
       await env.out.sendText(chat, text, [[{ text: lang === 'en' ? 'Choose a time' : 'Выбрать время', url }]])
       await repo.insertMessage({ client_id: client.id, direction: 'out', kind: 'text', text, tg_chat_id: chat, tg_message_id: null })
       await repo.updateRun(run.id, { status: 'waiting', current_node: node.id, vars: { ...vars, __wait: 'booking', __resume: { node: node.id } } })

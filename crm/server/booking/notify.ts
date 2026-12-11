@@ -4,7 +4,7 @@ import { InlineKeyboard, InputFile, type Api } from 'grammy'
 import { serviceLabel } from '../catalog.js'
 import type { ClientRow, Repo } from '../repo.js'
 import { buildIcs } from './ics.js'
-import { FORMAT_LABEL, bookingUrl, whenLabel, whenParts } from './schedule.js'
+import { FORMAT_LABEL, bookingUrlFor, whenLabel, whenParts } from './schedule.js'
 import { loadDirectAdmins } from './service.js'
 import type { BookingRow } from './types.js'
 
@@ -64,7 +64,8 @@ export async function notifyClientDecision(api: Api, repo: Repo, b: BookingRow):
     return true
   }
   if (b.status === 'rejected' || b.status === 'canceled') {
-    const again = bookingUrl(c.client.id)
+    // Ссылка «выбрать другое время» — по токену: без UUID клиента в URL
+    const again = await bookingUrlFor(repo, c.client.id)
     await api.sendMessage(c.chat, lang === 'en'
       ? `Unfortunately ${when} is not available. Pick another time: ${again}\nOr just reply here and a manager will help.`
       : `К сожалению, время ${when} недоступно. Выберите другое: ${again}\nИли просто ответьте здесь, и менеджер поможет.`, { link_preview_options: { is_disabled: true } })

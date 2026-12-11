@@ -72,12 +72,14 @@ export default function BookPage() {
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  // Контакты из карточки клиента по личной ссылке: клиент уже оставлял их в заявке
+  // Контакты из карточки клиента по личной ссылке: клиент уже оставлял их в заявке.
+  // Новые ссылки — токен ?k=; старые ?c=<uuid> продолжают работать (совместимость 30+ дней).
   const [prefilled, setPrefilled] = useState(false)
   useEffect(() => {
+    const token = qs.get('k')
     const id = qs.get('c')
-    if (!id) return
-    void api<{ client: { name: string; company: string; phone: string; telegram: string } | null }>({ action: 'client', id }).then((r) => {
+    if (!token && !id) return
+    void api<{ client: { name: string; company: string; phone: string; telegram: string } | null }>({ action: 'client', ...(token ? { token } : { id }) }).then((r) => {
       const c = r.client
       if (!c) return
       setF((x) => ({ ...x, name: x.name || c.name, company: x.company || c.company, phone: x.phone || c.phone, telegram: x.telegram || c.telegram }))
@@ -139,7 +141,7 @@ export default function BookPage() {
   const submit = async () => {
     setBusy(true)
     setError('')
-    const r = await api<{ ok?: boolean; ref?: string; starts_at?: string }>({ action: 'create', service, format, date, time, topics, ...f, clientId: qs.get('c') ?? undefined, runId: qs.get('r') ?? undefined, runNode: qs.get('n') ?? undefined })
+    const r = await api<{ ok?: boolean; ref?: string; starts_at?: string }>({ action: 'create', service, format, date, time, topics, ...f, ...(qs.get('k') ? { token: qs.get('k')! } : { clientId: qs.get('c') ?? undefined }), runId: qs.get('r') ?? undefined, runNode: qs.get('n') ?? undefined })
     setBusy(false)
     if (r.ok) setDone({ ref: r.ref ?? '', starts_at: r.starts_at ?? '' })
     else {
