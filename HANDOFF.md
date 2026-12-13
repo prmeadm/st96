@@ -211,3 +211,28 @@ Remotion-исходник ролика «Продюсирование» лежи
   вход в панель с реальным паролем владельца не проверен (нет пароля);
   React-виджет самого st96.by не переведён на общий `appearance` (он эталон);
   в embed нет формы «свой промпт»/настроек тона для посетителя (это в кабинете).
+
+
+## Админка: CRM, Sale AI-агент, рассылки (2026-12-13, локально, не выложено)
+
+Переделаны разделы админки по заданию владельца; миграция `0067_crm_kanban.sql` **применена к проду**
+(`leads.amount`, `crm_automation_rules`, `crm_automation_log`).
+
+- «Модули» → **«Sale AI-агент»** (`/admin/sale-agent`): список клиентов-виджетов (сайт ссылкой, кредиты,
+  статус), кнопки Запустить/Остановить/Редактировать. Остановка = `status='paused'`, и виджет не монтируется
+  на сайте (скрипт спрашивает конфиг при загрузке). Поп-ап: Настройки (все поля кабинета), Аналитика,
+  Ошибки — только этого агента. Общий раздел «Ошибки» удалён.
+- **CRM** (`/admin/crm`): вкладки Заявки (канбан Битрикс24, drag&drop, суммы по колонкам) / Клиенты
+  (карточки с продуктами из заявок: дата, услуга, сумма, статус) / Запись / Автоматизация (роботы:
+  новая заявка, новая запись, смена стадии → стадия, Telegram, заметка, тег).
+- **Рассылки + Письма** — один раздел с вкладками; сегмент как в SendPulse (поле→оператор→значение,
+  все/любое, исключения, живой счётчик и список получателей).
+- **Шаблоны** — вкладка внутри «Воронок».
+- Файлы: `crm/admin/pages/{SaleAgentPage,SaleAgentModal,CrmPage,Kanban,CrmAutomation,MessagingPage,FunnelsHubPage}.tsx`,
+  `crm/admin/ui/SegmentBuilder.tsx`, `crm/admin/pages/crm.css`, `crm/server/saleAgent/analytics.ts`,
+  `crm/server/crmAutomation.ts`, `API-ST96/handlers/crm-automation.ts`, правки `cabinet-admin.ts`,
+  `cabinet.ts`, `broadcasts.ts`, `repo.ts`, `leads/manual.ts`, `embed/sale-agent.js`, кабинет:
+  `products/AnalyticsTab.tsx`.
+- Проверки: `npx tsc -b` 0, `npm run test:server` 393 pass, `npm run build` ok. Сквозной живой прогон
+  в браузере не делался (админка ходит через `/api/admin-db`, в `vite dev` этих функций нет).
+- Не выложено: нужен апрув владельца на push в `main` + `bash scripts/deploy-static.sh`.

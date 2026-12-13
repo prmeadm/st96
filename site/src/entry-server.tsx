@@ -5,6 +5,8 @@ import Home from './pages/Home'
 import PrivacyRoute from './pages/PrivacyRoute'
 import Offer from './pages/Offer'
 import OfferEn from './pages/OfferEn'
+import CatalogPage from './pages/CatalogPage'
+import ServicePage from './pages/ServicePage'
 
 /**
  * Static-render one public URL for the build (`scripts/prerender.ts`).
@@ -20,6 +22,11 @@ export function render(url: string): string {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/en" element={<Home />} />
+          {/* Сервисные страницы и каталог — их prerender отдаёт nginx по прямым заходам. */}
+          <Route path="/catalog" element={<CatalogPage />} />
+          <Route path="/en/catalog" element={<CatalogPage />} />
+          <Route path="/en/:slug" element={<ServicePage />} />
+          <Route path="/:slug" element={<ServicePage />} />
           <Route path="/privacy" element={<PrivacyRoute />} />
           <Route path="/en/privacy" element={<PrivacyRoute />} />
           <Route path="/offer" element={<Offer />} />

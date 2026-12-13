@@ -10,7 +10,7 @@ type Props = {
 
 export default function Marquee({ items, className, speedClass = 'animate-marquee', reverse }: Props) {
   return (
-    <div className={clsx('relative overflow-hidden mask-fade-x', className)}>
+    <div className={clsx('relative overflow-hidden', className)}>
       <div
         className={clsx('flex w-max items-center gap-10 whitespace-nowrap', speedClass)}
         style={reverse ? { animationDirection: 'reverse' } : undefined}
@@ -21,6 +21,10 @@ export default function Marquee({ items, className, speedClass = 'animate-marque
           </div>
         ))}
       </div>
+      {/* Растворение краёв градиентом, а не mask-image: маска на контейнере
+          выключает композитинг для бегущей строки и перерисовывала её каждый кадр. */}
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[6%] bg-gradient-to-r from-ink to-transparent" />
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-[6%] bg-gradient-to-l from-ink to-transparent" />
     </div>
   )
 }

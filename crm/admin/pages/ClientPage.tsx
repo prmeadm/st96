@@ -510,7 +510,7 @@ export default function ClientPage() {
                 <button className="btn" onClick={() => toggleAgent(a)}>{a.status === 'paused' ? 'Возобновить' : 'Приостановить'}</button>
                 <button className="btn" onClick={() => void renewAgent(a)}>Продлить вручную</button>
                 <button className="btn" onClick={() => reissueKey(a)}>Перевыпустить ключ</button>
-                <Link className="btn" to={`/errors?client=${client.id}`}>Ошибки агента</Link>
+                <Link className="btn" to="/sale-agent">Виджет Sale AI-агента</Link>
               </div>
               {renewNote && <div className="hint" role="status" style={{ marginTop: 6 }}>{renewNote}</div>}
             </div>

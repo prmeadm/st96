@@ -115,7 +115,7 @@ export default function Succes({ lang }: { lang?: Lang }) {
   return (
     <main className="relative isolate overflow-hidden pt-32 pb-20 sm:pt-40">
       <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
-        <div className="absolute -top-32 left-1/2 h-[520px] w-[520px] -translate-x-1/2 rounded-full bg-acid/10 blur-[130px]" />
+        <div className="absolute -top-32 left-1/2 h-[520px] w-[520px] -translate-x-1/2 rounded-full bg-acid/10 glow-soft" />
       </div>
       <div className="mx-auto max-w-xl px-5 text-center sm:px-8">
         <span className="mb-6 inline-flex items-center gap-2 font-display text-xs font-semibold tracking-[0.2em] text-paper-dim uppercase">

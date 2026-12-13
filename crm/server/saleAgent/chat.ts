@@ -579,7 +579,7 @@ async function secretsEnc(db: Db, agentId: string): Promise<Record<string, unkno
 
 /** События виджета: просмотр/открытие/закрытие. Не влияет на кредиты. */
 export async function trackEvent(db: Db, agent: PublicAgent, kind: string, conversationId: string | null, meta: Record<string, unknown>): Promise<void> {
-  const allowed = new Set(['view', 'open', 'click', 'close', 'message', 'lead'])
+  const allowed = new Set(['view', 'open', 'click', 'close', 'message', 'lead', 'sale'])
   if (!allowed.has(kind)) return
   try {
     let cid: string | null = null

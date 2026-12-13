@@ -164,6 +164,11 @@ const CSS = `
 .st96-sa-sheet{transition:height .34s cubic-bezier(.2,.8,.2,1)}
 .st96-sa-wave{animation:st96sa-wave .9s ease-in-out infinite;transform-origin:bottom}
 @keyframes st96sa-wave{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1.25)}}
+/* Чат намеренно светлый в обеих темах сайта: тёмная панель сливалась с тёмным фоном.
+   Палитра — тёплый бежевый; acid в этом скоупе тёмно-оливковый, иначе лайм нечитаем на беже. */
+.st96-sa-beige{--color-ink:#fdfaf3;--color-ink-soft:#f2e8d5;--color-ink-line:#ddceb2;--color-paper:#2b251c;--color-paper-dim:#6f6350;--color-acid:#5c6b14;color-scheme:light}
+/* реплика пользователя — тёплый беж, а не заливка акцентом: тёмно-оливковый блок выбивался из светлой панели */
+.st96-sa-ub{background:#e8dcc2;color:var(--color-paper);border:1px solid #dccdab}
 .st96-sa-no-sb{scrollbar-width:none;-ms-overflow-style:none}
 .st96-sa-gutter{scrollbar-gutter:stable both-edges}
 .st96-sa-tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -572,7 +577,7 @@ export default function SaleWidget() {
         }
       >
         <span className="relative grid shrink-0 place-items-center">
-          <span className="pointer-events-none absolute inset-0 rounded-full bg-acid/20 blur-md" />
+          <span className="pointer-events-none absolute inset-0 rounded-full bg-acid/20 glow-soft" />
           <Mascot
             size={compact ? 64 : 96}
             mood={mood}
@@ -676,13 +681,13 @@ export default function SaleWidget() {
             <input value={fName} onChange={(e) => setFName(e.target.value)} placeholder={t.leadName} aria-label={t.leadName} maxLength={120} required className={field} />
             <input value={fContact} onChange={(e) => setFContact(e.target.value)} placeholder={t.leadContact} aria-label={t.leadContact} maxLength={200} required className={field} />
             <label className="flex items-start gap-2 text-[11px] leading-tight text-paper-dim">
-              <input type="checkbox" checked={fConsent} onChange={(e) => setFConsent(e.target.checked)} required className="mt-0.5 accent-[#D8FF3F]" />
+              <input type="checkbox" checked={fConsent} onChange={(e) => setFConsent(e.target.checked)} required className="mt-0.5 accent-acid" />
               <span>
                 {t.leadConsent}{" "}
                 <a href={POLICY_PATH} target="_blank" rel="noreferrer" className="underline hover:text-paper">{POLICY_PATH}</a>
               </span>
             </label>
-            {fErr && <div className="text-xs text-red-300">{fErr}</div>}
+            {fErr && <div className="text-xs text-red-700">{fErr}</div>}
             <button type="submit" disabled={fBusy} className="w-full rounded-full bg-acid px-3 py-2 text-sm font-semibold text-ink transition disabled:opacity-40">
               {t.leadSend}
             </button>
@@ -715,7 +720,7 @@ export default function SaleWidget() {
             )
           }
           return m.role === "user" ? (
-            <div key={i} className="st96-sa-in ml-auto max-w-[88%] rounded-2xl rounded-br-md bg-acid px-2.5 py-1.5 text-[13px] leading-snug break-words text-ink [overflow-wrap:anywhere]">
+            <div key={i} className="st96-sa-in st96-sa-ub ml-auto max-w-[88%] rounded-2xl rounded-br-md px-2.5 py-1.5 text-[13px] leading-snug break-words [overflow-wrap:anywhere]">
               {m.content}
             </div>
           ) : (
@@ -733,7 +738,7 @@ export default function SaleWidget() {
             <span className="ml-1 text-[11px]">{slow ? (lang === "ru" ? "собираю ответ, ещё пара секунд" : "still writing, a few more seconds") : t.thinking + "…"}</span>
           </div>
         )}
-        {err && <div className="st96-sa-in mr-auto max-w-[92%] rounded-2xl border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 text-[11px] text-red-300">{err}</div>}
+        {err && <div className="st96-sa-in mr-auto max-w-[92%] rounded-2xl border border-red-600/30 bg-red-600/10 px-2.5 py-1.5 text-[11px] text-red-700">{err}</div>}
       </div>
     )
   }
@@ -856,13 +861,13 @@ export default function SaleWidget() {
         className="st96-sa-tap fixed right-1 bottom-2 z-[80] cursor-pointer border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-acid/70 focus-visible:ring-offset-4 focus-visible:ring-offset-ink sm:right-3 sm:bottom-2"
       >
         <span className="relative block">
-          <span className="pointer-events-none absolute inset-x-4 bottom-4 h-10 rounded-full bg-acid/25 blur-2xl st96-sa-glow" />
+          <span className="pointer-events-none absolute inset-x-4 bottom-4 h-10 rounded-full bg-acid/25 glow-soft st96-sa-glow" />
           <Mascot
             size={220}
             mood={mood}
             interactive
             sparkles
-            className="relative block h-[122px] w-[122px] drop-shadow-[0_26px_50px_rgba(0,0,0,0.7)] sm:h-[160px] sm:w-[160px]"
+            className="relative block h-[122px] w-[122px] sm:h-[160px] sm:w-[160px]"
           />
         </span>
       </button>
@@ -877,7 +882,7 @@ export default function SaleWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 460, damping: 34 }}
-            className="fixed right-2 bottom-[136px] z-[79] max-w-[min(300px,calc(100vw-1rem))] rounded-2xl border border-acid/40 bg-ink-soft/95 px-3 py-2 text-left text-[12px] leading-snug text-paper shadow-xl backdrop-blur sm:right-4 sm:bottom-[178px]"
+            className="st96-sa-beige fixed right-2 bottom-[136px] z-[79] max-w-[min(300px,calc(100vw-1rem))] rounded-2xl border border-acid/40 bg-ink-soft px-3 py-2 text-left text-[12px] leading-snug text-paper shadow-xl sm:right-4 sm:bottom-[178px]"
           >
             <span className="text-acid">→ </span>
             {flash}
@@ -894,7 +899,8 @@ export default function SaleWidget() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 44, opacity: 0 }}
             transition={{ type: "spring", stiffness: 480, damping: 36 }}
-            className={"st96-sa-sheet fixed inset-x-2 bottom-2 z-[80] flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden rounded-[22px] border border-ink-line bg-ink-soft/95 shadow-2xl backdrop-blur-xl sm:hidden " + (expanded ? "h-[74dvh]" : "h-[34dvh]")}
+            style={{ backfaceVisibility: 'hidden' }}
+            className={"st96-sa-beige st96-sa-sheet fixed inset-x-2 bottom-2 z-[80] flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden rounded-[22px] border border-ink-line bg-ink-soft shadow-2xl sm:hidden " + (expanded ? "h-[74dvh]" : "h-[34dvh]")}
           >
             {header(true)}
             {settings ? settingsPanel() : view === "lead" ? leadPanel() : chatBody(true)}
@@ -910,7 +916,8 @@ export default function SaleWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.985 }}
             transition={{ type: "spring", stiffness: 420, damping: 34 }}
-            className="fixed right-5 bottom-[182px] z-[80] flex h-[min(660px,calc(100vh-300px))] w-[408px] flex-col overflow-hidden rounded-[26px] border border-ink-line bg-ink-soft shadow-2xl"
+            style={{ willChange: 'transform', backfaceVisibility: 'hidden' }}
+            className="st96-sa-beige fixed right-5 bottom-[182px] z-[80] flex h-[min(660px,calc(100vh-300px))] w-[408px] flex-col overflow-hidden rounded-[26px] border border-ink-line bg-ink-soft shadow-2xl"
           >
             {header(false)}
             {settings ? settingsPanel() : view === "lead" ? leadPanel() : chatBody(false)}

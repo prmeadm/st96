@@ -9,7 +9,7 @@ import { RowActions } from '../ui/RowActions'
 type Row = { id: string; name: string; status: 'draft' | 'published' | 'archived'; updated_at: string; graph: { nodes?: unknown[] } }
 export const FUNNEL_STATUS = { draft: 'Черновик', published: 'Опубликована', archived: 'В архиве' } as const
 
-export default function FunnelsPage() {
+export default function FunnelsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [error, setError] = useState('')
   const nav = useNavigate()
@@ -34,7 +34,7 @@ export default function FunnelsPage() {
 
   return (
     <div className="wrap">
-      <h1 className="h1">Воронки <span className="chip">{rows?.length ?? '…'}</span><span className="sp" /><button className="btn" onClick={() => create('Пример: запись на консультацию', demoGraph)}>Взять пример</button><button className="btn primary" onClick={() => create('Новая воронка', blankGraph)}><Icon name="plus" size={18} />Добавить воронку</button></h1>
+      {!embedded && <h1 className="h1">Воронки <span className="chip">{rows?.length ?? '…'}</span><span className="sp" /><button className="btn" onClick={() => create('Пример: запись на консультацию', demoGraph)}>Взять пример</button><button className="btn primary" onClick={() => create('Новая воронка', blankGraph)}><Icon name="plus" size={18} />Добавить воронку</button></h1>}
       <div className="hint">Воронка ведёт клиента в Telegram-боте: сообщения с кнопками, условия, действия, паузы и передача человеку. Опубликованная воронка начинает работать сразу. Схема собирается из блоков в конструкторе; точная правка доступна на вкладке «JSON».</div>
       {error && <div className="err" role="alert">{error}</div>}
       {rows === null && !error && <div className="empty">Загрузка…</div>}

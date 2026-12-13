@@ -10,6 +10,7 @@ import AppearanceTab from './AppearanceTab'
 import IntegrationTab from './IntegrationTab'
 import BillingTab from './BillingTab'
 import SupportTab from './SupportTab'
+import AnalyticsTab from './AnalyticsTab'
 
 type Props = { product: CabinetProductDetail; ctx: ProductCtx; initialSub?: ProductSubTab }
 
@@ -48,6 +49,7 @@ export default function ProductScreen({ product, ctx, initialSub = 'settings' }:
     { key: 'appearance', label: t.tabs.appearance },
     { key: 'integration', label: t.tabs.integration },
     { key: 'billing', label: t.tabs.billing },
+    { key: 'analytics', label: t.tabs.analytics },
     { key: 'support', label: t.tabs.support },
   ]
 
@@ -124,6 +126,7 @@ export default function ProductScreen({ product, ctx, initialSub = 'settings' }:
       {sub === 'appearance' && <AppearanceTab product={product} ctx={ctx} />}
       {sub === 'integration' && <IntegrationTab product={product} ctx={ctx} />}
       {sub === 'billing' && <BillingTab product={product} ctx={ctx} />}
+      {sub === 'analytics' && <AnalyticsTab product={product} ctx={ctx} />}
       {sub === 'support' && <SupportTab product={product} ctx={ctx} />}
     </section>
   )

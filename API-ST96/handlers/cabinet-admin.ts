@@ -6,6 +6,10 @@ import { dbSchema } from '../../crm/server/env.js'
 import { requireAdmin, json, adminUserId } from '../../crm/server/adminAuth.js'
 import { paymentSummaryByOrder } from '../../crm/server/paymentSummary.js'
 import { buildModules } from '../../crm/server/cabinet/modules.js'
+import { CabinetError, productResponse, productSaveResponse } from '../../crm/server/saleAgent/cabinetActions.js'
+import { agentAnalytics } from '../../crm/server/saleAgent/analytics.js'
+import { getBalance } from '../../crm/server/saleAgent/balance.js'
+import { normalizeLimits } from '../../crm/server/saleAgent/settings.js'
 
 export const config = { runtime: 'edge' }
 
@@ -79,6 +83,62 @@ export default async function handler(req: Request) {
     const clientId = new URL(req.url).searchParams.get('client_id') || ''
     if (!clientId) return json({ error: 'client_id is required' }, 400)
     return json({ modules: await buildModules(db, clientId) })
+  }
+
+  // ── Sale AI-агент: установленные виджеты клиентов ────────────────────────
+  // Список: по строке на клиента/виджет (сайт, остаток кредитов, статус).
+  if (action === 'sale_agents') {
+    if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405)
+    const { data: agents, error } = await db
+      .from('sale_agents')
+      .select('id, client_id, project_id, name, site_url, status, public_key, last_seen_at, created_at, config, clients(name, company, email, tg_username, phone, client_kind), client_projects(title, domain)')
+      .order('created_at', { ascending: false })
+      .limit(500)
+    if (error) return json({ error: 'agents_failed' }, 500)
+    const rows = (agents ?? []) as Record<string, any>[]
+    const balances = await Promise.all(rows.map((a) => getBalance(db, a.id).catch(() => null)))
+    return json({
+      agents: rows.map((a, i) => ({
+        ...a,
+        config: {
+          name: (a.config as Record<string, unknown> | null)?.name ?? null,
+          greeting: (a.config as Record<string, unknown> | null)?.greeting ?? null,
+          tone: (a.config as Record<string, unknown> | null)?.tone ?? null,
+          lang: (a.config as Record<string, unknown> | null)?.lang ?? 'ru',
+          platform: (a.config as Record<string, unknown> | null)?.platform ?? 'custom',
+        },
+        credits: balances[i],
+      })),
+    })
+  }
+
+  // Карточка виджета: все настройки из кабинета клиента + аналитика + ошибки только этого агента.
+  if (action === 'sale_agent') {
+    if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405)
+    const sp = new URL(req.url).searchParams
+    const id = sp.get('id') || ''
+    if (!id) return json({ error: 'id is required' }, 400)
+    const { data: agent } = await db
+      .from('sale_agents')
+      .select('id, client_id, project_id, name, site_url, status, public_key, last_seen_at, created_at, paused_reason, clients(name, company, email, tg_username, phone, client_kind), client_projects(title, domain)')
+      .eq('id', id)
+      .maybeSingle()
+    if (!agent) return json({ error: 'not_found' }, 404)
+    try {
+      const { product } = await productResponse(db, agent.client_id, id)
+      const days = Number(sp.get('days') || 30)
+      const analytics = await agentAnalytics(db, id, Number.isFinite(days) ? days : 30)
+      const { data: errors } = await db
+        .from('sale_agent_errors')
+        .select('id, created_at, level, scope, code, message, meta')
+        .eq('agent_id', id)
+        .order('created_at', { ascending: false })
+        .limit(100)
+      return json({ agent, product, analytics, errors: errors ?? [] })
+    } catch (e) {
+      if (e instanceof CabinetError) return json({ error: e.code, message: e.message }, e.status)
+      return json({ error: 'agent_failed' }, 500)
+    }
   }
 
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
@@ -296,6 +356,42 @@ export default async function handler(req: Request) {
     if (error) return json({ error: 'void_failed' }, 500)
     await db.from('document_outbox').update({ status: 'failed', last_error: 'document_void' }).eq('document_id', documentId)
     return json({ ok: true })
+  }
+
+  // ── Sale AI-агент: правка настроек и пауза/запуск виджета ──────────────────
+  if (action === 'sale_agent_save') {
+    const id = typeof body.id === 'string' ? body.id : ''
+    if (!id) return json({ error: 'id is required' }, 400)
+    const { data: agent } = await db.from('sale_agents').select('id, client_id').eq('id', id).maybeSingle()
+    if (!agent) return json({ error: 'not_found' }, 404)
+    if (body.limits !== undefined) {
+      const { data: row } = await db.from('sale_agents').select('limits').eq('id', id).maybeSingle()
+      const next = normalizeLimits(body.limits, (row as { limits?: unknown } | null)?.limits ?? null)
+      const { error } = await db.from('sale_agents').update({ limits: next }).eq('id', id)
+      if (error) return json({ error: 'limits_failed' }, 500)
+    }
+    try {
+      const res = await productSaveResponse(db, (agent as { client_id: string }).client_id, body as never)
+      return json(res)
+    } catch (e) {
+      if (e instanceof CabinetError) return json({ error: e.code, message: e.message }, e.status)
+      return json({ error: 'save_failed' }, 500)
+    }
+  }
+
+  // Запустить/остановить виджет: остановленный виджет не показывается на сайте клиента
+  // (публичный конфиг отдаёт status='paused', скрипт не монтируется).
+  if (action === 'sale_agent_status') {
+    const id = typeof body.id === 'string' ? body.id : ''
+    const status = body.status === 'paused' ? 'paused' : body.status === 'active' ? 'active' : ''
+    if (!id || !status) return json({ error: 'id and status are required' }, 400)
+    const reason = typeof body.reason === 'string' ? body.reason.slice(0, 200) : 'admin'
+    const { error } = await db
+      .from('sale_agents')
+      .update({ status, paused_reason: status === 'paused' ? reason : null })
+      .eq('id', id)
+    if (error) return json({ error: 'status_failed' }, 500)
+    return json({ ok: true, status })
   }
 
   return json({ error: 'Unknown action' }, 404)

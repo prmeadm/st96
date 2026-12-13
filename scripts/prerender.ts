@@ -111,6 +111,35 @@ try {
   const { OPERATOR } = (await vite.ssrLoadModule('/crm/shared/data/privacy.ts')) as {
     OPERATOR: { short: string; site: string }
   }
+  // Сервисные страницы и каталог prerender'им тоже: nginx (try_files ... /index.html)
+  // иначе отдаёт на их адресах prerender главной, и при перезагрузке/прямом входе
+  // браузер сначала рисует чужую страницу, а после hydration контент «прыгает».
+  const { getServices } = (await vite.ssrLoadModule('/site/src/data/content.ts')) as {
+    getServices: (lang: Lang) => Array<{ slug: string; navLabel: string; tagline?: string }>
+  }
+  const { catalogCopy } = (await vite.ssrLoadModule('/site/src/components/catalog/catalog.ts')) as {
+    catalogCopy: { ru: { title: string; lead: string }; en: { title: string; lead: string } }
+  }
+
+  const serviceRoutes: PrerenderRoute[] = []
+  for (const lang of ['ru', 'en'] as Lang[]) {
+    for (const s of getServices(lang)) {
+      serviceRoutes.push({
+        path: `/${s.slug}`,
+        lang,
+        out: lang === 'ru' ? `${s.slug}/index.html` : `en/${s.slug}/index.html`,
+        title: `${s.navLabel} — ST96`,
+        description: s.tagline ?? (lang === 'ru' ? ui.ru.seoDescription : ui.en.seoDescription),
+      })
+    }
+  }
+  const catalogRoutes: PrerenderRoute[] = (['ru', 'en'] as Lang[]).map((lang) => ({
+    path: '/catalog',
+    lang,
+    out: lang === 'ru' ? 'catalog/index.html' : 'en/catalog/index.html',
+    title: `${catalogCopy[lang].title} — ST96`,
+    description: catalogCopy[lang].lead,
+  }))
 
   const routes: PrerenderRoute[] = [
     {
@@ -120,6 +149,8 @@ try {
       title: ui.ru.seoTitle,
       description: ui.ru.seoDescription,
     },
+    ...serviceRoutes,
+    ...catalogRoutes,
     {
       path: '/privacy',
       lang: 'ru',

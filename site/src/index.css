@@ -5,7 +5,7 @@
    байты вернутся к старому хэшу, который может быть отравлен в кэшах клиентов.
    Значение меняется при релизах. */
 :root {
-  --st96-asset-version: "2026-11-30";
+  --st96-asset-version: "2026-12-11";
 }
 
 @theme {
@@ -143,15 +143,33 @@ html {
   }
 }
 
-/* film-grain noise overlay */
+/* Мягкие «свечения» (glow) без filter: blur().
+   filter: blur() на декоративных пятнах перерассчитывается на каждом кадре —
+   а они ещё и двигаются (framer-motion) и лежат внутри анимируемых блоков —
+   из-за этого все анимации по сайту мигали и рвались (пейнт ~350 мс/кадр).
+   Маска даёт ту же мягкую кромку, но считается копейки: 350 мс → 60 мс/кадр. */
+.glow-soft {
+  -webkit-mask-image: radial-gradient(closest-side, #000 0%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 0%, #000 30%, transparent 100%);
+}
+
+/* film-grain noise overlay.
+   Шум — прерастеризованный PNG (site/public/noise.png), а не feTurbulence-SVG:
+   feTurbulence в data-URI на fixed-оверлее пересчитывался на каждый кадр любой
+   анимации (скролл, marquee, виджет) и давал ~5x дропнутых кадров («моргает/прыгает»).
+   Статичный PNG композитится как обычный битмап — джанк падает до ~2% кадров. */
 .grain {
   pointer-events: none;
   position: fixed;
   inset: 0;
   z-index: 60;
-  opacity: 0.05;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.04;
+  background-image: url('/noise.png');
+  background-size: 128px 128px;
+  /* Собственный слой: исключает grain из squash-пересборки при промоуте/демоуте
+     слоёв у framer-motion-анимаций (WAAPI onfinish → cancel). Без этого — полноэкранная
+     вспышка в момент старта/финиша каждой Reveal-анимации на реальном GPU. */
+  transform: translateZ(0);
 }
 
 .text-balance {
@@ -160,16 +178,6 @@ html {
 
 .font-display {
   font-family: var(--font-display);
-}
-
-.mask-fade-x {
-  mask-image: linear-gradient(
-    90deg,
-    transparent 0,
-    black 6%,
-    black 94%,
-    transparent 100%
-  );
 }
 
 .no-scrollbar {

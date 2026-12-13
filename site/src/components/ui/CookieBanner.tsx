@@ -51,7 +51,7 @@ export default function CookieBanner() {
         <motion.div
           role="dialog"
           aria-label={c.aria}
-          className="fixed inset-x-3 bottom-3 z-[64] mx-auto max-w-3xl rounded-2xl border border-ink-line bg-ink-soft/95 p-5 shadow-2xl backdrop-blur-md sm:bottom-5 sm:p-6"
+          className="fixed inset-x-3 bottom-3 z-[64] mx-auto max-w-3xl rounded-2xl border border-ink-line bg-ink-soft p-5 shadow-2xl sm:bottom-5 sm:p-6"
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}

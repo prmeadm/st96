@@ -75,7 +75,7 @@ export default function HeroVideo({ src, poster, accent, portrait = false, audio
     <div className={`relative mx-auto w-full ${portrait ? 'max-w-[19rem] sm:max-w-[21rem]' : ''}`}>
       {glow && (
         <div
-          className="pointer-events-none absolute -inset-6 rounded-[2rem] opacity-60 blur-3xl"
+          className="pointer-events-none absolute -inset-6 rounded-[2rem] opacity-60 glow-soft"
           style={{ background: `linear-gradient(135deg, ${accent.from}33, ${accent.to}33)` }}
           aria-hidden="true"
         />
@@ -100,14 +100,14 @@ export default function HeroVideo({ src, poster, accent, portrait = false, audio
           onClick={openModal}
           data-cursor-hover
           aria-label={t.videoExpandLabel}
-          className="absolute right-3 bottom-3 inline-flex items-center gap-2 rounded-full border border-paper/20 bg-ink/70 px-3.5 py-2 text-xs font-semibold text-paper backdrop-blur-md transition-colors hover:border-paper/50 hover:bg-ink/90"
+          className="absolute right-3 bottom-3 inline-flex items-center gap-2 rounded-full border border-paper/20 bg-ink/80 px-3.5 py-2 text-xs font-semibold text-paper transition-colors hover:border-paper/50 hover:bg-ink/90"
         >
           <Maximize2 className="h-3.5 w-3.5" />
           {t.videoExpand}
         </button>
       </div>
 
-      {createPortal(
+      {typeof document !== 'undefined' && createPortal(
         <AnimatePresence>
         {open && (
           <motion.div

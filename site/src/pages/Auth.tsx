@@ -578,8 +578,8 @@ export default function Auth({ lang }: { lang?: Lang }) {
   return (
     <main className="relative isolate overflow-hidden pt-28 pb-16 sm:pt-36">
       <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
-        <div className="absolute -top-40 left-1/2 h-[560px] w-[560px] -translate-x-1/2 rounded-full bg-acid/10 blur-[130px]" />
-        <div className="absolute top-1/3 -right-24 h-[420px] w-[420px] rounded-full bg-violet/10 blur-[120px]" />
+        <div className="absolute -top-40 left-1/2 h-[560px] w-[560px] -translate-x-1/2 rounded-full bg-acid/10 glow-soft" />
+        <div className="absolute top-1/3 -right-24 h-[420px] w-[420px] rounded-full bg-violet/10 glow-soft" />
         <div
           className="absolute inset-0 opacity-[0.05]"
           style={{

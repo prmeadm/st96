@@ -135,7 +135,7 @@ export default function ProcessTabs({ service }: { service: ProcessData }) {
 
           <div className="relative hidden overflow-hidden rounded-2xl border border-ink-line bg-ink-soft p-10 lg:block">
             <div
-              className="pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full opacity-30 blur-[90px]"
+              className="pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full opacity-30 glow-soft"
               style={{ background: service.accent.solid }}
             />
             <div className="relative grid">

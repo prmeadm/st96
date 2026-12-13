@@ -6,13 +6,13 @@ import { Icon } from '../ui/Icon'
 import { PhoneField } from '../../shared/ui/PhoneField'
 
 
-type Form = { service_key: string; name: string; phone: string; telegram: string; email: string; company: string; comment: string; client_kind: 'individual' | 'legal' | ''; unp: string; status: Lead['status']; interests: Lead['interests'] }
+type Form = { service_key: string; name: string; phone: string; telegram: string; email: string; company: string; comment: string; client_kind: 'individual' | 'legal' | ''; unp: string; status: Lead['status']; interests: Lead['interests']; amount: number }
 type Saved = { clientId: string | null; clientCreated: boolean; leadsOfClient: number }
 
-const blank: Form = { service_key: 'other', name: '', phone: '', telegram: '', email: '', company: '', comment: '', client_kind: '', unp: '', status: 'new', interests: [] }
+const blank: Form = { service_key: 'other', name: '', phone: '', telegram: '', email: '', company: '', comment: '', client_kind: '', unp: '', status: 'new', interests: [], amount: 0 }
 const fromLead = (l: Lead): Form => ({
   service_key: l.service_key && SERVICES[l.service_key] ? l.service_key : 'other', name: l.name ?? '', phone: l.phone ?? '', telegram: l.telegram ?? '',
-  email: l.email ?? '', company: l.company ?? '', comment: l.comment ?? '', client_kind: l.client_kind ?? '', unp: '', status: l.status, interests: l.interests ?? [],
+  email: l.email ?? '', company: l.company ?? '', comment: l.comment ?? '', client_kind: l.client_kind ?? '', unp: '', status: l.status, interests: l.interests ?? [], amount: l.amount ?? 0,
 })
 
 /** Окно заявки: новая (вставить текст из Telegram, поля разложатся сами) или правка по карандашу. */
@@ -74,6 +74,8 @@ export function LeadEditor({ lead, onClose, onSaved }: { lead: Lead | null; onCl
               </select></div>
             <div className="fld"><label>Статус</label>
               <select value={f.status} onChange={(e) => up({ status: e.target.value as Lead['status'] })}>{Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            <div className="fld"><label>Сумма, BYN</label>
+              <input type="number" min={0} step={1} value={f.amount || ''} onChange={(e) => up({ amount: Math.max(0, Number(e.target.value) || 0) })} placeholder="0" /></div>
             <div className="fld"><label>Имя</label><input value={f.name} onChange={(e) => up({ name: e.target.value })} /></div>
             <div className="fld"><label>Компания</label><input value={f.company} onChange={(e) => up({ company: e.target.value })} /></div>
             <div className="fld"><label>Обращается как</label>

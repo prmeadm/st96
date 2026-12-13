@@ -296,12 +296,12 @@ export function SolutionSceneCard({ slug, lang }: { slug: string; lang: Lang }) 
         }}
         data-cursor-hover
         aria-label={copy.expand}
-        className="absolute right-3 bottom-3 inline-flex items-center gap-2 rounded-full border border-paper/20 bg-ink/70 px-3.5 py-2 text-xs font-semibold text-paper backdrop-blur-md transition-colors hover:border-paper/50 hover:bg-ink/90"
+        className="absolute right-3 bottom-3 inline-flex items-center gap-2 rounded-full border border-paper/20 bg-ink/80 px-3.5 py-2 text-xs font-semibold text-paper transition-colors hover:border-paper/50 hover:bg-ink/90"
       >
         <Maximize2 className="h-3.5 w-3.5" />
         {copy.expand}
       </button>
-      {createPortal(
+      {typeof document !== 'undefined' && createPortal(
         <AnimatePresence>
           {open && (
             <motion.div

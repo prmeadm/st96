@@ -1,16 +1,22 @@
+// Клиенты CRM: карточки клиентов. В карточке — все данные о клиенте и продукты/услуги,
+// на которые он оставлял заявки (дата, услуга, сумма, статус из канбана).
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { deleteClient } from '../clientDelete'
 import { SERVICES, SOURCES, STATUSES, clientTitle, fmtDate, type Client, type Lead } from '../types'
 import { RowActions } from '../ui/RowActions'
+import { Icon } from '../ui/Icon'
 import { FilterBar } from './FilterBar'
 import { applyFilter, flattenJson, inferFields, parseConds, type Cond, type Flat, type KnownField } from '../../server/leads/filter'
 import './leads.css'
+import './crm.css'
 
+type CardLead = { service_key: string | null; title?: string | null; source: string; status: Lead['status']; company: string | null; created_at: string; amount?: number | null }
 type Row = Client & {
-  vars: Record<string, unknown> | null; dialog_closed_at: string | null
-  leads: { service_key: string | null; source: string; status: Lead['status']; company: string | null; created_at: string }[]
+  vars: Record<string, unknown> | null
+  dialog_closed_at: string | null
+  leads: CardLead[]
   client_tags: { tags: { name: string } | null }[]
 }
 
@@ -52,8 +58,10 @@ const flatOf = (answers: Map<string, Flat>) => (c: Row): Flat => ({
 })
 
 const words = (s: string | null) => (s ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+const tone = (s: Lead['status']) => (s === 'won' ? 'green' : s === 'lost' || s === 'spam' ? 'red' : s === 'in_progress' ? 'amber' : 'blue')
+const money = (n: number) => (n > 0 ? n.toLocaleString('ru-RU') + ' BYN' : '—')
 
-export default function ClientsPage() {
+export default function ClientsPage({ embedded = false }: { embedded?: boolean }) {
   const [sp, setSp] = useSearchParams()
   const nav = useNavigate()
   const q = sp.get('q') ?? ''
@@ -80,7 +88,7 @@ export default function ClientsPage() {
   useEffect(() => {
     supabase
       .from('clients')
-      .select('*, leads(service_key, source, status, company, created_at), client_tags(tags(name))')
+      .select('*, leads(service_key, title, source, status, company, created_at, amount), client_tags(tags(name))')
       .order('created_at', { ascending: false })
       .limit(1000)
       .then(({ data, error: e }) => (e ? setError('Не удалось загрузить клиентов') : setRows((data ?? []) as unknown as Row[])))
@@ -124,8 +132,9 @@ export default function ClientsPage() {
   const reset = () => { setDraft({ any: '', all: '', none: '' }); patch({ any: '', all: '', none: '' }) }
 
   return (
-    <div className="wrap">
-      <h1 className="h1">Клиенты <span className="chip">{rows ? list.length : '…'}{rows && list.length !== rows.length ? ` из ${rows.length}` : ''}</span></h1>
+    <div className={embedded ? '' : 'wrap'} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {!embedded && <h1 className="h1">Клиенты <span className="chip">{rows ? list.length : '…'}{rows && list.length !== rows.length ? ` из ${rows.length}` : ''}</span></h1>}
+
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <FilterBar page="clients" fields={fields} defaults={DEFAULTS} conds={conds} q={q} onChange={setFilter} placeholder="Поиск: имя, @ник, телефон, компания" />
         <div className="row">
@@ -136,39 +145,105 @@ export default function ClientsPage() {
             <div className="fld"><label>Содержит любое из</label><input value={draft.any} onChange={(e) => setDraft({ ...draft, any: e.target.value })} placeholder="дорого, подумает" /></div>
             <div className="fld"><label>Содержит все</label><input value={draft.all} onChange={(e) => setDraft({ ...draft, all: e.target.value })} placeholder="франшиза, печать" /></div>
             <div className="fld"><label>Не содержит</label><input value={draft.none} onChange={(e) => setDraft({ ...draft, none: e.target.value })} placeholder="не интересно" /></div>
-            <div className="hint" style={{ gridColumn: '1 / -1' }}>Слова через запятую. Ищется часть слова без учёта регистра, «дорог» найдёт «дорого» и «дорогой». «Не содержит»: ни в одной заметке клиента нет этих слов.</div>
+            <div className="hint" style={{ gridColumn: '1 / -1' }}>Слова через запятую. Ищется часть слова без учёта регистра. «Не содержит»: ни в одной заметке клиента нет этих слов.</div>
           </div>
         )}
         {filtersOn && <div><button className="btn" onClick={reset}>Сбросить слова</button></div>}
       </div>
+
       {error && <div className="err" role="alert">{error}</div>}
       {rows === null && !error && <div className="empty">Загрузка…</div>}
       {rows && list.length === 0 && <div className="empty">Никого не найдено</div>}
-      {list.map((c) => {
-        const svcs = [...new Set(c.leads.map((l) => l.service_key).filter(Boolean))] as string[]
-        return (
-          <Link key={c.id} className="item" to={`/clients/${c.id}${hl ? `?hl=${encodeURIComponent(hl)}` : ''}`}>
-            <div className="row">
-              <b>{clientTitle(c)}</b>
-              {c.tg_username && c.name && <span className="muted">@{c.tg_username}</span>}
-              <span className="sp" />
-              <span className="hint">{fmtDate(c.last_seen_at ?? c.created_at)}</span>
-              <RowActions onEdit={() => nav(`/clients/${c.id}`)} onDelete={async () => {
-                const r = await deleteClient(c)
-                if (r === 'deleted') { setError(''); setRows((x) => x && x.filter((y) => y.id !== c.id)) } else if (r === 'error') setError('Не удалось удалить клиента')
-              }} />
-            </div>
-            <div className="hint" style={{ marginTop: 4 }}>{[c.company, c.phone].filter(Boolean).join(' · ') || '—'}</div>
-            <div className="chips" style={{ marginTop: 8 }}>
-              {svcs.filter((s) => SERVICES[s]).map((s) => <span key={s} className="chip blue">{SERVICES[s]}</span>)}
-              {c.consent_at && !c.opted_out_at && <span className="chip green">рассылки: да</span>}
-              {c.opted_out_at && <span className="chip red">отписан</span>}
-              {c.tg_user_id && <span className="chip">пишет боту</span>}
-              <span className="chip">{c.language.toUpperCase()}</span>
-            </div>
-          </Link>
-        )
-      })}
+
+      {list.length > 0 && (
+        <div className="ccards">
+          {list.map((c) => {
+            const products = [...c.leads].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6)
+            const total = c.leads.reduce((s, l) => s + Number(l.amount ?? 0), 0)
+            const won = c.leads.filter((l) => l.status === 'won').length
+            const svcs = [...new Set(c.leads.map((l) => l.service_key).filter(Boolean))] as string[]
+            return (
+              <article className="ccard" key={c.id}>
+                <div className="ccard-head">
+                  <b><Link to={`/clients/${c.id}${hl ? `?hl=${encodeURIComponent(hl)}` : ''}`}>{clientTitle(c)}</Link></b>
+                  <span className="sp" />
+                  <RowActions
+                    onEdit={() => nav(`/clients/${c.id}`)}
+                    onDelete={async () => {
+                      const r = await deleteClient(c)
+                      if (r === 'deleted') {
+                        setError('')
+                        setRows((x) => x && x.filter((y) => y.id !== c.id))
+                      } else if (r === 'error') setError('Не удалось удалить клиента')
+                    }}
+                  />
+                </div>
+
+                <div className="ccard-contacts">
+                  {c.phone && <a href={`tel:${c.phone}`}>{c.phone}</a>}
+                  {c.email && <a href={`mailto:${c.email}`}>{c.email}</a>}
+                  {c.tg_username && <a href={`https://t.me/${c.tg_username}`} target="_blank" rel="noopener noreferrer">@{c.tg_username}</a>}
+                  {c.company && <span className="muted">{c.company}</span>}
+                  {!c.phone && !c.email && !c.tg_username && !c.company && <span className="muted">контактов нет</span>}
+                </div>
+
+                <div className="chips">
+                  {c.consent_at && !c.opted_out_at && <span className="chip green">рассылки: да</span>}
+                  {c.opted_out_at && <span className="chip red">отписан</span>}
+                  {c.tg_user_id && <span className="chip">пишет боту</span>}
+                  <span className="chip">{c.language.toUpperCase()}</span>
+                  {c.client_kind === 'legal' && <span className="chip violet">юрлицо</span>}
+                  {c.client_tags.map((t, i) => (t.tags?.name ? <span className="chip" key={i}>{t.tags.name}</span> : null))}
+                </div>
+
+                <dl className="ccard-kv">
+                  <dt>Откуда</dt><dd>{c.source || '—'}</dd>
+                  <dt>Добавлен</dt><dd>{fmtDate(c.created_at)}</dd>
+                  <dt>Активность</dt><dd>{c.last_seen_at ? fmtDate(c.last_seen_at) : '—'}</dd>
+                </dl>
+
+                <div className="ctotals">
+                  <span>Заявок: <b>{c.leads.length}</b></span>
+                  <span>Сумма: <b>{total > 0 ? money(total) : '—'}</b></span>
+                  <span>Успешных: <b>{won}</b></span>
+                </div>
+
+                <div>
+                  <div className="hint" style={{ marginBottom: 4 }}>Продукты и услуги из заявок</div>
+                  {products.length === 0 ? (
+                    <div className="hint">Заявок ещё не было</div>
+                  ) : (
+                    <table>
+                      <thead>
+                        <tr><th>Дата</th><th>Услуга</th><th className="num">Сумма</th><th>Статус</th></tr>
+                      </thead>
+                      <tbody>
+                        {products.map((l, i) => (
+                          <tr key={i}>
+                            <td>{new Date(l.created_at).toLocaleDateString('ru-RU')}</td>
+                            <td>{(l.service_key && SERVICES[l.service_key]) || l.title || '—'}</td>
+                            <td className="num">{money(Number(l.amount ?? 0))}</td>
+                            <td><span className={`chip ${tone(l.status)}`}>{STATUSES[l.status]}</span></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {svcs.length > 0 && (
+                    <div className="chips" style={{ marginTop: 8 }}>
+                      {svcs.filter((s) => SERVICES[s]).map((s) => <span key={s} className="chip blue">{SERVICES[s]}</span>)}
+                    </div>
+                  )}
+                </div>
+
+                <div className="ccard-foot">
+                  <Link className="btn" to={`/clients/${c.id}`}><Icon name="clients" size={16} />Открыть карточку</Link>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

@@ -21,6 +21,11 @@
         }
       } catch (e) {}
     </script>
+    <style>
+      /* тёмный фон с первого кадра — до загрузки бандла CSS иначе белая вспышка (FOUC) */
+      html { background: #09090b; }
+      html[data-theme='light'] { background: #f5f4ef; }
+    </style>
 
     <title>ST96 — креативная студия полного цикла</title>
     <meta

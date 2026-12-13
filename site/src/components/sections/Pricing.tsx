@@ -155,7 +155,7 @@ export default function Pricing({ service }: { service: Service }) {
   return (
     <section id="pricing" className="relative overflow-hidden border-t border-ink-line py-20 sm:py-28">
       <span
-        className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[46rem] -translate-x-1/2 rounded-full opacity-15 blur-[120px]"
+        className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[46rem] -translate-x-1/2 rounded-full opacity-15 glow-soft"
         style={{ background: accent.solid }}
       />
       <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
@@ -215,7 +215,7 @@ export default function Pricing({ service }: { service: Service }) {
                 >
                   {vivid && (
                     <span
-                      className="pointer-events-none absolute -top-24 -right-24 h-56 w-56 rounded-full opacity-30 blur-[70px]"
+                      className="pointer-events-none absolute -top-24 -right-24 h-56 w-56 rounded-full opacity-30 glow-soft"
                       style={{ background: vis.glow }}
                     />
                   )}
@@ -450,7 +450,7 @@ export default function Pricing({ service }: { service: Service }) {
               style={{ background: 'linear-gradient(150deg,#16162a 0%,#0b0b14 55%,#1a1030 100%)' }}
             >
               <span
-                className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full opacity-25 blur-[100px]"
+                className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full opacity-25 glow-soft"
                 style={{ background: '#8b6bff' }}
               />
               <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">

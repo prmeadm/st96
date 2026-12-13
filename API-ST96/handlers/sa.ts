@@ -103,6 +103,7 @@ export default async function handler(req: Request) {
       await trackEvent(db, agent, str(body.type, 20), str(body.conversation_id, 64) || null, {
         visitor_id: str(body.visitor_id, 80),
         page: str(body.page, 500),
+        ...(typeof body.action === 'string' && body.action ? { action: str(body.action, 20) } : {}),
       })
       return json({ ok: true })
     }

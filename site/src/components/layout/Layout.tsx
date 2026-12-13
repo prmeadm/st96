@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
 import Header from './Header'
 import Footer from './Footer'
 import SaleWidget from '../sale-agent/SaleWidget'
@@ -36,17 +35,10 @@ export default function Layout({ children }: { children: ReactNode }) {
     <div className="relative">
       <div className="grain" />
       <Header />
-      <AnimatePresence mode="wait">
-        <motion.main
-          key={location.pathname}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.35, ease: 'easeInOut' }}
-        >
-          {children}
-        </motion.main>
-      </AnimatePresence>
+      {/* Без page-level fade: гасить весь контент в opacity 0 на каждом mount —
+          это чёрный блинк после hydration и при SPA-навигации (жалоба 2026-12-11).
+          Плавность дают Reveal-анимации самих секций. */}
+      <main key={location.pathname}>{children}</main>
       <div className="relative z-[70] flex h-5 w-full items-center overflow-hidden bg-acid-solid text-[11px] font-semibold leading-5 text-ink">
         <div className="flex w-max shrink-0 animate-marquee-fast whitespace-nowrap">
           <span className="px-6">{notice}</span>

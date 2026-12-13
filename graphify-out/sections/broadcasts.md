@@ -2,7 +2,7 @@
 
 Массовые рассылки по сегментам (только с согласием), пачки, паузы на 429, прогресс в админке.
 
-Граф раздела: `graphify-out/sections/broadcasts/graph.json` (30 узлов, 50 внутренних связей).
+Граф раздела: `graphify-out/sections/broadcasts/graph.json` (41 узлов, 64 внутренних связей).
 
 ## С чего начать сессию
 
@@ -13,7 +13,7 @@
 
 ## Файлы
 
-- `crm/server/broadcasts.ts` — 15 узл.
+- `crm/server/broadcasts.ts` — 26 узл.
 - `crm/admin/pages/BroadcastPage.tsx` — 6 узл.
 - `crm/server/broadcasts.test.ts` — 4 узл.
 - `crm/admin/pages/BroadcastsPage.tsx` — 3 узл.
@@ -21,22 +21,22 @@
 
 ## Главные узлы (больше всего связей)
 
-- `tickBroadcasts()` (crm/server/broadcasts.ts:L57)
-- `BroadcastPage()` (crm/admin/pages/BroadcastPage.tsx:L19)
-- `startBroadcast()` (crm/server/broadcasts.ts:L102)
-- `BroadcastRow` (crm/server/broadcasts.ts:L9)
-- `BroadcastsPage()` (crm/admin/pages/BroadcastsPage.tsx:L11)
-- `inAudience()` (crm/server/broadcasts.ts:L34)
+- `BroadcastPage()` (crm/admin/pages/BroadcastPage.tsx:L20)
+- `tickBroadcasts()` (crm/server/broadcasts.ts:L162)
+- `startBroadcast()` (crm/server/broadcasts.ts:L207)
+- `BroadcastRow` (crm/server/broadcasts.ts:L56)
+- `inAudience()` (crm/server/broadcasts.ts:L131)
 - `Segment` (crm/server/broadcasts.ts:L7)
-- `validateBroadcast()` (crm/server/broadcasts.ts:L44)
-- `AudienceClient` (crm/server/broadcasts.ts:L25)
-- `fromRow()` (crm/admin/pages/BroadcastPage.tsx:L16)
-- `BROADCAST_STATUS` (crm/server/broadcasts.ts:L27)
-- `seed()` (crm/server/broadcasts.test.ts:L25)
+- `BroadcastsPage()` (crm/admin/pages/BroadcastsPage.tsx:L11)
+- `segmentRuleMatches()` (crm/server/broadcasts.ts:L102)
+- `validateBroadcast()` (crm/server/broadcasts.ts:L149)
+- `AudienceClient` (crm/server/broadcasts.ts:L72)
+- `segmentOpLabel()` (crm/server/broadcasts.ts:L54)
+- `fromRow()` (crm/admin/pages/BroadcastPage.tsx:L17)
 
 ## От чего зависит (вызовы в другие разделы)
 
-- **Оболочка админки** (31): `BackLink()`, `BackLink.tsx`, `Icon()`, `Icon.tsx`, `PICK_KINDS`, `RowActions()`
+- **Оболочка админки** (34): `BackLink()`, `BackLink.tsx`, `Icon()`, `Icon.tsx`, `PICK_KINDS`, `RowActions()`
 - **Данные и инфраструктура** (17): `.claimRecipients()`, `.finishRecipient()`, `.getBroadcast()`, `.insertMessage()`, `.insertRecipients()`, `.listActiveBroadcasts()`
 - **Шаблоны и медиа** (11): `MediaField()`, `MediaField.tsx`, `TPL_VARS`, `TemplateKind`, `TemplateRow`, `fillTemplate()`
 - **Агент, ИИ и аналитика** (3): `TranslateButton()`, `TranslateButton.tsx`
@@ -45,8 +45,8 @@
 
 ## Кто зависит от раздела (менять осторожно)
 
+- **Оболочка админки** (15): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`, `SEGMENT_FIELDS`, `SEGMENT_OPS`
 - **Данные и инфраструктура** (11): `AudienceClient`, `BroadcastRow`, `Segment`, `broadcasts.ts`
-- **Оболочка админки** (6): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`
 - **Агент, ИИ и аналитика** (3): `Segment`, `broadcasts.ts`, `startBroadcast()`
 
 ## Типичные задачи этого раздела

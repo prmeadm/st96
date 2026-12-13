@@ -10,6 +10,7 @@ import type { AgentStats, AgentTask } from '../../st96_leads_bot/Consalt-agent/t
 import type { TemplateKind } from './templates.js'
 import type { BookingInsert, BookingRow } from './booking/types.js'
 import type { AgentAuditRow, AgentScenarioRow, AuditInsert, ClientProjectRow, InvoiceInsert, InvoiceRow, PackageInsert, PackageRow, PackagePeriodRow, PeriodInsert, ProjectInsert, ScenarioInsert, SupportJobInsert, SupportJobRow } from '../../st96_leads_bot/Support-agent/types.js'
+import { runCrmAutomation } from './crmAutomation.js'
 
 export type ClientRow = {
   id: string
@@ -56,6 +57,7 @@ export type LeadInsert = {
   tg_chat_id: number | null
   tg_message_id: number | null
   client_kind?: 'individual' | 'legal' | null
+  amount?: number
 }
 
 export type NoteInsert = {
@@ -337,6 +339,14 @@ export function supabaseRepo(url: string, key: string): Repo {
         if (ex) return { ...ex, created: false }
       }
       const d = ok(r, 'insertLead') as { id: string; client_id: string | null }
+      // Роботы CRM: новая заявка. Не ждём дольше 2,5 с — форма не должна зависать из-за Telegram.
+      await Promise.race([
+        runCrmAutomation(db, {
+          trigger: 'lead_created',
+          lead: { ...(l as Record<string, unknown>), id: d.id, client_id: d.client_id } as never,
+        }).catch(() => 0),
+        new Promise((resolve) => setTimeout(resolve, 2500)),
+      ])
       return { ...d, created: true }
     },
     async leadContacts(clientId) {
@@ -663,7 +673,13 @@ export function supabaseRepo(url: string, key: string): Repo {
         if (r.error.code === '23P01') return { ok: false, conflict: true }
         throw new Error(`insertBooking: ${r.error.message}`)
       }
-      return { ok: true, booking: r.data as BookingRow }
+      const booking = r.data as BookingRow
+      // Роботы CRM: новая запись — тот же лид, что и заявка (падает в стадию «Новая заявка»).
+      await Promise.race([
+        runCrmAutomation(db, { trigger: 'booking_created', booking: { ...booking, id: booking.id } as never }).catch(() => 0),
+        new Promise((resolve) => setTimeout(resolve, 2500)),
+      ])
+      return { ok: true, booking }
     },
     async getBooking(id) {
       return (ok(await db.from('bookings').select('*').eq('id', id).maybeSingle(), 'getBooking') as BookingRow | null) ?? null

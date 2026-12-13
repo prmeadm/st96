@@ -171,7 +171,7 @@ export default function LeadCapture({ service, title, text }: Props) {
           <Reveal delay={0.1} className="min-w-0">
             <div className="relative overflow-hidden rounded-2xl border border-ink-line bg-ink-soft p-6 sm:p-10">
               <div
-                className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full opacity-20 blur-[90px]"
+                className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full opacity-20 glow-soft"
                 style={{ background: accentSolid }}
               />
               <AnimatePresence mode="wait">

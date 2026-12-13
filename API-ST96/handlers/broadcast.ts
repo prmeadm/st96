@@ -30,7 +30,17 @@ export default async function handler(req: Request) {
 
   if (body.action === 'count') {
     const audience = await repo.listAudience()
-    return json({ count: audience.filter((c) => inAudience(c, body.segment ?? {})).length, reachable: audience.length })
+    const matched = audience.filter((c) => inAudience(c, body.segment ?? {}))
+    // Показываем первых получателей: так видно, что сегмент собрался правильно (как в SendPulse).
+    return json({
+      count: matched.length,
+      reachable: audience.length,
+      sample: matched.slice(0, 20).map((c) => ({
+        name: c.name || c.tg_username || c.phone || c.email || 'Без имени',
+        company: c.company,
+        tags: c.tags,
+      })),
+    })
   }
 
   const b = body.id ? await repo.getBroadcast(body.id) : null

@@ -1,26 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthGate, useAuth } from './auth'
-import ClientsPage from './pages/ClientsPage'
 import ClientPage from './pages/ClientPage'
-import ModulesPage from './pages/ModulesPage'
-import LeadsPage from './pages/LeadsPage'
 import NotesPage from './pages/NotesPage'
-import FunnelsPage from './pages/FunnelsPage'
 import FunnelPage from './pages/FunnelPage'
-import TemplatesPage from './pages/TemplatesPage'
-import EmailsPage from './pages/EmailsPage'
-import BroadcastsPage from './pages/BroadcastsPage'
 import BroadcastPage from './pages/BroadcastPage'
 import AgentPage from './pages/AgentPage'
 import SettingsPage from './pages/SettingsPage'
 import SupportPage from './pages/support/SupportPage'
 import AnalyticsPage from './pages/AnalyticsPage'
-import BookingPage from './pages/BookingPage'
 import CatalogPage from './pages/CatalogPage'
 import PaymentPage from './pages/PaymentPage'
 import StaffPage from './pages/StaffPage'
-import TechErrorsPage from './pages/TechErrorsPage'
+import CrmPage from './pages/CrmPage'
+import SaleAgentPage from './pages/SaleAgentPage'
+import MessagingPage from './pages/MessagingPage'
+import FunnelsHubPage from './pages/FunnelsHubPage'
 import { Icon } from './ui/Icon'
 import { QuickNav } from './ui/QuickNav'
 import { NotificationsBell } from './ui/NotificationsBell'
@@ -82,18 +77,13 @@ function Shell() {
             <Icon name={min ? 'expand' : 'collapse'} size={18} />
           </button>
         </div>
-        {item('/clients', 'clients', 'Клиенты')}
-        {item('/modules', 'catalog', 'Модули')}
-        {item('/leads', 'leads', 'Заявки')}
+        {item('/crm', 'clients', 'CRM')}
+        {item('/sale-agent', 'star', 'Sale AI-агент')}
         {item('/funnels', 'funnels', 'Воронки')}
-        {item('/broadcasts', 'send', 'Рассылки')}
-        {item('/booking', 'calendar', 'Запись')}
-        {item('/templates', 'templates', 'Шаблоны')}
-        {item('/emails', 'send', 'Письма')}
+        {item('/broadcasts', 'send', 'Рассылки и письма')}
         {item('/catalog', 'catalog', 'Каталог')}
         {item('/support', 'support', 'Поддержка')}
         {item('/agent', 'agent', 'Агент')}
-        {item('/errors', 'warning', 'Ошибки')}
         {item('/payments', 'pay', 'Оплата')}
         {item('/analytics', 'chart', 'Аналитика')}
         {item('/notes', 'notes', 'Заметки')}
@@ -112,29 +102,31 @@ function Shell() {
         <header className="topbar"><span className="sp" /><NotificationsBell /><QuickNav /></header>
         <div className="page">
           <Routes>
-            <Route path="/" element={<Navigate to="/clients" replace />} />
-            <Route path="/clients" element={<ClientsPage />} />
+            <Route path="/" element={<Navigate to="/crm?tab=leads" replace />} />
+            <Route path="/crm" element={<CrmPage />} />
+            <Route path="/sale-agent" element={<SaleAgentPage />} />
+            <Route path="/clients" element={<Navigate to="/crm?tab=clients" replace />} />
             <Route path="/clients/:id" element={<ClientPage />} />
-            <Route path="/modules" element={<ModulesPage />} />
-            <Route path="/leads" element={<LeadsPage />} />
-            <Route path="/funnels" element={<FunnelsPage />} />
+            <Route path="/leads" element={<Navigate to="/crm?tab=leads" replace />} />
+            <Route path="/booking" element={<Navigate to="/crm?tab=booking" replace />} />
+            <Route path="/modules" element={<Navigate to="/sale-agent" replace />} />
+            <Route path="/errors" element={<Navigate to="/sale-agent" replace />} />
+            <Route path="/funnels" element={<FunnelsHubPage />} />
             <Route path="/funnels/:id" element={<FunnelPage />} />
-            <Route path="/broadcasts" element={<BroadcastsPage />} />
+            <Route path="/templates" element={<Navigate to="/funnels?tab=templates" replace />} />
+            <Route path="/broadcasts" element={<MessagingPage />} />
             <Route path="/broadcasts/:id" element={<BroadcastPage />} />
-            <Route path="/booking" element={<BookingPage />} />
-            <Route path="/templates" element={<TemplatesPage />} />
-            <Route path="/emails" element={<EmailsPage />} />
+            <Route path="/emails" element={<Navigate to="/broadcasts?tab=emails" replace />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/support" element={<SupportPage />} />
             <Route path="/agent" element={<AgentPage />} />
             <Route path="/agent/:id" element={<AgentPage />} />
-            <Route path="/errors" element={<TechErrorsPage />} />
             <Route path="/payments" element={<PaymentPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/staff" element={<StaffPage />} />
             <Route path="/notes" element={<NotesPage />} />
-            <Route path="*" element={<Navigate to="/clients" replace />} />
+            <Route path="*" element={<Navigate to="/crm?tab=leads" replace />} />
           </Routes>
         </div>
       </main>

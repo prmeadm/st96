@@ -38,8 +38,8 @@ export default function HomeHero() {
         }}
       />
       <motion.div
-        className="pointer-events-none absolute top-1/4 left-1/2 h-[600px] w-[600px] -translate-x-1/2 rounded-full opacity-30 blur-[130px]"
-        style={{ background: 'radial-gradient(circle, #8b6bff, transparent 70%)' }}
+        className="pointer-events-none absolute top-1/4 left-1/2 h-[600px] w-[600px] -translate-x-1/2 rounded-full opacity-30 glow-soft"
+        style={{ background: 'radial-gradient(circle, #8b6bff, transparent 70%)', willChange: 'transform' }}
         animate={{ x: [0, 60, -40, 0], y: [0, -30, 30, 0] }}
         transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
       />

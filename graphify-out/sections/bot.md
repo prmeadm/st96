@@ -14,25 +14,25 @@
 ## Файлы
 
 - `st96_leads_bot/bot/dialog.ts` — 13 узл.
+- `st96_leads_bot/bot/bot.ts` — 11 узл.
 - `st96_leads_bot/bot/siteRef.ts` — 11 узл.
 - `st96_leads_bot/bot/bot.test.ts` — 11 узл.
-- `st96_leads_bot/bot/bot.ts` — 11 узл.
-- `st96_leads_bot/bot/support.ts` — 5 узл.
 - `st96_leads_bot/bot/texts.ts` — 5 узл.
+- `st96_leads_bot/bot/support.ts` — 5 узл.
 - `api/telegram.ts` — 2 узл.
 
 ## Главные узлы (больше всего связей)
 
 - `createBot()` (st96_leads_bot/bot/bot.ts:L102)
 - `sendContent()` (st96_leads_bot/bot/dialog.ts:L177)
-- `handleTopicMessage()` (st96_leads_bot/bot/dialog.ts:L80)
 - `beginStart()` (st96_leads_bot/bot/bot.ts:L69)
+- `handleTopicMessage()` (st96_leads_bot/bot/dialog.ts:L80)
 - `sendTemplate()` (st96_leads_bot/bot/dialog.ts:L243)
 - `ensureClient()` (st96_leads_bot/bot/bot.ts:L35)
+- `verifySiteRef()` (st96_leads_bot/bot/siteRef.ts:L41)
 - `ensureTopic()` (st96_leads_bot/bot/dialog.ts:L38)
 - `resumeAi()` (st96_leads_bot/bot/support.ts:L14)
 - `relayToAdmins()` (st96_leads_bot/bot/dialog.ts:L52)
-- `verifySiteRef()` (st96_leads_bot/bot/siteRef.ts:L41)
 - `issueSiteRef()` (st96_leads_bot/bot/siteRef.ts:L60)
 - `linkLeadClient()` (st96_leads_bot/bot/bot.ts:L26)
 

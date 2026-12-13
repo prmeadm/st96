@@ -1,5 +1,7 @@
 /// <reference types="node" />
 import { catalogImportResponse, catalogSyncResponse } from '../../crm/server/saleAgent/catalog.js'
+import { agentAnalytics } from '../../crm/server/saleAgent/analytics.js'
+import { activeAgentPeriod } from '../../crm/server/saleAgent/settings.js'
 import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { readSession } from '../../crm/server/authSession.js'
@@ -1862,6 +1864,22 @@ export default async function handler(req: Request) {
       }
       const next = await loadProfile(db, user.id)
       return json({ profile: next })
+    }
+
+    if (action === 'product_analytics') {
+      const profile = await loadProfile(db, user.id)
+      if (!profile) return json({ error: { code: 'not_registered', message: 'Call bootstrap first' } }, 409)
+      const agentId = url.searchParams.get('id') || ''
+      const { data: agent } = await db
+        .from('sale_agents')
+        .select('id, project_id')
+        .eq('id', agentId)
+        .eq('client_id', profile.client_id)
+        .maybeSingle()
+      if (!agent) return json({ error: { code: 'product_not_found', message: 'Product not found' } }, 404)
+      const period = await activeAgentPeriod(db, agent.project_id)
+      if (!period) return json({ analytics: await agentAnalytics(db, agentId, 30), period_end: null })
+      return json({ analytics: await agentAnalytics(db, agentId, 30), period_end: period.period_end })
     }
 
     if (action === 'products') {

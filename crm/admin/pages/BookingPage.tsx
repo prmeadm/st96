@@ -27,7 +27,7 @@ const hhmm = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
 const active = (b: BookingRow) => b.status === 'pending' || b.status === 'confirmed'
 type Tab = 'requests' | 'schedule' | 'link'
 
-export default function BookingPage() {
+export default function BookingPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [tab, setTab] = useState<Tab>('requests')
   const [rows, setRows] = useState<BookingRow[] | null>(null)
   const [sched, setSched] = useState<Schedule | null>(null)
@@ -55,7 +55,7 @@ export default function BookingPage() {
 
   return (
     <div className="wrap bkadm">
-      <h1 className="h1">Запись на встречу {pending > 0 && <span className="chip amber">{pending} ждут ответа</span>}</h1>
+      {!embedded && <h1 className="h1">Запись на встречу {pending > 0 && <span className="chip amber">{pending} ждут ответа</span>}</h1>}
       <Seg label="Раздел" value={tab} onChange={setTab} options={[{ value: 'requests', label: 'Заявки', icon: 'notes' }, { value: 'schedule', label: 'Расписание', icon: 'clock' }, { value: 'link', label: 'Ссылка', icon: 'external' }]} />
       {error && <div className="err" role="alert">{error}</div>}
       {tab === 'requests' && <Requests rows={rows} reload={load} />}

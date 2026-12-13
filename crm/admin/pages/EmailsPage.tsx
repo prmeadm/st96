@@ -13,7 +13,7 @@ const draftFor = (key: string, m: Record<string, Override>) => {
   return { subject: o ? o.subject : d.subject, html: o ? o.html : d.html, def: d }
 }
 
-export default function EmailsPage() {
+export default function EmailsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [rows, setRows] = useState<Record<string, Override>>({})
   const [sel, setSel] = useState(EMAIL_TEMPLATES[0]!.key)
   const [subject, setSubject] = useState('')
@@ -105,7 +105,7 @@ export default function EmailsPage() {
   return (
     <div className="emails">
       <div className="emhead">
-        <h1>Письма</h1>
+        {!embedded && <h1>Письма</h1>}
         <p>Шаблоны всех писем ST96: редактируйте как код или загружайте готовый HTML. Без правок используется стиль ST96 по умолчанию.</p>
       </div>
 

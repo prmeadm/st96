@@ -16,7 +16,7 @@ const blank = (): Draft => ({ kind: 'text', title: '', body: '', body_en: '', me
 type Draft = Omit<TemplateRow, 'id' | 'used' | 'updated_at' | 'body_en' | 'media_url'> & { id?: string; body_en: string; media_url: string }
 type Filters = { task: string[]; goal: string[]; service: string[] }
 
-export default function TemplatesPage() {
+export default function TemplatesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [rows, setRows] = useState<TemplateRow[] | null>(null)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
@@ -96,7 +96,7 @@ export default function TemplatesPage() {
 
   return (
     <div className="wrap tpl">
-      <h1 className="h1">Шаблоны <span className="chip">{rows?.length ?? '…'}</span><span className="sp" /><NavLink className="btn" to="/emails"><Icon name="send" size={18} />Письма</NavLink><button className="btn primary" onClick={() => setEdit(blank())}><Icon name="plus" size={18} />Новый шаблон</button></h1>
+      {!embedded && <h1 className="h1">Шаблоны <span className="chip">{rows?.length ?? '…'}</span><span className="sp" /><NavLink className="btn" to="/emails"><Icon name="send" size={18} />Письма</NavLink><button className="btn primary" onClick={() => setEdit(blank())}><Icon name="plus" size={18} />Новый шаблон</button></h1>}
       <div className="hint">Готовые сообщения для клиентов. В воронках выбираются в блоке «Сообщение», в теме диалога вызываются командой /shablon. Переменные: {TPL_VARS.join(', ')}.</div>
       {error && <div className="err" role="alert">{error}</div>}
       <div className="tplw">

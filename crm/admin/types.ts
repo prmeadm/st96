@@ -43,6 +43,8 @@ export type Lead = {
   client_kind: 'individual' | 'legal' | null
   warnings: string[]
   created_at: string
+  /** Сумма заявки, BYN (миграция 0067). */
+  amount?: number
 }
 
 export type Note = {

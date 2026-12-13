@@ -4,7 +4,54 @@ import { sendContent } from '../../st96_leads_bot/bot/dialog.js'
 import type { ClientRow, Repo } from './repo.js'
 import type { TemplateKind } from './templates.js'
 
-export type Segment = { services?: string[]; interests?: string[]; tags?: string[]; language?: '' | 'ru' | 'en' }
+export type Segment = {
+  /** Быстрые группы: любая из выбранных услуг / интересов / тегов. */
+  services?: string[]
+  interests?: string[]
+  tags?: string[]
+  language?: '' | 'ru' | 'en'
+  /** Сегментация в стиле SendPulse: условия «поле → оператор → значение». */
+  rules?: SegmentRule[]
+  /** all — должны выполняться все условия, any — достаточно одного. */
+  match?: 'all' | 'any'
+  /** Что исключить из сегмента (отрицательные условия). */
+  exclude?: SegmentRule[]
+}
+
+export type SegmentField =
+  | 'name' | 'company' | 'phone' | 'email' | 'language' | 'client_kind'
+  | 'created_at' | 'last_seen_at' | 'service' | 'interest' | 'tag'
+
+export type SegmentOp = 'contains' | 'not_contains' | 'equals' | 'not_equals' | 'before' | 'after' | 'empty' | 'not_empty'
+
+export type SegmentRule = { field: SegmentField; op: SegmentOp; value?: string }
+
+/** Тип поля сегмента: от него зависят доступные операторы и подсказка значения. */
+export type SegmentFieldKind = 'text' | 'enum' | 'date' | 'list'
+export const SEGMENT_FIELDS: Record<SegmentField, { label: string; kind: SegmentFieldKind; hint?: string }> = {
+  name: { label: 'Имя', kind: 'text' },
+  company: { label: 'Компания', kind: 'text' },
+  phone: { label: 'Телефон', kind: 'text' },
+  email: { label: 'Email', kind: 'text' },
+  language: { label: 'Язык', kind: 'enum' },
+  client_kind: { label: 'Тип клиента', kind: 'enum' },
+  created_at: { label: 'Дата добавления', kind: 'date' },
+  last_seen_at: { label: 'Последняя активность', kind: 'date' },
+  service: { label: 'Услуга из заявок', kind: 'list' },
+  interest: { label: 'Интерес из заявок', kind: 'list' },
+  tag: { label: 'Тег клиента', kind: 'list' },
+}
+export const SEGMENT_OPS: Record<SegmentFieldKind, SegmentOp[]> = {
+  text: ['contains', 'not_contains', 'equals', 'not_equals', 'empty', 'not_empty'],
+  enum: ['equals', 'not_equals', 'empty', 'not_empty'],
+  date: ['before', 'after', 'empty', 'not_empty'],
+  list: ['equals', 'not_equals', 'empty', 'not_empty'],
+}
+const OP_LABEL: Record<SegmentOp, string> = {
+  contains: 'содержит', not_contains: 'не содержит', equals: 'равно', not_equals: 'не равно',
+  before: 'раньше', after: 'позже', empty: 'пустое', not_empty: 'не пустое',
+}
+export const segmentOpLabel = (op: SegmentOp): string => OP_LABEL[op] ?? op
 export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'done' | 'canceled'
 export type BroadcastRow = {
   id: string
@@ -22,7 +69,7 @@ export type BroadcastRow = {
   created_at: string
   finished_at: string | null
 }
-export type AudienceClient = ClientRow & { services: string[]; interests: string[]; tags: string[] }
+export type AudienceClient = ClientRow & { services: string[]; interests: string[]; tags: string[]; created_at?: string }
 
 export const BROADCAST_STATUS: Record<BroadcastStatus, string> = { draft: 'Черновик', scheduled: 'Запланирована', sending: 'Отправляется', done: 'Отправлена', canceled: 'Отменена' }
 const FOOTER = { ru: '\n\nОтписаться: /stop', en: '\n\nUnsubscribe: /stop' }
@@ -31,12 +78,70 @@ export const MEDIA_CAPTION_LIMIT = 900
 /** Писать можно только тем, кто в Telegram, дал согласие и не отписался. */
 export const canReceive = (c: ClientRow) => !!c.tg_user_id && !!c.consent_at && !c.opted_out_at
 
+/** Значение поля клиента для сегментного условия. */
+function fieldValue(c: AudienceClient, field: SegmentField): string[] | string | null {
+  switch (field) {
+    case 'name': return c.name
+    case 'company': return c.company
+    case 'phone': return c.phone
+    case 'email': return c.email
+    case 'language': return c.language ?? null
+    case 'client_kind': return c.client_kind ?? null
+    case 'created_at': return c.created_at ?? null
+    case 'last_seen_at': return c.last_seen_at
+    case 'service': return c.services
+    case 'interest': return c.interests
+    case 'tag': return c.tags
+    default: return null
+  }
+}
+
+const norm = (v: string): string => v.trim().toLowerCase()
+
+/** Одно условие сегмента. Пустое значение у «равно/содержит» не совпадает ни с чем. */
+export function segmentRuleMatches(c: AudienceClient, rule: SegmentRule): boolean {
+  const meta = SEGMENT_FIELDS[rule.field]
+  if (!meta) return true
+  const raw = fieldValue(c, rule.field)
+  const value = norm(rule.value ?? '')
+  const isEmpty = Array.isArray(raw) ? raw.length === 0 : !raw || !String(raw).trim()
+  if (rule.op === 'empty') return isEmpty
+  if (rule.op === 'not_empty') return !isEmpty
+  if (!value && rule.op !== 'equals' && rule.op !== 'not_equals') return false
+  if (meta.kind === 'list') {
+    const list = Array.isArray(raw) ? raw.map(norm) : []
+    const has = list.includes(value)
+    return rule.op === 'equals' ? has : rule.op === 'not_equals' ? !has : false
+  }
+  if (meta.kind === 'date') {
+    const t = raw ? Date.parse(String(raw)) : NaN
+    const target = Date.parse(rule.value ?? '')
+    if (!Number.isFinite(t) || !Number.isFinite(target)) return false
+    return rule.op === 'before' ? t < target : rule.op === 'after' ? t > target : false
+  }
+  const text = norm(raw ? String(raw) : '')
+  if (meta.kind === 'enum') return rule.op === 'equals' ? text === value : rule.op === 'not_equals' ? text !== value : false
+  if (rule.op === 'contains') return text.includes(value)
+  if (rule.op === 'not_contains') return !text.includes(value)
+  if (rule.op === 'equals') return text === value
+  if (rule.op === 'not_equals') return text !== value
+  return false
+}
+
 export function inAudience(c: AudienceClient, seg: Segment): boolean {
   if (!canReceive(c)) return false
   if (seg.language && c.language !== seg.language) return false
   if (seg.services?.length && !seg.services.some((s) => c.services.includes(s))) return false
   if (seg.interests?.length && !seg.interests.some((i) => c.interests.includes(i))) return false
   if (seg.tags?.length && !seg.tags.some((t) => c.tags.includes(t))) return false
+  const rules = (seg.rules ?? []).filter((r) => r && r.field && r.op)
+  if (rules.length) {
+    const hit = seg.match === 'any' ? rules.some((r) => segmentRuleMatches(c, r)) : rules.every((r) => segmentRuleMatches(c, r))
+    if (!hit) return false
+  }
+  for (const r of seg.exclude ?? []) {
+    if (r && r.field && r.op && segmentRuleMatches(c, r)) return false
+  }
   return true
 }
 

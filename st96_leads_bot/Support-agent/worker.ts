@@ -28,40 +28,80 @@ const dbUrl = process.env.SUPABASE_DB_URL ?? ''
 const leadsBotToken = process.env.LEADS_BOT_TOKEN ?? ''
 const adminGroupId = process.env.ADMIN_GROUP_ID ?? ''
 
-/** Классификация обращения через DeepSeek (строгий JSON). */
-export const classifyWithDeepSeek: Classify = async (input) => {
+const opencodeKey = process.env.OPENCODE_API_KEY ?? ''
+const goBaseUrl = process.env.OPENCODE_GO_BASE_URL ?? 'https://opencode.ai/inference/go/openai/v1'
+const goModel = process.env.OPENCODE_GO_MODEL ?? 'deepseek-v4.1-flash'
+const goEffort = process.env.OPENCODE_GO_EFFORT ?? 'low'
+const goSession = process.env.OPENCODE_GO_SESSION ?? 'support-worker'
+
+type ChatMessage = { role: string; content: string }
+type ChatResult = { choices: { message: { content: string } }[] }
+
+/**
+ * Один вызов chat/completions. Если задан OPENCODE_API_KEY — идём в OpenCode Go
+ * (Flash + low, в счёт Go-подписки); иначе — прямой DeepSeek API.
+ * Классификация и консультант — рутина, поэтому low; меняется через OPENCODE_GO_EFFORT.
+ */
+async function chatCompletion(body: {
+  messages: ChatMessage[]
+  temperature?: number
+  response_format?: { type: string }
+}): Promise<ChatResult> {
+  if (opencodeKey) {
+    const res = await fetch(goBaseUrl + '/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + opencodeKey,
+        'x-opencode-plugin': 'opencode-console/0.1.17',
+        'x-opencode-session': goSession,
+        'x-deepseek-harness-session-id': goSession,
+      },
+      body: JSON.stringify({
+        model: goModel,
+        messages: body.messages,
+        ...body.temperature === undefined ? {} : { temperature: body.temperature },
+        ...body.response_format === undefined ? {} : { response_format: body.response_format },
+        reasoning_effort: goEffort,
+      }),
+    })
+    if (!res.ok) throw new Error('OpenCode Go ' + res.status + ': ' + (await res.text().catch(() => '')).slice(0, 200))
+    return (await res.json()) as ChatResult
+  }
   const res = await fetch('https://api.deepseek.com/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.DEEPSEEK_API_KEY },
     body: JSON.stringify({
       model: process.env.DEEPSEEK_MODEL ?? 'deepseek-flash',
-      messages: [
-        { role: 'system', content: 'Классифицируй обращение клиента поддержки. Ответ строго JSON, без пояснений: {"kind":"clarify","reason":"…"} — не хватает деталей; {"kind":"out_of_scope","reason":"…"} — вне рамок сценария; {"kind":"thanks","reason":"…"} — клиент благодарит (спасибо, благодарю и т.п.), новых правок нет; {"kind":"edits","edits":["…"],"is_feature":false} — список конкретных правок (is_feature=true для новой функции).' },
-        { role: 'user', content: buildPrompt(input) },
-      ],
-      temperature: 0,
-      response_format: { type: 'json_object' },
+      messages: body.messages,
+      ...body.temperature === undefined ? {} : { temperature: body.temperature },
+      ...body.response_format === undefined ? {} : { response_format: body.response_format },
     }),
   })
   if (!res.ok) throw new Error('DeepSeek ' + res.status + ': ' + (await res.text().catch(() => '')).slice(0, 200))
-  const j = (await res.json()) as { choices: { message: { content: string } }[] }
+  return (await res.json()) as ChatResult
+}
+
+/** Классификация обращения (строгий JSON). */
+export const classifyWithDeepSeek: Classify = async (input) => {
+  const j = await chatCompletion({
+    messages: [
+      { role: 'system', content: 'Классифицируй обращение клиента поддержки. Ответ строго JSON, без пояснений: {"kind":"clarify","reason":"…"} — не хватает деталей; {"kind":"out_of_scope","reason":"…"} — вне рамок сценария; {"kind":"thanks","reason":"…"} — клиент благодарит (спасибо, благодарю и т.п.), новых правок нет; {"kind":"edits","edits":["…"],"is_feature":false} — список конкретных правок (is_feature=true для новой функции).' },
+      { role: 'user', content: buildPrompt(input) },
+    ],
+    temperature: 0,
+    response_format: { type: 'json_object' },
+  })
   return JSON.parse(j.choices[0]!.message.content) as Classification
 }
 
-/** Модель для консультанта: тот же DeepSeek, строгий JSON {"answer": "…"}. */
+/** Модель для консультанта: строгий JSON {"answer": "…"}. */
 const askDeepSeek: Llm = async ({ system, user }) => {
-  const res = await fetch('https://api.deepseek.com/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.DEEPSEEK_API_KEY },
-    body: JSON.stringify({
-      model: process.env.DEEPSEEK_MODEL ?? 'deepseek-flash',
-      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-      temperature: 0.5,
-      response_format: { type: 'json_object' },
-    }),
+  const j = await chatCompletion({
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    temperature: 0.5,
+    response_format: { type: 'json_object' },
   })
-  if (!res.ok) throw new Error('DeepSeek ' + res.status + ': ' + (await res.text().catch(() => '')).slice(0, 200))
-  const j = (await res.json()) as { choices: { message: { content: string } }[] }
   return j.choices[0]!.message.content
 }
 

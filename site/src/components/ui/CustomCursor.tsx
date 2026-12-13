@@ -59,7 +59,7 @@ export default function CustomCursor() {
   return (
     <div
       className="pointer-events-none fixed inset-0 z-[70] hidden md:block"
-      style={{ opacity: hidden ? 0 : 1, transition: 'opacity 0.2s' }}
+      style={{ opacity: hidden ? 0 : 1, transition: 'opacity 0.2s', transform: 'translateZ(0)' }}
       aria-hidden="true"
     >
       <div

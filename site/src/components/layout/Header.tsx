@@ -85,7 +85,7 @@ export default function Header() {
   const closeAll = () => { setOpen(false); setMega(false); setMobileServices(false) }
 
   return (
-    <header className={scrolled || open || mega ? 'fixed inset-x-0 top-0 z-50 bg-ink/85 backdrop-blur-md border-b border-ink-line transition-colors duration-300' : 'fixed inset-x-0 top-0 z-50 bg-transparent transition-colors duration-300'}>
+    <header className={scrolled || open || mega ? 'fixed inset-x-0 top-0 z-50 bg-ink border-b border-ink-line transition-colors duration-300' : 'fixed inset-x-0 top-0 z-50 bg-transparent transition-colors duration-300'}>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-5 sm:h-20 sm:px-8">
         <Link to={localePath(lang, '/')} onClick={closeAll} className="-mx-2 -my-2 shrink-0 rounded-full px-2 py-2 font-display text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid" data-cursor-hover>
           ST<span className="text-acid">96</span>
@@ -116,7 +116,7 @@ export default function Header() {
           <AnimatePresence>
             {mega && (
               <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18, ease: 'easeOut' }}
-                className="fixed inset-x-0 top-20 border-b border-ink-line bg-ink/95 shadow-2xl backdrop-blur-xl">
+                className="fixed inset-x-0 top-20 border-b border-ink-line bg-ink shadow-2xl">
                 <div className="mx-auto max-w-7xl px-8 py-8">
                   <p className="mb-4 text-[11px] font-semibold tracking-[0.2em] text-paper-dim uppercase">{t.servicesTitle}</p>
                   <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-5">

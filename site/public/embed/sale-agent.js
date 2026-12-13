@@ -1017,8 +1017,10 @@
     });
   }
 
-  function track(type) {
-    api('event', { key: KEY, visitor_id: visitorId(), type: type, page: location.href }).catch(function () { /* noop */ });
+  function track(type, meta) {
+    var body = { key: KEY, visitor_id: visitorId(), type: type, page: location.href };
+    if (meta && meta.action) body.action = String(meta.action).slice(0, 20);
+    api('event', body).catch(function () { /* noop */ });
   }
 
   // ── действия на сайте клиента ──────────────────────────────────────────────
@@ -1110,6 +1112,7 @@
         var ok = addToSiteCart(a, 1);
         btn.disabled = true;
         btn.textContent = ok ? tr('added') : tr('cartFailed');
+        if (ok) track('click', { action: 'cart' });
       });
       row.appendChild(btn);
     }
@@ -1119,6 +1122,7 @@
     log.scrollTop = log.scrollHeight;
     if (autoAdd) {
       var added = addToSiteCart(a, a.quantity || 1);
+      if (added) track('click', { action: 'cart' });
       var note = document.createElement('div');
       note.className = 'sa-added';
       note.textContent = added ? '✓ ' + tr('added') : tr('cartFailed');
@@ -1494,11 +1498,14 @@
     loadConfig();
   }
 
-  document.documentElement.appendChild(host);
-  conversationId = loadConversation();
-  messages = loadHistory();
-  if (messages.length) {
-    messages.forEach(function (m) { addMessage(m.role === 'user' ? 'me' : 'bot', m.content); });
+  function mount() {
+    document.documentElement.appendChild(host);
+    conversationId = loadConversation();
+    messages = loadHistory();
+    if (messages.length) {
+      messages.forEach(function (m) { addMessage(m.role === 'user' ? 'me' : 'bot', m.content); });
+    }
+    track('view');
   }
 
   window.__st96SaleAgent = {
@@ -1523,4 +1530,17 @@
     },
     reset: resetChat,
   };
+
+  // Остановленный администратором (или клиентом) виджет на сайте не показывается вовсе:
+  // берём статус из публичного конфига до монтирования. Ошибка сети — виджет всё равно показываем,
+  // иначе из-за разового сбоя клиент потеряет продажи.
+  if (demoMock()) {
+    mount();
+  } else {
+    api('config', null, 'GET').then(function (r) {
+      var d = (r && r.data) || {};
+      if (d && d.ok && d.status === 'paused') return;
+      mount();
+    }).catch(mount);
+  }
 })();

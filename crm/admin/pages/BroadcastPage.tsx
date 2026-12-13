@@ -7,6 +7,7 @@ import { BackLink } from '../ui/BackLink'
 import { MediaField } from '../ui/MediaField'
 import { TranslateButton } from '../ui/TranslateButton'
 import { PICK_KINDS, Seg, pickKind } from '../ui/Seg'
+import { SegmentBuilder } from '../ui/SegmentBuilder'
 import { BROADCAST_STATUS, MEDIA_CAPTION_LIMIT, validateBroadcast, type BroadcastRow, type Segment } from '../../server/broadcasts'
 import { TPL_VARS, fillTemplate, type TemplateKind, type TemplateRow } from '../../server/templates'
 import { STATUS_CHIP } from './BroadcastsPage'
@@ -23,7 +24,7 @@ export default function BroadcastPage() {
   const [d, setD] = useState<Draft | null>(null)
   const [tags, setTags] = useState<string[]>([])
   const [templates, setTemplates] = useState<TemplateRow[]>([])
-  const [count, setCount] = useState<{ count: number; reachable: number } | null>(null)
+  const [count, setCount] = useState<{ count: number; reachable: number; sample?: { name: string; company: string | null; tags: string[] }[] } | null>(null)
   const [failed, setFailed] = useState<{ name: string; error: string }[]>([])
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
@@ -61,7 +62,7 @@ export default function BroadcastPage() {
   const segKey = JSON.stringify(d?.segment ?? {})
   useEffect(() => {
     if (!b || b.status !== 'draft') return
-    const t = window.setTimeout(() => { void callApi<{ count: number; reachable: number }>('/api/broadcast', { action: 'count', segment: JSON.parse(segKey) }).then((r) => r.ok && setCount(r.data)) }, 400)
+    const t = window.setTimeout(() => { void callApi<{ count: number; reachable: number; sample?: { name: string; company: string | null; tags: string[] }[] }>('/api/broadcast', { action: 'count', segment: JSON.parse(segKey) }).then((r) => r.ok && setCount(r.data)) }, 400)
     return () => window.clearTimeout(t)
   }, [segKey, b?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -164,6 +165,40 @@ export default function BroadcastPage() {
         </fieldset>
         {draft && <div className="hint" role="status">{count ? <>Получат <b>{count.count}</b> из {count.reachable} клиентов, которые согласились на рассылки.</> : 'Считаю получателей…'}</div>}
         {!draft && <div className="hint">Получателей на момент запуска: {b.total}.</div>}
+      </div>
+
+      <div className="card">
+        <h3>Сегментация</h3>
+        <div className="hint" style={{ marginBottom: 8 }}>
+          Как в SendPulse: условия «поле → оператор → значение», логика «все/любое» и исключения.
+          Писать можно только тем, кто дал согласие на рассылки и не отписался.
+        </div>
+        <fieldset className="plain" disabled={!draft}>
+          <SegmentBuilder
+            segment={d.segment}
+            onChange={(s) => up({ segment: s })}
+            services={Object.entries(SERVICES)}
+            interests={Object.entries(INTERESTS)}
+            tags={tags}
+          />
+        </fieldset>
+        {draft && count && (
+          <div style={{ marginTop: 10 }}>
+            <div className="hint" role="status">В сегменте <b>{count.count}</b> из {count.reachable} клиентов с согласием.</div>
+            {count.sample && count.sample.length > 0 && (
+              <details style={{ marginTop: 6 }}>
+                <summary className="hint">Показать получателей</summary>
+                <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                  {count.sample.map((c, i) => (
+                    <li key={i} style={{ fontSize: 'var(--fs-sm)' }}>
+                      {c.name}{c.company ? ` — ${c.company}` : ''}{c.tags.length ? ` · ${c.tags.join(', ')}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
       </div>
 
       {draft && (

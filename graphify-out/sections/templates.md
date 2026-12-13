@@ -29,10 +29,10 @@
 - `Editor()` (crm/admin/pages/TemplatesPage.tsx:L151)
 - `TPL_KINDS` (crm/server/templates.ts:L20)
 - `CameraCapture()` (crm/admin/ui/CameraCapture.tsx:L12)
-- `TPL_GOALS` (crm/server/templates.ts:L22)
-- `TPL_VARS` (crm/server/templates.ts:L26)
-- `TPL_SERVICES` (crm/server/templates.ts:L25)
 - `toVoiceFile()` (crm/admin/ui/MediaField.tsx:L28)
+- `TPL_SERVICES` (crm/server/templates.ts:L25)
+- `preview()` (crm/admin/pages/TemplatesPage.tsx:L14)
+- `TPL_TASKS` (crm/server/templates.ts:L21)
 
 ## От чего зависит (вызовы в другие разделы)
 
@@ -45,11 +45,11 @@
 
 - **Агент, ИИ и аналитика** (11): `MediaField()`, `MediaField.tsx`, `TPL_GENERAL`, `TPL_GOALS`, `TPL_KINDS`, `TPL_SERVICES`
 - **Рассылки** (11): `MediaField()`, `MediaField.tsx`, `TPL_VARS`, `TemplateKind`, `TemplateRow`, `fillTemplate()`
+- **Воронки** (9): `MediaField()`, `MediaField.tsx`, `TPL_KINDS`, `TemplateRow`, `TemplatesPage()`, `TemplatesPage.tsx`
 - **Данные и инфраструктура** (8): `TemplateKind`, `TemplateRow`, `templates.ts`
-- **Воронки** (6): `MediaField()`, `MediaField.tsx`, `TPL_KINDS`, `TemplateRow`, `templates.ts`
-- **Оболочка админки** (6): `MediaField()`, `MediaField.tsx`, `TemplatesPage()`, `TemplatesPage.tsx`
 - **Бот и диалоги** (6): `TPL_KINDS`, `TemplateKind`, `TemplateRow`, `fillTemplate()`, `templates.ts`
 - **Заявки и клиенты** (5): `TPL_KINDS`, `TemplateRow`, `fillTemplate()`, `templates.ts`
+- **Оболочка админки** (3): `MediaField()`, `MediaField.tsx`
 
 ## Типичные задачи этого раздела
 

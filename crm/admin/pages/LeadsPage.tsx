@@ -51,7 +51,7 @@ const flat = (l: Row): Flat => ({
   ...flattenJson('utm.', l.utm),
 })
 
-export default function LeadsPage() {
+export default function LeadsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [sp, setSp] = useSearchParams()
   const q = sp.get('q') ?? ''
@@ -112,7 +112,7 @@ export default function LeadsPage() {
 
   return (
     <div className="wrap">
-      <h1 className="h1">Заявки <span className="chip">{rows ? list.length : '…'}{rows && list.length !== rows.length ? ` из ${rows.length}` : ''}</span><span className="sp" /><button type="button" className="btn primary" onClick={() => setEdit('new')}><Icon name="plus" size={18} />Добавить заявку</button></h1>
+      {!embedded && <h1 className="h1">Заявки <span className="chip">{rows ? list.length : '…'}{rows && list.length !== rows.length ? ` из ${rows.length}` : ''}</span><span className="sp" /><button type="button" className="btn primary" onClick={() => setEdit('new')}><Icon name="plus" size={18} />Добавить заявку</button></h1>}
       {info && <div className="hint" role="status">{info}</div>}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <FilterBar page="leads" fields={fields} defaults={DEFAULTS} conds={conds} q={q} onChange={setFilter} placeholder="Поиск: имя, телефон, ник, комментарий" />

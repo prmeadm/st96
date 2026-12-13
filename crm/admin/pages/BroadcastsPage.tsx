@@ -8,7 +8,7 @@ import { BROADCAST_STATUS, type BroadcastRow } from '../../server/broadcasts'
 
 export const STATUS_CHIP: Record<BroadcastRow['status'], string> = { draft: '', scheduled: 'amber', sending: 'blue', done: 'green', canceled: 'red' }
 
-export default function BroadcastsPage() {
+export default function BroadcastsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [rows, setRows] = useState<BroadcastRow[] | null>(null)
   const [error, setError] = useState('')
   const nav = useNavigate()
@@ -33,7 +33,7 @@ export default function BroadcastsPage() {
 
   return (
     <div className="wrap">
-      <h1 className="h1">Рассылки <span className="chip">{rows?.length ?? '…'}</span><span className="sp" /><button className="btn primary" onClick={create}><Icon name="plus" size={18} />Новая рассылка</button></h1>
+      {!embedded && <h1 className="h1">Рассылки <span className="chip">{rows?.length ?? '…'}</span><span className="sp" /><button className="btn primary" onClick={create}><Icon name="plus" size={18} />Новая рассылка</button></h1>}
       <div className="hint">Сообщение сразу многим клиентам в Telegram. Получают только те, кто дал согласие на рассылки и не отписался. В конце каждого сообщения автоматически добавляется «Отписаться: /stop».</div>
       {error && <div className="err" role="alert">{error}</div>}
       {rows === null && !error && <div className="empty">Загрузка…</div>}

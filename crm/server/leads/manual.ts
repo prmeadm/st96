@@ -18,6 +18,8 @@ export type LeadFields = {
   unp?: string
   status?: 'new' | 'in_progress' | 'won' | 'lost' | 'spam'
   interests?: InterestKey[]
+  /** Сумма заявки (BYN): считается в канбане CRM и в «Продуктах» клиента. */
+  amount?: number
 }
 
 type Key = 'name' | 'phone' | 'telegram' | 'email' | 'company' | 'interest' | 'comment' | 'clientKind' | 'unp'
@@ -128,8 +130,10 @@ export function cleanFields(f: Partial<LeadFields>): { fields: LeadFields; warni
   const status = f.status && ['new', 'in_progress', 'won', 'lost', 'spam'].includes(f.status) ? f.status : undefined
   const client_kind = normalizeClientKind(typeof f.client_kind === 'string' ? f.client_kind : '')
   const unp = clean(f.unp, 20).replace(/\D/g, '')
+  const amountRaw = Number(f.amount)
+  const amount = Number.isFinite(amountRaw) && amountRaw > 0 ? Math.min(100_000_000, Math.round(amountRaw * 100) / 100) : 0
   return {
-    fields: { service_key: clean(f.service_key, 40) || UNKNOWN_SERVICE, name, phone, telegram, email, company: clean(f.company, 120), comment: clean(f.comment, 4000), client_kind, unp, status, interests: cleanInterests(f.interests) },
+    fields: { service_key: clean(f.service_key, 40) || UNKNOWN_SERVICE, name, phone, telegram, email, company: clean(f.company, 120), comment: clean(f.comment, 4000), client_kind, unp, status, interests: cleanInterests(f.interests), amount },
     warnings,
   }
 }
@@ -148,6 +152,7 @@ export async function createManualLead(repo: Repo, input: Partial<LeadFields>, r
   const before = (fields.phone && (await repo.findClient({ phone: fields.phone }))) || (fields.telegram && (await repo.findClient({ username: fields.telegram })))
   const r = await ingestLead(repo, asParsed(fields, warnings), { source: 'manual', rawText })
   if (fields.status && fields.status !== 'new') await repo.updateLead(r.leadId, { status: fields.status })
+  if (fields.amount && fields.amount > 0) await repo.updateLead(r.leadId, { amount: fields.amount })
   if (fields.interests?.length) await repo.updateLead(r.leadId, { interests: fields.interests })
   const leadsOfClient = r.clientId ? (await repo.countLeads(r.clientId)) : 1
   return { ok: true, leadId: r.leadId, clientId: r.clientId, clientCreated: !before && !!r.clientId, leadsOfClient }

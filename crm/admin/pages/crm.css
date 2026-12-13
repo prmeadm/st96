@@ -1,0 +1,104 @@
+/* CRM, Sale AI-агент, рассылки: общие вкладки, канбан, карточки клиентов, аналитика. */
+
+/* ── Вкладки разделов (CRM, Воронки, Рассылки, поп-ап агента) ─────────────── */
+.tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); padding-bottom: 0; }
+.tabs button { border: 0; background: none; padding: 10px 12px; border-bottom: 2px solid transparent; color: var(--mute); font-weight: 500; font-size: var(--fs-md); white-space: nowrap; border-radius: 8px 8px 0 0; }
+.tabs button:hover { color: var(--ink); background: var(--bg); }
+.tabs button.on { color: var(--ink); border-bottom-color: var(--accent-edge); font-weight: 600; }
+.tabs .chip { margin-left: 6px; }
+
+/* ── Sale AI-агент: список виджетов клиентов ──────────────────────────────── */
+.sa-agent { display: grid; grid-template-columns: 1.3fr 1fr 150px auto; gap: 12px; align-items: center; }
+.sa-agent + .sa-agent { border-top: 1px solid var(--line); }
+.sa-agent .sa-client { min-width: 0; }
+.sa-agent .sa-client b { display: block; overflow-wrap: anywhere; }
+.sa-agent .sa-site a { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow-wrap: anywhere; }
+.sa-agent .sa-credits { display: flex; flex-direction: column; gap: 2px; }
+.sa-agent .sa-credits b { font-size: var(--fs-lg); }
+.sa-agent .sa-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.sa-agent .chip.muted { color: var(--mute); }
+.sa-head { display: grid; grid-template-columns: 1.3fr 1fr 150px auto; gap: 12px; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
+@media (max-width: 900px) {
+  .sa-head { display: none; }
+  .sa-agent { grid-template-columns: 1fr 1fr; }
+  .sa-agent .sa-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}
+
+/* ── Канбан CRM ───────────────────────────────────────────────────────────── */
+.kboard { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 10px; align-items: flex-start; }
+.kcol { flex: 0 0 286px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; max-height: calc(100dvh - 250px); }
+.kcol.over { outline: 2px dashed var(--accent-edge); outline-offset: -2px; }
+.kcol-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); border-radius: 14px 14px 0 0; }
+.kcol-head b { font-size: var(--fs-sm); }
+.kcol-head .ksum { margin-left: auto; font-size: var(--fs-xs); color: var(--mute); white-space: nowrap; }
+.kcol-add { border: 0; background: none; color: var(--mute); padding: 4px; border-radius: 6px; display: grid; place-items: center; }
+.kcol-add:hover { background: var(--bg); color: var(--ink); }
+.kcol-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 64px; }
+.kcard { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--line-strong); border-radius: 10px; padding: 9px 10px; cursor: grab; box-shadow: var(--shadow-sm); }
+.kcard:active { cursor: grabbing; }
+.kcard.dragging { opacity: .35; }
+.kcard.won { border-left-color: var(--green); }
+.kcard.lost, .kcard.spam { border-left-color: var(--red); }
+.kcard.in_progress { border-left-color: var(--blue); }
+.kcard.booking { border-left-color: var(--violet); }
+.kcard-top { display: flex; gap: 6px; align-items: baseline; }
+.kcard-top b { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.kcard-top .ksum { margin-left: auto; font-weight: 600; font-size: var(--fs-sm); white-space: nowrap; }
+.kcard-meta { font-size: var(--fs-xs); color: var(--mute); margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; }
+.kcard-type { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; color: var(--mute); }
+.kcard-tools { display: flex; gap: 4px; margin-top: 6px; }
+.ktool { border: 0; background: var(--bg); color: var(--mute); padding: 3px 6px; border-radius: 6px; font-size: var(--fs-xs); }
+.ktool:hover { color: var(--ink); }
+.ktool.danger { color: var(--red); background: var(--red-soft); }
+
+/* ── Карточки клиентов ────────────────────────────────────────────────────── */
+.ccards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.ccard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow); }
+.ccard-head { display: flex; gap: 8px; align-items: flex-start; }
+.ccard-head b { font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.ccard-contacts { display: flex; gap: 6px; flex-wrap: wrap; font-size: var(--fs-sm); }
+.ccard-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: var(--fs-sm); }
+.ccard-kv dt { color: var(--mute); }
+.ccard-kv dd { margin: 0; }
+.ccard table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.ccard th, .ccard td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ccard th { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--mute); font-weight: 600; }
+.ccard td.num, .ccard th.num { text-align: right; white-space: nowrap; }
+.ccard .ctotals { display: flex; gap: 10px; font-size: var(--fs-sm); flex-wrap: wrap; }
+.ccard-foot { display: flex; gap: 8px; align-items: center; margin-top: auto; }
+
+/* ── Аналитика агента ─────────────────────────────────────────────────────── */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 10px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.kpi span { display: block; font-size: var(--fs-xs); color: var(--mute); }
+.kpi b { font-size: var(--fs-xl); font-weight: 650; }
+.chart { display: flex; align-items: flex-end; gap: 2px; height: 96px; padding-top: 6px; }
+.chart i { flex: 1; min-height: 2px; background: var(--accent-edge); border-radius: 2px 2px 0 0; }
+.chart i.sale { background: var(--green); }
+.funnel { display: grid; gap: 8px; }
+.frow { display: grid; grid-template-columns: 190px 1fr 64px; gap: 10px; align-items: center; font-size: var(--fs-sm); }
+.fbar { height: 10px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+.fbar i { display: block; height: 100%; background: var(--blue); }
+.frow b { text-align: right; font-variant-numeric: tabular-nums; }
+.recent-list { display: grid; gap: 6px; }
+.recent-row { display: grid; grid-template-columns: 1fr 1fr 70px 90px; gap: 8px; font-size: var(--fs-sm); border-bottom: 1px solid var(--line); padding: 6px 0; }
+
+/* ── Автоматизация (роботы) ───────────────────────────────────────────────── */
+.rule { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.rule:last-child { border-bottom: 0; }
+.rule-cond { font-size: var(--fs-sm); color: var(--mute); }
+.rule-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.rule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.act-row { display: grid; grid-template-columns: 170px 1fr auto; gap: 8px; align-items: start; }
+
+/* ── Поп-ап настроек агента ───────────────────────────────────────────────── */
+.sam { width: min(860px, 100%); }
+.sam .lx-b { display: flex; flex-direction: column; gap: 12px; }
+.sam-section { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.sam-section > h4 { margin: 0 0 10px; font-size: var(--fs-md); }
+.sam-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.sam-checks { display: flex; gap: 12px; flex-wrap: wrap; }
+.sam-checks label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
+.sam-checks input { width: auto; }
+.sam-note { font-size: var(--fs-xs); color: var(--mute); }
+.sam-snippet { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-xs); }
