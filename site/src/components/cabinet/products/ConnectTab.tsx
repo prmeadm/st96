@@ -111,7 +111,7 @@ export default function ConnectTab({ product, ctx }: Props) {
           <button
             type="button"
             onClick={() => void saveSite()}
-            disabled={siteBusy}
+            disabled={siteBusy || !siteUrl.trim()}
             className="inline-flex min-h-11 items-center rounded-full bg-acid px-5 font-display text-sm font-semibold text-ink transition-colors hover:bg-acid/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:opacity-60"
           >
             {siteBusy ? t.saving : t.save}

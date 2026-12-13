@@ -26,10 +26,10 @@
     "semantic_hash": "0677c28fa6ca49d77805ca86d4080211"
   },
   "package.json": {
-    "mtime": 1796475017.2203374,
-    "seen": 1796974049.9445114,
-    "ast_hash": "63cadfde749bddd857883c195b81967a",
-    "semantic_hash": "63cadfde749bddd857883c195b81967a"
+    "mtime": 1797204396.3001974,
+    "seen": 1797204651.9895253,
+    "ast_hash": "90ff168a3a92f58dcfa5866d5112bb3d",
+    "semantic_hash": ""
   },
   "tsconfig.app.json": {
     "mtime": 1795101978.2142246,
@@ -1034,10 +1034,10 @@
     "semantic_hash": ""
   },
   "site/public/robots.txt": {
-    "mtime": 1793394939.2703407,
-    "seen": 1796974049.9458249,
-    "ast_hash": "8d71d8dbde568dfa6e5253eb1e502e35",
-    "semantic_hash": "8d71d8dbde568dfa6e5253eb1e502e35"
+    "mtime": 1797204396.3601632,
+    "seen": 1797204651.99156,
+    "ast_hash": "fc2664b9d20e1908759e204c6f2ad97b",
+    "semantic_hash": ""
   },
   "site/public/yt.html": {
     "mtime": 1793394939.3693397,
@@ -1796,10 +1796,10 @@
     "semantic_hash": "4a963b6d64f196a44437b3555208ab73"
   },
   "site/src/pages/Cabinet.tsx": {
-    "mtime": 1796601129.6187298,
-    "seen": 1796974049.9452937,
-    "ast_hash": "115bd847d5e641cfda4aa9786122ef5f",
-    "semantic_hash": "115bd847d5e641cfda4aa9786122ef5f"
+    "mtime": 1797204376.0858152,
+    "seen": 1797204651.9904876,
+    "ast_hash": "b27edd89a84fb333b63cc80738e3d3d6",
+    "semantic_hash": ""
   },
   "site/src/pages/Offer.tsx": {
     "mtime": 1796580716.9429333,
@@ -2876,9 +2876,9 @@
     "semantic_hash": "58c24ff8461df73f2c1be4ab5e80724a"
   },
   "API-ST96/handlers/sa.ts": {
-    "mtime": 1797188031.6335216,
-    "seen": 1797189149.0863087,
-    "ast_hash": "1895d7860247e0773cac668dd9b30034",
+    "mtime": 1797204369.9147093,
+    "seen": 1797204651.9872205,
+    "ast_hash": "d13b920c61979232daf5258922c4b397",
     "semantic_hash": ""
   },
   "api/sa-summary.ts": {
@@ -2942,10 +2942,10 @@
     "semantic_hash": "8770e031779a427832d9926b5e62e4c4"
   },
   "crm/server/saleAgent/cabinetActions.ts": {
-    "mtime": 1796638676.0896008,
-    "seen": 1796974049.9441032,
-    "ast_hash": "7976ab00618823aa84ff4aa072cd6d41",
-    "semantic_hash": "7976ab00618823aa84ff4aa072cd6d41"
+    "mtime": 1797204420.229573,
+    "seen": 1797204651.9884987,
+    "ast_hash": "643b80f78389a346fbe617826a318661",
+    "semantic_hash": ""
   },
   "crm/server/saleAgent/catalog.ts": {
     "mtime": 1796663848.4738038,
@@ -3272,10 +3272,10 @@
     "semantic_hash": ""
   },
   "site/src/components/cabinet/products/ConnectTab.tsx": {
-    "mtime": 1796596602.6614575,
-    "seen": 1796974049.9449463,
-    "ast_hash": "be32c270df606cbacf6be49a183f0582",
-    "semantic_hash": "be32c270df606cbacf6be49a183f0582"
+    "mtime": 1797204385.0119684,
+    "seen": 1797204651.9899843,
+    "ast_hash": "34052c5f94f81d3f6be9d3dd40b899ae",
+    "semantic_hash": ""
   },
   "site/src/components/cabinet/products/IntegrationTab.tsx": {
     "mtime": 1796596931.6229305,
@@ -3320,9 +3320,9 @@
     "semantic_hash": "87158556755a66e225b3eca8f59e93a2"
   },
   "site/src/components/cabinet/products/i18n.ts": {
-    "mtime": 1797188437.4376388,
-    "seen": 1797189149.0882747,
-    "ast_hash": "1bb5705fe251305b3dc7e536b51ec24c",
+    "mtime": 1797204382.2279208,
+    "seen": 1797204651.990032,
+    "ast_hash": "9d6e2b16b8b1bb73ef67535f93b1e5e0",
     "semantic_hash": ""
   },
   "site/src/components/cabinet/products/types.ts": {
@@ -4079,6 +4079,24 @@
     "mtime": 1797188437.4364636,
     "seen": 1797189149.0882,
     "ast_hash": "6369d6c94152140f7321bdc8c5bc911e",
+    "semantic_hash": ""
+  },
+  "crm/server/saleAgent/origin.test.ts": {
+    "mtime": 1797204363.2085943,
+    "seen": 1797204651.9885342,
+    "ast_hash": "3e1138e6040e260bfd138ec874f19ed7",
+    "semantic_hash": ""
+  },
+  "crm/server/saleAgent/origin.ts": {
+    "mtime": 1797204358.8035188,
+    "seen": 1797204651.9885402,
+    "ast_hash": "7c65916048cc33f8a4b774591765ad3b",
+    "semantic_hash": ""
+  },
+  "scripts/minify-embed.mjs": {
+    "mtime": 1797204393.26111,
+    "seen": 1797204651.9898615,
+    "ast_hash": "ba1bd71a1039b627ccb271700ef79654",
     "semantic_hash": ""
   },
   "package-lock.json": {

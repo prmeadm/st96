@@ -87,6 +87,10 @@ const ERR_MSG: Record<string, { ru: string; en: string }> = {
   // Sale AI-агент: коды crm/server/saleAgent/cabinetActions.ts.
   product_not_found: { ru: 'Продукт не найден.', en: 'Product not found.' },
   invalid_url: { ru: 'Укажите корректный адрес сайта.', en: 'Please provide a valid website address.' },
+  site_url_required: {
+    ru: 'Укажите адрес сайта — виджет работает только на нём.',
+    en: 'Enter your website address — the widget only runs there.',
+  },
   secrets_not_configured: { ru: 'Сохранение ключей временно недоступно. Напишите в поддержку.', en: 'Saving keys is temporarily unavailable. Please contact support.' },
   period_required: { ru: 'Пакет агента не активен — продлите или смените тариф.', en: 'The agent package is not active — renew or change the plan.' },
   email_required: { ru: 'Добавьте хотя бы один email для заявок.', en: 'Add at least one email for leads.' },

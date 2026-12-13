@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { agentByKey, chat, createLead, publicConfig, trackEvent } from '../../crm/server/saleAgent/chat.js'
 import { logTechError } from '../../crm/server/saleAgent/errors.js'
+import { originAllowed, siteHost } from '../../crm/server/saleAgent/origin.js'
 
 export const config = { runtime: 'edge' }
 
@@ -70,6 +71,16 @@ export default async function handler(req: Request) {
     if (!agent) return fail('bad_key', 404, 'Unknown agent key')
 
     if (action === 'config') return json(await publicConfig(db, agent))
+
+    // Всё, что стоит кредитов или отдаёт данные клиента, — только со своего домена клиента.
+    if (!originAllowed(agent.site_url, req.headers.get('origin'))) {
+      const host = siteHost(agent.site_url)
+      return fail(
+        'domain_not_allowed',
+        403,
+        host ? `Виджет работает только на сайте ${host}` : 'Укажите адрес сайта в карточке продукта — без него виджет не работает',
+      )
+    }
 
     if (action === 'chat') {
       if (agent.status === 'paused') return fail('agent_paused', 403, 'Agent is paused')

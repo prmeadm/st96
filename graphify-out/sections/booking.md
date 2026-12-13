@@ -36,11 +36,11 @@
 - `dayInfo()` (crm/server/booking/schedule.ts:L115)
 - `bookingUrlFor()` (crm/server/booking/schedule.ts:L197)
 - `notifyClientDecision()` (crm/server/booking/notify.ts:L48)
-- `BookingRow` (crm/server/booking/types.ts:L4)
 - `normalizeSchedule()` (crm/server/booking/schedule.ts:L73)
+- `BookingRow` (crm/server/booking/types.ts:L4)
+- `bookingUrl()` (crm/server/booking/schedule.ts:L180)
 - `addDays()` (crm/server/booking/schedule.ts:L45)
 - `decideBooking()` (crm/server/booking/service.ts:L174)
-- `bookingUrl()` (crm/server/booking/schedule.ts:L180)
 - `whenLabel()` (crm/server/booking/schedule.ts:L172)
 - `buildIcs()` (crm/server/booking/ics.ts:L9)
 

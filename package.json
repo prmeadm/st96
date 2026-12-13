@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && tsx scripts/prerender.ts",
+    "build": "tsc -b && vite build && tsx scripts/prerender.ts && node scripts/minify-embed.mjs",
     "prerender": "tsx scripts/prerender.ts",
     "deploy:static": "bash scripts/deploy-static.sh",
     "lint": "oxlint",

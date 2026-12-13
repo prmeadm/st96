@@ -110,9 +110,17 @@ export async function productSaveResponse(db: Db, clientId: string, body: SaveBo
   const patch: Record<string, unknown> = {}
 
   if (body.site_url !== undefined) {
-    const site = body.site_url === null || body.site_url === '' ? null : normalizeSiteUrl(body.site_url)
-    if (body.site_url !== null && body.site_url !== '' && !site) throw new CabinetError('invalid_url', 422, 'Укажите адрес сайта')
+    const site = normalizeSiteUrl(body.site_url)
+    if (!site) {
+      const given = typeof body.site_url === 'string' ? body.site_url.trim() : ''
+      throw given
+        ? new CabinetError('invalid_url', 422, 'Укажите корректный адрес сайта')
+        : new CabinetError('site_url_required', 422, 'Укажите адрес сайта — по нему разрешена работа виджета')
+    }
     patch.site_url = site
+  } else if (!agent.site_url) {
+    // Адрес сайта обязателен: без него публичный API отказывает (crm/server/saleAgent/origin.ts).
+    throw new CabinetError('site_url_required', 422, 'Укажите адрес сайта — по нему разрешена работа виджета')
   }
   if (body.knowledge_text !== undefined) {
     patch.knowledge_text = clip(body.knowledge_text, 20000) || null
