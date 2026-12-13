@@ -31,8 +31,8 @@
 - `AudienceClient` (crm/server/broadcasts.ts:L72)
 - `segmentRuleMatches()` (crm/server/broadcasts.ts:L102)
 - `validateBroadcast()` (crm/server/broadcasts.ts:L149)
+- `fromRow()` (crm/admin/pages/BroadcastPage.tsx:L17)
 - `segmentOpLabel()` (crm/server/broadcasts.ts:L54)
-- `BROADCAST_STATUS` (crm/server/broadcasts.ts:L74)
 
 ## От чего зависит (вызовы в другие разделы)
 

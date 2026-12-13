@@ -14,9 +14,9 @@
 ## Файлы
 
 - `st96_leads_bot/bot/dialog.ts` — 13 узл.
+- `st96_leads_bot/bot/bot.ts` — 11 узл.
 - `st96_leads_bot/bot/siteRef.ts` — 11 узл.
 - `st96_leads_bot/bot/bot.test.ts` — 11 узл.
-- `st96_leads_bot/bot/bot.ts` — 11 узл.
 - `st96_leads_bot/bot/texts.ts` — 5 узл.
 - `st96_leads_bot/bot/support.ts` — 5 узл.
 - `api/telegram.ts` — 2 узл.
@@ -25,16 +25,16 @@
 
 - `createBot()` (st96_leads_bot/bot/bot.ts:L102)
 - `sendContent()` (st96_leads_bot/bot/dialog.ts:L177)
-- `handleTopicMessage()` (st96_leads_bot/bot/dialog.ts:L80)
 - `beginStart()` (st96_leads_bot/bot/bot.ts:L69)
+- `handleTopicMessage()` (st96_leads_bot/bot/dialog.ts:L80)
 - `sendTemplate()` (st96_leads_bot/bot/dialog.ts:L243)
 - `ensureClient()` (st96_leads_bot/bot/bot.ts:L35)
 - `verifySiteRef()` (st96_leads_bot/bot/siteRef.ts:L41)
+- `resumeAi()` (st96_leads_bot/bot/support.ts:L14)
 - `relayToAdmins()` (st96_leads_bot/bot/dialog.ts:L52)
 - `ensureTopic()` (st96_leads_bot/bot/dialog.ts:L38)
-- `resumeAi()` (st96_leads_bot/bot/support.ts:L14)
+- `signSiteRef()` (st96_leads_bot/bot/siteRef.ts:L27)
 - `cardText()` (st96_leads_bot/bot/dialog.ts:L23)
-- `issueSiteRef()` (st96_leads_bot/bot/siteRef.ts:L60)
 
 ## От чего зависит (вызовы в другие разделы)
 

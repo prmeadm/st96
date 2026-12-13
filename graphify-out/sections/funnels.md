@@ -21,36 +21,36 @@
 - `crm/admin/builder/Editor.tsx` — 12 узл.
 - `st96_leads_bot/bot/telegramOut.ts` — 10 узл.
 - `crm/server/funnels/realFunnel.test.ts` — 9 узл.
-- `crm/admin/ui/VideoNoteField.tsx` — 8 узл.
 - `crm/server/funnels/engine.test.ts` — 8 узл.
+- `crm/admin/ui/VideoNoteField.tsx` — 8 узл.
 - `crm/admin/builder/Builder.tsx` — 6 узл.
 - `crm/server/funnels/retry.ts` — 6 узл.
 - `crm/admin/pages/FunnelsHubPage.tsx` — 4 узл.
-- `crm/admin/builder/Preview.tsx` — 4 узл.
-- `crm/admin/pages/FunnelPage.tsx` — 4 узл.
 - `crm/admin/pages/FunnelsPage.tsx` — 4 узл.
 - `crm/server/funnels/triggers.ts` — 4 узл.
-- `crm/server/funnels/validate.ts` — 3 узл.
+- `crm/admin/pages/FunnelPage.tsx` — 4 узл.
+- `crm/admin/builder/Preview.tsx` — 4 узл.
 - `st96_leads_bot/bot/videonote.test.ts` — 3 узл.
-- `crm/server/funnels/demo.ts` — 3 узл.
 - `crm/admin/builder/Edges.tsx` — 3 узл.
-- `st96_leads_bot/bot/keyboard.test.ts` — 2 узл.
+- `crm/server/funnels/demo.ts` — 3 узл.
+- `crm/server/funnels/validate.ts` — 3 узл.
 - `crm/server/media.test.ts` — 2 узл.
+- `st96_leads_bot/bot/keyboard.test.ts` — 2 узл.
 
 ## Главные узлы (больше всего связей)
 
 - `telegramOut()` (st96_leads_bot/bot/telegramOut.ts:L55)
 - `advance()` (crm/server/funnels/engine.ts:L205)
-- `Editor()` (crm/admin/builder/Editor.tsx:L119)
 - `Ic()` (crm/admin/builder/Nodes.tsx:L21)
+- `Editor()` (crm/admin/builder/Editor.tsx:L119)
 - `Inner()` (crm/admin/builder/Builder.tsx:L23)
-- `Shell()` (crm/admin/builder/Nodes.tsx:L25)
 - `str()` (crm/server/funnels/types.ts:L36)
+- `Shell()` (crm/admin/builder/Nodes.tsx:L25)
 - `Funnel` (crm/server/funnels/types.ts:L12)
 - `handleClick()` (crm/server/funnels/engine.ts:L115)
-- `startFunnel()` (crm/server/funnels/engine.ts:L95)
-- `Graph` (crm/server/funnels/types.ts:L10)
 - `VideoNoteField()` (crm/admin/ui/VideoNoteField.tsx:L70)
+- `Graph` (crm/server/funnels/types.ts:L10)
+- `startFunnel()` (crm/server/funnels/engine.ts:L95)
 
 ## От чего зависит (вызовы в другие разделы)
 

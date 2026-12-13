@@ -1251,7 +1251,7 @@
       addError(tr('rate'));
       busy = false;
       sendBtn.disabled = false;
-    } else if (code === 'bad_key') {
+    } else if (code === 'bad_key' || code === 'domain_not_allowed') {
       blockInput(true, tr('paused'));
       addError(tr('paused'));
     } else {

@@ -104,9 +104,9 @@
     "semantic_hash": ""
   },
   "docs/PLATFORM.md": {
-    "mtime": 1797189048.1164608,
-    "seen": 1797189149.0889046,
-    "ast_hash": "8981e84923a97aa15f899475b53989a0",
+    "mtime": 1797205120.4125896,
+    "seen": 1797205293.3360286,
+    "ast_hash": "ca3f33aa91d505bf46edc0e8a420d70e",
     "semantic_hash": ""
   },
   "api/send-template.ts": {
@@ -3248,9 +3248,9 @@
     "semantic_hash": "782b69e6903b68295865cb3b0b1c1bf5"
   },
   "site/public/embed/sale-agent.js": {
-    "mtime": 1797188022.9863815,
-    "seen": 1797189149.088188,
-    "ast_hash": "6475da67b1033e6e76f721cea7c05a65",
+    "mtime": 1797205189.834781,
+    "seen": 1797205293.3349094,
+    "ast_hash": "40cb9dd8c5fa0538375e074f7aa3eed1",
     "semantic_hash": ""
   },
   "site/src/components/cabinet/products/AppearanceTab.tsx": {
