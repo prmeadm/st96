@@ -93,7 +93,9 @@ export async function sendTelegram(token: string, chatId: string, threadId: stri
     if (res.ok && body.ok) return { channel: 'telegram', status: 'sent' }
     return { channel: 'telegram', status: 'failed', error: clean(body.description, 300) || 'telegram ' + res.status }
   } catch (e) {
-    return { channel: 'telegram', status: 'failed', error: clean(e instanceof Error ? e.message : 'network', 300) }
+    // Токен стоит в URL запроса — сетевые ошибки иногда несут его в тексте; в журнал он попасть не должен.
+    const msg = (e instanceof Error ? e.message : 'network').split(token).join('***')
+    return { channel: 'telegram', status: 'failed', error: clean(msg, 300) }
   }
 }
 

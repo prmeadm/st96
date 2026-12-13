@@ -2960,10 +2960,10 @@
     "semantic_hash": ""
   },
   "crm/server/saleAgent/delivery.ts": {
-    "mtime": 1796595545.640876,
-    "seen": 1796974049.9441226,
-    "ast_hash": "6699ef5bf356058947330cd4630f742f",
-    "semantic_hash": "6699ef5bf356058947330cd4630f742f"
+    "mtime": 1797205504.0590768,
+    "seen": 1797205632.4355571,
+    "ast_hash": "3fc529aa5d8febf98f79e253af0bf8d1",
+    "semantic_hash": ""
   },
   "crm/server/saleAgent/errors.ts": {
     "mtime": 1796487591.372232,
@@ -4097,6 +4097,12 @@
     "mtime": 1797204393.26111,
     "seen": 1797204651.9898615,
     "ast_hash": "ba1bd71a1039b627ccb271700ef79654",
+    "semantic_hash": ""
+  },
+  "crm/supabase/migrations/0068_crm_automation_rls.sql": {
+    "mtime": 1797205462.1183734,
+    "seen": 1797205632.4362907,
+    "ast_hash": "62f37cefff10e2d493fdd3efb5d900ed",
     "semantic_hash": ""
   },
   "package-lock.json": {

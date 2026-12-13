@@ -1,17 +1,17 @@
 # Graph Report - CRM-ST96  (2026-12-13)
 
 ## Corpus Check
-- 556 files · ~463,853 words
+- 557 files · ~464,135 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 44 file(s) not represented in the graph (top: .css 18, (none) 6, .jsonl 5)
 
 ## Summary
-- 5548 nodes · 12449 edges · 324 communities (197 shown, 127 thin omitted)
+- 5549 nodes · 12449 edges · 325 communities (197 shown, 128 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 454 edges (avg confidence: 0.82)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `671072ec`
+- Built from commit: `2168bab6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -423,7 +423,7 @@
 - **Panel screens (dashboard, agent card, settings, login)** — panel_readme_dashboard_screen, panel_readme_agent_card_screen, panel_readme_settings_screen, panel_readme_login [INFERRED 0.85]
 - **Бекенд модуля Sale AI-агента** — handoff_sale_ai_agent, handoff_api_sa, crm_supabase_migrations_0051_sale_agent_module, crm_server_saleagent_settings, handoff_crm_server_saleagent_knowledge_ts, crm_server_saleagent_delivery, handoff_crm_sale_agent_charge [INFERRED 0.85]
 
-## Communities (324 total, 127 thin omitted)
+## Communities (325 total, 128 thin omitted)
 
 ### Community 0 - "Editor.tsx"
 Cohesion: 0.03
@@ -1237,8 +1237,8 @@ Nodes (5): crm.log_offer_acceptance(), crm.offer_acceptances, offer_acceptances_
 
 ## Knowledge Gaps
 - **388 isolated node(s):** `st96-agent-core`, `RFC-9700`, `st96-panel`, `PATH`, `SSHPASS` (+383 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1854 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **127 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1855 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **128 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Work-memory lessons
 
@@ -1251,13 +1251,13 @@ Nodes (5): crm.log_offer_acceptance(), crm.offer_acceptances, offer_acceptances_
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `react` connect `react` to `manual.ts`, `filter.ts`, `SolutionScene.tsx`, `handlers/cabinet.ts`, `CookieBanner.tsx`, `SupportPage.tsx`, `LeadsTab.tsx`, `booking.test.ts`, `dbSchema`, `SaleAgentModal.tsx`, `useLang`, `handlers/pay.ts`, `broadcasts.ts`, `Mascot.tsx`, `useLang`, `BookPage.tsx`, `Support-agent/agent.ts`, `CrmAutomation.tsx`, `ClientPage.tsx`, `Фильтр в «Заявках» и «Клиентах» (окно в духе Битрикс24, сохранённые наборы)`, `ProductScreen.tsx`, `saleAgent.ts`, `Build and Dev Scripts`, `Service Video Thumbnails`, `service.ts`, `SettingsTab.tsx`, `0031_security_lockdown_rollback.sql`, `admin/pages/CatalogPage.tsx`?**
-  _High betweenness centrality (0.142) - this node is a cross-community bridge._
+  _High betweenness centrality (0.133) - this node is a cross-community bridge._
 - **What connects `st96-agent-core`, `RFC-9700`, `st96-panel` to the rest of the system?**
   _388 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Editor.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.032175032175032175 - nodes in this community are weakly interconnected._
 - **Why does `pg` connect `pg` to `smoke-test.mjs`, `Editor.tsx`, `Service Video Thumbnails`, `Support-agent/types.ts`?**
-  _High betweenness centrality (0.090) - this node is a cross-community bridge._
+  _High betweenness centrality (0.091) - this node is a cross-community bridge._
 - **Should `BroadcastPage.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.053763440860215055 - nodes in this community are weakly interconnected._
 
