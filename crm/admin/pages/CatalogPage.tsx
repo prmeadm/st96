@@ -183,7 +183,11 @@ export default function CatalogPage() {
               <button type="button" className="ibtn sm danger" title="Удалить" aria-label="Удалить" onClick={() => void remove(toDraft(r))}><Icon name="trash" size={18} /></button>
             </div>
             <b>{r.title}</b>
-            {(r.media_url || r.gallery[0]) && <img className="thumb" src={r.media_url || r.gallery[0]} alt={r.title} />}
+            {r.media_type === 'video' ? (
+              <span className="chip">видео · {(r.media_url ?? '').split('/').pop()}</span>
+            ) : (
+              (r.media_url || r.gallery[0]) && <img className="thumb" src={r.media_url || r.gallery[0]} alt={r.title} loading="lazy" decoding="async" />
+            )}
             {r.description && <div className="tex">{r.description}</div>}
             <div className="hint">/{r.slug} · обновлено {fmtDate(r.updated_at)}</div>
           </div>
