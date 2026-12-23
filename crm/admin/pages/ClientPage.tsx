@@ -161,7 +161,6 @@ export default function ClientPage() {
   const [saved, setSaved] = useState('')
   const [noteText, setNoteText] = useState('')
   const [agents, setAgents] = useState<SaAgentView[] | null>(null)
-  const [renewNote, setRenewNote] = useState('')
   const [trialNote, setTrialNote] = useState('')
   const [trialBusy, setTrialBusy] = useState(false)
 
@@ -283,25 +282,6 @@ export default function ClientPage() {
     if (err) return setError('Не удалось перевыпустить ключ')
     setError('')
     setAgents((xs) => (xs ?? []).map((x) => (x.id === a.id ? { ...x, public_key: key } : x)))
-  }
-
-  const renewAgent = async (a: SaAgentView) => {
-    if (!window.confirm(`Создать заказ на продление пакета агента «${a.name || 'AI-агент'}»? После создания подтвердите оплату в разделе «Поддержка» → «Заказы».`)) return
-    setRenewNote('')
-    try {
-      const res = await fetch('/api/cabinet-admin?action=renew_agent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agent_id: a.id }),
-      })
-      const data = (await res.json().catch(() => ({}))) as { order?: { number: string; amount: number; currency: string }; error?: string }
-      if (!res.ok || !data.order) throw new Error(data.error || 'renew_failed')
-      setRenewNote(`Заказ ${data.order.number} на ${data.order.amount} ${data.order.currency} создан. Подтвердите оплату в «Поддержка» → «Заказы».`)
-      setError('')
-    } catch (e) {
-      setRenewNote('')
-      setError(e instanceof Error && e.message === 'project_required' ? 'У агента нет проекта — продление невозможно' : 'Не удалось создать заказ на продление')
-    }
   }
 
   // Пробный период Sale AI-агента: 7 дней бесплатно, без заказа и оплаты.
@@ -508,11 +488,9 @@ export default function ClientPage() {
               </div>
               <div className="row" style={{ marginTop: 10 }}>
                 <button className="btn" onClick={() => toggleAgent(a)}>{a.status === 'paused' ? 'Возобновить' : 'Приостановить'}</button>
-                <button className="btn" onClick={() => void renewAgent(a)}>Продлить вручную</button>
                 <button className="btn" onClick={() => reissueKey(a)}>Перевыпустить ключ</button>
                 <Link className="btn" to="/sale-agent">Виджет Sale AI-агента</Link>
               </div>
-              {renewNote && <div className="hint" role="status" style={{ marginTop: 6 }}>{renewNote}</div>}
             </div>
           )
         })}

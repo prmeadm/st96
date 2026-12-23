@@ -6,6 +6,7 @@ import { callApi } from '../api'
 import { fmtDate } from '../types'
 import { Icon } from '../ui/Icon'
 import SaleAgentModal from './SaleAgentModal'
+import SaleAgentManualModal from './SaleAgentManualModal'
 import './crm.css'
 
 export type AgentCredits = { period_left: number; topup_left: number; total_left: number; period_end: string | null }
@@ -60,6 +61,7 @@ export default function SaleAgentPage() {
   const [status, setStatus] = useState('')
   const [busyId, setBusyId] = useState('')
   const [editId, setEditId] = useState<string | null>(null)
+  const [manualAgent, setManualAgent] = useState<AdminAgent | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -124,6 +126,7 @@ export default function SaleAgentPage() {
       </h1>
       <div className="hint">
         Установленные виджеты клиентов. «Остановить» скрывает виджет на сайте клиента, «Запустить» — возвращает.
+        «Продлить вручную» позволяет сменить/продлить пакет, добавить кредиты и возобновить агента.
         «Редактировать» открывает все настройки из личного кабинета клиента, его аналитику и ошибки.
       </div>
 
@@ -208,6 +211,9 @@ export default function SaleAgentPage() {
                   <button type="button" className="btn" disabled={busyId === a.id || a.status === 'paused'} onClick={() => void toggle(a)} title="Скрыть виджет на сайте клиента">
                     <Icon name="stop" size={16} />Остановить
                   </button>
+                  <button type="button" className="btn" onClick={() => setManualAgent(a)} title="Сменить пакет, добавить кредиты или возобновить агента">
+                    <Icon name="plus" size={16} />Продлить вручную
+                  </button>
                   <button type="button" className="btn primary" onClick={() => setEditId(a.id)}>
                     <Icon name="edit" size={16} />Редактировать
                   </button>
@@ -216,6 +222,19 @@ export default function SaleAgentPage() {
             )
           })}
         </div>
+      )}
+
+      {manualAgent && (
+        <SaleAgentManualModal
+          agent={manualAgent}
+          onClose={() => setManualAgent(null)}
+          onDone={(message) => {
+            setManualAgent(null)
+            setError('')
+            setNotice(message)
+            void load()
+          }}
+        />
       )}
 
       {editId && (
