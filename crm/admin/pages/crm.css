@@ -24,7 +24,7 @@
 .sa-credits b { font-size: var(--fs-xl); font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .sa-credits-label { display: none; }
 .sa-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
-.sa-actions .btn { min-height: 40px; white-space: nowrap; transition: transform .12s ease, background .15s ease; }
+.sa-actions .btn { white-space: nowrap; }
 .sa-actions .btn:active:not(:disabled) { transform: scale(.97); }
 .sa-agent .chip.muted { color: var(--mute); }
 @media (max-width: 900px) {
