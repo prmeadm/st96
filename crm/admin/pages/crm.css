@@ -8,20 +8,36 @@
 .tabs .chip { margin-left: 6px; }
 
 /* ── Sale AI-агент: список виджетов клиентов ──────────────────────────────── */
-.sa-agent { display: grid; grid-template-columns: 1.3fr 1fr 150px auto; gap: 12px; align-items: center; }
+.sa-head { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(140px, .7fr); gap: 20px; padding: 0 2px 8px; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
+.sa-agent { display: flex; flex-direction: column; gap: 12px; padding: 14px 2px; }
 .sa-agent + .sa-agent { border-top: 1px solid var(--line); }
-.sa-agent .sa-client { min-width: 0; }
-.sa-agent .sa-client b { display: block; overflow-wrap: anywhere; }
-.sa-agent .sa-site a { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow-wrap: anywhere; }
-.sa-agent .sa-credits { display: flex; flex-direction: column; gap: 2px; }
-.sa-agent .sa-credits b { font-size: var(--fs-lg); }
-.sa-agent .sa-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.sa-info { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(140px, .7fr); gap: 20px; align-items: start; }
+.sa-info > * { min-width: 0; }
+.sa-client { display: flex; flex-direction: column; gap: 6px; }
+.sa-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sa-name { color: var(--ink); font-size: var(--fs-lg); font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.sa-name:hover { color: var(--blue); text-decoration: none; }
+.sa-contacts { color: var(--mute); font-size: var(--fs-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.sa-site { display: flex; flex-direction: column; gap: 4px; }
+.sa-site a { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
+.sa-credits { display: flex; flex-direction: column; gap: 4px; }
+.sa-credits b { font-size: var(--fs-xl); font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sa-credits-label { display: none; }
+.sa-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sa-actions .btn { min-height: 40px; white-space: nowrap; transition: transform .12s ease, background .15s ease; }
+.sa-actions .btn:active:not(:disabled) { transform: scale(.97); }
 .sa-agent .chip.muted { color: var(--mute); }
-.sa-head { display: grid; grid-template-columns: 1.3fr 1fr 150px auto; gap: 12px; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
 @media (max-width: 900px) {
   .sa-head { display: none; }
-  .sa-agent { grid-template-columns: 1fr 1fr; }
-  .sa-agent .sa-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .sa-info { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 20px; }
+  .sa-client { grid-column: 1 / -1; }
+  .sa-credits-label { display: block; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
+  .sa-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+@media (max-width: 600px) {
+  .sa-info { grid-template-columns: 1fr; }
+  .sa-actions { flex-direction: column; align-items: stretch; }
+  .sa-actions .btn { width: 100%; }
 }
 
 /* ── Канбан CRM ───────────────────────────────────────────────────────────── */

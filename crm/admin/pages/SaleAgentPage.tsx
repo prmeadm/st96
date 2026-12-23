@@ -161,27 +161,29 @@ export default function SaleAgentPage() {
             <span>Клиент</span>
             <span>Сайт с виджетом</span>
             <span>Кредиты</span>
-            <span style={{ textAlign: 'right' }}>Управление</span>
           </div>
           {list.map((a) => {
             const st = agentStatus(a.status)
             const site = a.site_url || a.client_projects?.domain || ''
             const host = hostOf(site)
             return (
-              <div key={a.id} className="sa-agent" style={{ paddingTop: 12, paddingBottom: 12 }}>
-                <div className="sa-client">
-                  <b><a href={`/clients/${a.client_id}`}>{clientName(a)}</a></b>
-                  <div className="hint">
-                    {[a.clients?.company && a.clients.company !== a.clients?.name ? a.clients.company : '', a.clients?.email, a.clients?.phone, a.clients?.tg_username ? '@' + a.clients.tg_username : '']
-                      .filter(Boolean)
-                      .join(' · ') || 'контактов нет'}
+              <div key={a.id} className="sa-agent">
+                <div className="sa-info">
+                  <div className="sa-client">
+                    <div className="sa-name-row">
+                      <a className="sa-name" href={`/clients/${a.client_id}`}>{clientName(a)}</a>
+                      <span className={`chip ${st.chip}`}>{st.label}</span>
+                    </div>
+                    <div className="sa-contacts">
+                      {[a.clients?.company && a.clients.company !== a.clients?.name ? a.clients.company : '', a.clients?.email, a.clients?.phone, a.clients?.tg_username ? '@' + a.clients.tg_username : '']
+                        .filter(Boolean)
+                        .join(' · ') || 'контактов нет'}
+                    </div>
+                    <div className="chips">
+                      {a.config?.name && <span className="chip">{a.config.name}</span>}
+                      <span className="chip muted">{a.config?.lang === 'en' ? 'EN' : 'RU'}</span>
+                    </div>
                   </div>
-                  <div className="chips" style={{ marginTop: 6 }}>
-                    <span className={`chip ${st.chip}`}>{st.label}</span>
-                    {a.config?.name && <span className="chip">{a.config.name}</span>}
-                    <span className="chip muted">{a.config?.lang === 'en' ? 'EN' : 'RU'}</span>
-                  </div>
-                </div>
 
                 <div className="sa-site">
                   {host ? (
@@ -198,10 +200,12 @@ export default function SaleAgentPage() {
                 </div>
 
                 <div className="sa-credits">
+                  <span className="sa-credits-label">Кредиты</span>
                   <b>{a.credits?.total_left?.toLocaleString('ru-RU') ?? '—'}</b>
                   <div className="hint">
                     {a.credits?.period_end ? 'до ' + new Date(a.credits.period_end).toLocaleDateString('ru-RU') : 'периода нет'}
                   </div>
+                </div>
                 </div>
 
                 <div className="sa-actions">
