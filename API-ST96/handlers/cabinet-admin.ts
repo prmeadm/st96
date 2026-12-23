@@ -14,6 +14,20 @@ import { normalizeLimits } from '../../crm/server/saleAgent/settings.js'
 export const config = { runtime: 'edge' }
 
 type Db = any
+type RenewalOrder = { id: string; number: string; amount: number; currency: string; status: string }
+
+export async function findOpenRenewal(db: Db, clientId: string, projectId: string): Promise<RenewalOrder | null> {
+  const { data } = await db
+    .from('orders')
+    .select('id, number, amount, currency, status')
+    .eq('client_id', clientId)
+    .eq('project_id', projectId)
+    .eq('kind', 'renewal')
+    .in('status', ['pending_payment', 'paid'])
+    .maybeSingle()
+  return (data as RenewalOrder | null) ?? null
+}
+
 type OrderRow = {
   id: string
   number: string
@@ -83,6 +97,19 @@ export default async function handler(req: Request) {
     const clientId = new URL(req.url).searchParams.get('client_id') || ''
     if (!clientId) return json({ error: 'client_id is required' }, 400)
     return json({ modules: await buildModules(db, clientId) })
+  }
+
+  // Пакеты и проекты для ручной выдачи из карточки клиента.
+  if (action === 'client_packages') {
+    if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405)
+    const clientId = new URL(req.url).searchParams.get('client_id') || ''
+    if (!clientId) return json({ error: 'client_id is required' }, 400)
+    const [{ data: packages, error: packageError }, { data: projects, error: projectError }] = await Promise.all([
+      db.from('packages').select('id, code, title, kind, period, credits, is_active').order('sort_order').order('title'),
+      db.from('client_projects').select('id, title, package_id, status').eq('client_id', clientId).order('created_at'),
+    ])
+    if (packageError || projectError) return json({ error: 'packages_failed' }, 500)
+    return json({ packages: packages ?? [], projects: projects ?? [] })
   }
 
   // ── Sale AI-агент: установленные виджеты клиентов ────────────────────────
@@ -247,6 +274,8 @@ export default async function handler(req: Request) {
       .order('period_end', { ascending: false }).limit(1).maybeSingle()
     const packageId = period?.package_id ?? null
     if (!packageId) return json({ error: 'package_not_found' }, 422)
+    const existing = await findOpenRenewal(db, agent.client_id as string, projectId)
+    if (existing) return json({ ok: true, order: existing, idempotent: true })
     const { data: pkg } = await db.from('packages')
       .select('id, title, price, currency, period, credits').eq('id', packageId).maybeSingle()
     if (!pkg) return json({ error: 'package_not_found' }, 422)
@@ -279,6 +308,106 @@ export default async function handler(req: Request) {
       return json({ error: 'items_failed' }, 500)
     }
     return json({ ok: true, order: orderRow })
+  }
+
+  // Ручное продление Sale AI-агента из раздела «Sale AI-агент»: можно заменить/продлить
+  // пакет, начислить произвольное количество кредитов и снять ручную паузу.
+  if (action === 'sale_agent_manual_grant') {
+    if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+    const agentId = typeof body.agent_id === 'string' ? body.agent_id : ''
+    const packageId = typeof body.package_id === 'string' && body.package_id ? body.package_id : null
+    const addCredits = body.credits === undefined || body.credits === null || body.credits === '' ? 0 : Number(body.credits)
+    const months = body.months === undefined || body.months === null || body.months === '' ? 1 : Number(body.months)
+    const resume = body.resume !== false
+    if (!agentId) return json({ error: 'agent_id is required' }, 400)
+    if (!Number.isInteger(addCredits) || addCredits < 0 || addCredits > 1_000_000_000) {
+      return json({ error: 'credits must be 0..1000000000' }, 400)
+    }
+    if (packageId && (!Number.isInteger(months) || months < 1 || months > 24)) {
+      return json({ error: 'months must be 1..24' }, 400)
+    }
+    const { data: agent } = await db.from('sale_agents').select('id, client_id, project_id, status').eq('id', agentId).maybeSingle()
+    if (!agent) return json({ error: 'agent_not_found' }, 404)
+    const projectId = (agent.project_id as string | null) ?? null
+    if (!projectId) return json({ error: 'project_required' }, 422)
+    const willResume = resume && (agent.status as string) === 'paused'
+    if (!packageId && addCredits === 0 && !willResume) return json({ error: 'nothing_to_apply' }, 400)
+
+    const now = new Date()
+    const { data: periodRows, error: periodsError } = await db
+      .from('package_periods')
+      .select('id, package_id, period_end, credits_limit, credits_used, status, packages!inner(kind)')
+      .eq('project_id', projectId)
+      .in('status', ['active', 'pending_activation'])
+      .eq('packages.kind', 'agent')
+    if (periodsError) return json({ error: 'periods_failed' }, 500)
+    const periods = (periodRows ?? []) as Array<{
+      id: string
+      package_id: string | null
+      period_end: string
+      credits_limit: number | null
+      credits_used: number | null
+      status: string
+    }>
+    const activePeriod = periods
+      .filter((p) => p.status === 'active' && Date.parse(p.period_end) > now.getTime())
+      .sort((a, b) => Date.parse(b.period_end) - Date.parse(a.period_end))[0] ?? null
+    if (!packageId && !activePeriod) return json({ error: 'period_required' }, 422)
+
+    let periodResult: { id: string; period_end: string; credits_limit: number } | null = null
+    if (packageId) {
+      const { data: pkg } = await db.from('packages')
+        .select('id, credits, corrections_limit, features_limit, requests_limit, kind, is_active')
+        .eq('id', packageId).maybeSingle()
+      if (!pkg || !pkg.is_active || pkg.kind !== 'agent') return json({ error: 'package_not_found' }, 422)
+      const pkgCredits = Number(pkg.credits ?? 0)
+      if (activePeriod && activePeriod.package_id === packageId) {
+        const base = Math.max(now.getTime(), Date.parse(activePeriod.period_end))
+        const end = new Date(base)
+        end.setMonth(end.getMonth() + months)
+        const limit = Number(activePeriod.credits_limit ?? 0) + pkgCredits
+        const { error } = await db.from('package_periods')
+          .update({ period_end: end.toISOString(), credits_limit: limit, status: 'active' })
+          .eq('id', activePeriod.id)
+        if (error) return json({ error: 'period_update_failed' }, 500)
+        periodResult = { id: activePeriod.id, period_end: end.toISOString(), credits_limit: limit }
+      } else {
+        const idsToExpire = periods.map((p) => p.id)
+        if (idsToExpire.length) {
+          const { error } = await db.from('package_periods').update({ status: 'expired' }).in('id', idsToExpire)
+          if (error) return json({ error: 'period_expire_failed' }, 500)
+        }
+        const end = new Date(now)
+        end.setMonth(end.getMonth() + months)
+        const { data: created, error } = await db.from('package_periods').insert({
+          project_id: projectId, package_id: packageId, period_start: now.toISOString(), period_end: end.toISOString(),
+          status: 'active', credits_limit: pkgCredits,
+          corrections_limit: pkg.corrections_limit, features_limit: pkg.features_limit, requests_limit: pkg.requests_limit,
+        }).select('id, period_end, credits_limit').single()
+        if (error || !created) return json({ error: 'period_create_failed' }, 500)
+        periodResult = created as { id: string; period_end: string; credits_limit: number }
+        const { error: projectError } = await db.from('client_projects').update({ package_id: packageId }).eq('id', projectId)
+        if (projectError) return json({ error: 'project_update_failed' }, 500)
+      }
+    }
+
+    let topupId: string | null = null
+    if (addCredits > 0) {
+      const { data: topup, error } = await db.from('client_credit_topups')
+        .insert({ client_id: agent.client_id, project_id: projectId, order_id: null, credits: addCredits })
+        .select('id').single()
+      if (error || !topup) return json({ error: 'credits_failed' }, 500)
+      topupId = (topup as { id: string }).id
+    }
+
+    let resumed = false
+    if (willResume) {
+      const { error } = await db.from('sale_agents').update({ status: 'active', paused_reason: null }).eq('id', agentId)
+      if (error) return json({ error: 'resume_failed' }, 500)
+      resumed = true
+    }
+
+    return json({ ok: true, period: periodResult, credits_added: addCredits, topup_id: topupId, resumed })
   }
 
   if (action === 'project_rename') {
