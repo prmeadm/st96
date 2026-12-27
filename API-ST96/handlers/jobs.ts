@@ -97,7 +97,7 @@ async function runTick(token: string, url: string, key: string, mailWorkerUrl?: 
 
 /** Вызов воркера /api/mail (письма клиенту/админам, PDF счётов и актов). Никогда не бросает.
  *  Ждём не дольше 25 с: зависший SMTP не должен держать тик открытым — воркер доработает сам. */
-async function triggerMailWorker(mailWorkerUrl: string | undefined): Promise<string | null> {
+async function triggerMailWorker(mailWorkerUrl: string | undefined): Promise<Record<string, unknown> | string | null> {
   if (!mailWorkerUrl) return null
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<string>((resolve) => {
@@ -108,9 +108,11 @@ async function triggerMailWorker(mailWorkerUrl: string | undefined): Promise<str
       fetch(mailWorkerUrl, {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + (process.env.MAIL_WORKER_SECRET || process.env.CRON_SECRET) },
-      }).then((res) => {
+      }).then(async (res) => {
         if (!res.ok) console.error('mail worker responded', res.status)
-        return res.ok ? 'ok' : 'http_' + res.status
+        // Счётчики воркера (sent/failed/doc_sent/...) — в ответ тика: так видно, что он реально обработал.
+        const body = (await res.json().catch(() => null)) as Record<string, unknown> | null
+        return res.ok ? body ?? 'ok' : 'http_' + res.status
       }),
       timeout,
     ])
