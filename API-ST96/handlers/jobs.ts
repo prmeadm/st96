@@ -24,7 +24,11 @@ export default async function handler(req: Request) {
   // Воркер писем и документов (/api/mail): расписание для него нет, вызываем из каждого тика.
   // Секрет берём тот же, что проверяет сам воркер (MAIL_WORKER_SECRET, иначе CRON_SECRET).
   const mailWorkerSecret = process.env.MAIL_WORKER_SECRET || process.env.CRON_SECRET
-  const mailWorkerUrl = mailWorkerSecret ? new URL('/api/mail', req.url).toString() : undefined
+  // Адрес воркера — только публичный домен, не req.url: за nginx на VPS Host подменяется на закрытый
+  // origin (st96.vercel.app, закрыт Vercel Authentication), и запрос по нему уходит на страницу входа
+  // вместо функции (тику приходит 200 от чужой страницы). Через st96.by nginx добавляет bypass-заголовок.
+  // В preview-сборках воркер не запускаем: их тик никто по расписанию не вызывает.
+  const mailWorkerUrl = mailWorkerSecret && process.env.VERCEL_ENV === 'production' ? 'https://st96.by/api/mail' : undefined
 
   // Работа (рассылка, шаги агента с вызовами модели) может занять больше 25 с, а edge-функция обязана начать ответ раньше:
   // отдаём ответ сразу, пробел в начале JSON допустим, результат дописываем по окончании.
@@ -109,11 +113,10 @@ async function triggerMailWorker(mailWorkerUrl: string | undefined): Promise<Rec
         method: 'POST',
         headers: { Authorization: 'Bearer ' + (process.env.MAIL_WORKER_SECRET || process.env.CRON_SECRET) },
       }).then(async (res) => {
-        if (!res.ok) console.error('mail worker responded', res.status)
-        // Счётчики воркера (sent/failed/doc_sent/...) — в ответ тика: так видно, что он реально обработал.
+        // Ждём именно JSON воркера: страница входа или иная заглушка с кодом 200 — не результат.
         const body = (await res.json().catch(() => null)) as Record<string, unknown> | null
-        if (!body) console.error('mail worker empty response', res.status, mailWorkerUrl)
-        return res.ok ? body ?? 'ok' : 'http_' + res.status
+        if (!res.ok || !body) console.error('mail worker bad response', res.status, !!body)
+        return res.ok && body ? body : 'http_' + res.status
       }),
       timeout,
     ])
