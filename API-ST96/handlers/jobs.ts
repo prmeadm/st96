@@ -112,6 +112,7 @@ async function triggerMailWorker(mailWorkerUrl: string | undefined): Promise<Rec
         if (!res.ok) console.error('mail worker responded', res.status)
         // Счётчики воркера (sent/failed/doc_sent/...) — в ответ тика: так видно, что он реально обработал.
         const body = (await res.json().catch(() => null)) as Record<string, unknown> | null
+        if (!body) console.error('mail worker empty response', res.status, mailWorkerUrl)
         return res.ok ? body ?? 'ok' : 'http_' + res.status
       }),
       timeout,
