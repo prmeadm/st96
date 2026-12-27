@@ -129,6 +129,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     .from('billing_documents')
     .update({ status: 'issued', file_path: path, issued_at: doc.issued_at || new Date().toISOString() })
     .eq('id', doc.id)
+    .neq('status', 'void') // аннулированный документ не «воскрешаем», даже если его аннулировали во время рендера
   const { data: signed } = await db.storage.from(bucket).createSignedUrl(path, 60)
   return send(res, 200, { url: signed?.signedUrl || null, expires_in: 60, number: doc.number })
 }

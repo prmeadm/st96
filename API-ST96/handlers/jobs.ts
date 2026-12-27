@@ -22,7 +22,9 @@ export default async function handler(req: Request) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!token || !url || !key) return new Response('Server not configured', { status: 500 })
   // Воркер писем и документов (/api/mail): расписание для него нет, вызываем из каждого тика.
-  const mailWorkerUrl = process.env.MAIL_WORKER_SECRET ? new URL('/api/mail', req.url).toString() : undefined
+  // Секрет берём тот же, что проверяет сам воркер (MAIL_WORKER_SECRET, иначе CRON_SECRET).
+  const mailWorkerSecret = process.env.MAIL_WORKER_SECRET || process.env.CRON_SECRET
+  const mailWorkerUrl = mailWorkerSecret ? new URL('/api/mail', req.url).toString() : undefined
 
   // Работа (рассылка, шаги агента с вызовами модели) может занять больше 25 с, а edge-функция обязана начать ответ раньше:
   // отдаём ответ сразу, пробел в начале JSON допустим, результат дописываем по окончании.
@@ -93,18 +95,29 @@ async function runTick(token: string, url: string, key: string, mailWorkerUrl?: 
   return { claimed: jobs.length, done, failed, broadcast, agent, reminders, payments, mail: await mailWorker }
 }
 
-/** Вызов воркера /api/mail (письма клиенту/админам, PDF счётов и актов). Никогда не бросает. */
+/** Вызов воркера /api/mail (письма клиенту/админам, PDF счётов и актов). Никогда не бросает.
+ *  Ждём не дольше 25 с: зависший SMTP не должен держать тик открытым — воркер доработает сам. */
 async function triggerMailWorker(mailWorkerUrl: string | undefined): Promise<string | null> {
   if (!mailWorkerUrl) return null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<string>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), 25000)
+  })
   try {
-    const res = await fetch(mailWorkerUrl, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + process.env.MAIL_WORKER_SECRET },
-    })
-    if (!res.ok) console.error('mail worker responded', res.status)
-    return res.ok ? 'ok' : 'http_' + res.status
+    return await Promise.race([
+      fetch(mailWorkerUrl, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + (process.env.MAIL_WORKER_SECRET || process.env.CRON_SECRET) },
+      }).then((res) => {
+        if (!res.ok) console.error('mail worker responded', res.status)
+        return res.ok ? 'ok' : 'http_' + res.status
+      }),
+      timeout,
+    ])
   } catch (e) {
     console.error('mail worker trigger failed', e instanceof Error ? e.message : e)
     return 'failed'
+  } finally {
+    clearTimeout(timer)
   }
 }
