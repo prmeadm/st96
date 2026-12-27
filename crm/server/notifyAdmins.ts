@@ -80,7 +80,7 @@ export async function notifyOrderCreated(db: Db, orderId: string) {
       currency: order.currency || 'BYN',
       payer_type: order.payer_type === 'legal' ? 'Юрлицо' : 'Физлицо',
       next_step: order.payer_type === 'legal'
-        ? 'Выставить/проверить счёт и подтвердить оплату после поступления на расчётный счёт'
+        ? 'Счёт уже сформирован в кабинете клиента. После поступления оплаты на расчётный счёт подтвердите её в «Поддержка → Заказы»'
         : 'Ожидание онлайн-оплаты',
       admin_url: ADMIN + '/support',
     })

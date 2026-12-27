@@ -201,10 +201,11 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     try {
       const { data: docRaw } = await db
         .from('billing_documents')
-        .select('client_id, kind, number, status, amount, currency, order_id, issued_at')
+        .select('id, client_id, kind, number, status, amount, currency, order_id, issued_at')
         .eq('id', d.document_id)
         .maybeSingle()
       const doc = docRaw as {
+        id: string
         client_id: string
         kind: PdfKind
         number: string
@@ -269,6 +270,20 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         expiresAt: order?.expires_at || null,
         language: client.language === 'en' ? 'en' : 'ru',
       })
+      // Сразу сохраняем PDF в хранилище и помечаем документ выставленным:
+      // в кабинете счёт/акт/чек должны стать «Готов», а не висеть «Готовится».
+      try {
+        const path = 'clients/' + doc.client_id + '/' + new Date().getFullYear() + '/' + doc.kind + '-' + doc.id + '.pdf'
+        const { error: uploadError } = await db.storage.from('documents').upload(path, bytes, { contentType: 'application/pdf', upsert: true })
+        if (!uploadError) {
+          await db
+            .from('billing_documents')
+            .update({ status: 'issued', file_path: path, issued_at: doc.issued_at || new Date().toISOString() })
+            .eq('id', doc.id)
+        }
+      } catch {
+        // документ всё равно отправим письмом; PDF можно получить в кабинете
+      }
       await transporter.sendMail({
         from: 'ST96 <' + from + '>',
         to: client.email,
