@@ -201,7 +201,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     try {
       const { data: docRaw } = await db
         .from('billing_documents')
-        .select('id, client_id, kind, number, status, amount, currency, order_id, issued_at')
+        .select('id, client_id, kind, number, status, amount, currency, order_id, issued_at, file_path')
         .eq('id', d.document_id)
         .maybeSingle()
       const doc = docRaw as {
@@ -210,6 +210,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         kind: PdfKind
         number: string
         status: string
+        file_path: string | null
         amount: number
         currency: string
         order_id: string | null
@@ -270,19 +271,33 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         expiresAt: order?.expires_at || null,
         language: client.language === 'en' ? 'en' : 'ru',
       })
-      // Сразу сохраняем PDF в хранилище и помечаем документ выставленным:
-      // в кабинете счёт/акт/чек должны стать «Готов», а не висеть «Готовится».
-      try {
-        const path = 'clients/' + doc.client_id + '/' + new Date().getFullYear() + '/' + doc.kind + '-' + doc.id + '.pdf'
-        const { error: uploadError } = await db.storage.from('documents').upload(path, bytes, { contentType: 'application/pdf', upsert: true })
-        if (!uploadError) {
-          await db
+      // Сохраняем PDF в хранилище и помечаем документ выставленным, чтобы в кабинете он стал
+      // «Готов», а не висел «Готовится». Уже готовый файл не перегенерируем; аннулированный
+      // (void) документ не «воскрешаем». Письмо клиенту от этого сохранения не зависит: при сбое
+      // хранилища оно всё равно уходит, а PDF доступен в кабинете по запросу.
+      let docVoided = false
+      if (!(doc.status === 'issued' && doc.file_path)) {
+        try {
+          const path = 'clients/' + doc.client_id + '/' + new Date().getFullYear() + '/' + doc.kind + '-' + doc.id + '.pdf'
+          const { error: uploadError } = await db.storage.from('documents').upload(path, bytes, { contentType: 'application/pdf', upsert: true })
+          if (uploadError) throw new Error('pdf_upload_failed')
+          const { data: upd, error: updError } = await db
             .from('billing_documents')
             .update({ status: 'issued', file_path: path, issued_at: doc.issued_at || new Date().toISOString() })
             .eq('id', doc.id)
+            .neq('status', 'void')
+            .select('id')
+          if (updError) throw new Error('pdf_meta_update_failed')
+          // 0 строк: документ аннулировали, пока он был в очереди, — письмо по нему не отправляем.
+          if (!upd?.length) docVoided = true
+        } catch (e) {
+          console.error('document pdf save failed', doc.id, e instanceof Error ? e.message : e)
         }
-      } catch {
-        // документ всё равно отправим письмом; PDF можно получить в кабинете
+      }
+      if (docVoided) {
+        await db.from('document_outbox').update({ status: 'failed', last_error: 'document_missing_or_void' }).eq('id', d.id)
+        docFailed += 1
+        continue
       }
       await transporter.sendMail({
         from: 'ST96 <' + from + '>',

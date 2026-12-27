@@ -1664,8 +1664,6 @@ export default async function handler(req: Request) {
         }).select('id').single()
         if (emailRes.error || !emailRes.data) throw new Error('email_failed')
         emailId = (emailRes.data as { id: string }).id
-        // Уведомляем администраторов о новой заявке (email со ссылкой и деталями).
-        await notifyOrderCreated(db, order.id)
 
         if (typeof body.auto_renew === 'boolean' && orderProjectId) {
           const renewRes = await db
@@ -1682,6 +1680,10 @@ export default async function handler(req: Request) {
         await rollback()
         return json({ error: { code: 'order_failed', message: 'Could not complete order, try again' } }, 500)
       }
+
+      // Уведомляем администраторов о новой заявке (email со ссылкой и деталями) — только после
+      // успешного оформления: при откате заказа письмо админам не должно попадать в очередь.
+      await notifyOrderCreated(db, order.id)
 
       return json({ order })
     }

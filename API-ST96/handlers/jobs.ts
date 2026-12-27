@@ -21,6 +21,8 @@ export default async function handler(req: Request) {
   const url = process.env.SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!token || !url || !key) return new Response('Server not configured', { status: 500 })
+  // Воркер писем и документов (/api/mail): расписание для него нет, вызываем из каждого тика.
+  const mailWorkerUrl = process.env.MAIL_WORKER_SECRET ? new URL('/api/mail', req.url).toString() : undefined
 
   // Работа (рассылка, шаги агента с вызовами модели) может занять больше 25 с, а edge-функция обязана начать ответ раньше:
   // отдаём ответ сразу, пробел в начале JSON допустим, результат дописываем по окончании.
@@ -29,7 +31,7 @@ export default async function handler(req: Request) {
     async start(controller) {
       controller.enqueue(enc.encode(' '))
       try {
-        controller.enqueue(enc.encode(JSON.stringify(await runTick(token, url, key))))
+        controller.enqueue(enc.encode(JSON.stringify(await runTick(token, url, key, mailWorkerUrl))))
       } catch (e) {
         console.error('jobs tick failed', e instanceof Error ? e.message : e)
         controller.enqueue(enc.encode(JSON.stringify({ error: 'tick failed' })))
@@ -40,7 +42,10 @@ export default async function handler(req: Request) {
   return new Response(stream, { headers: { 'Content-Type': 'application/json' } })
 }
 
-async function runTick(token: string, url: string, key: string) {
+async function runTick(token: string, url: string, key: string, mailWorkerUrl?: string) {
+  // Воркер писем запускаем в начале тика и не ждём: тики идут строго раз в минуту, поэтому
+  // запуски воркера не накладываются друг на друга, пока он укладывается в минуту.
+  const mailWorker = triggerMailWorker(mailWorkerUrl)
   const repo = supabaseRepo(url, key)
   const env = { repo, out: telegramOut(new Api(token), repo, process.env.TELEGRAM_CHAT_ID ? Number(process.env.TELEGRAM_CHAT_ID) : null) }
   const jobs = await repo.claimJobs(20)
@@ -85,5 +90,21 @@ async function runTick(token: string, url: string, key: string) {
   } catch (e) {
     console.error('payments reconcile failed', e instanceof Error ? e.message : e)
   }
-  return { claimed: jobs.length, done, failed, broadcast, agent, reminders, payments }
+  return { claimed: jobs.length, done, failed, broadcast, agent, reminders, payments, mail: await mailWorker }
+}
+
+/** Вызов воркера /api/mail (письма клиенту/админам, PDF счётов и актов). Никогда не бросает. */
+async function triggerMailWorker(mailWorkerUrl: string | undefined): Promise<string | null> {
+  if (!mailWorkerUrl) return null
+  try {
+    const res = await fetch(mailWorkerUrl, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + process.env.MAIL_WORKER_SECRET },
+    })
+    if (!res.ok) console.error('mail worker responded', res.status)
+    return res.ok ? 'ok' : 'http_' + res.status
+  } catch (e) {
+    console.error('mail worker trigger failed', e instanceof Error ? e.message : e)
+    return 'failed'
+  }
 }
