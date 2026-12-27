@@ -222,6 +222,9 @@ export default async function handler(req: Request) {
     const orderId = typeof body.order_id === 'string' ? body.order_id : ''
     if (!orderId) return json({ error: 'order_id is required' }, 400)
     const adminId = await adminUserId(req, url, key)
+    // Ручное подтверждение всегда идёт от имени администратора: p_admin должен быть задан,
+    // иначе RPC примет вызов за банковский автопуть (со сверкой суммы и запретом юрлиц).
+    if (!adminId) return json({ error: 'Unauthorized' }, 401)
     const fn = action === 'confirm_payment' ? 'cabinet_confirm_payment' : 'cabinet_void_order'
     const { data, error } = await db.rpc(fn, { p_order_id: orderId, p_admin: adminId })
     if (error) return json({ error: 'transaction_failed' }, 500)

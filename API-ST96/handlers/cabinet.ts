@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { readSession } from '../../crm/server/authSession.js'
 import { paymentSummaryByOrder, type PaymentSummary } from '../../crm/server/paymentSummary.js'
+import { confirmOrderPaid } from '../../crm/server/paymentConfirm.js'
 import { notifyOrderCreated } from '../../crm/server/notifyAdmins.js'
 import { buildModules } from '../../crm/server/cabinet/modules.js'
 import { resolveOrderLines, lineDisplayTitle } from '../../crm/server/cabinet/orderLines.js'
@@ -55,27 +56,23 @@ const adminDb = (): Db | null => {
 type AuthUser = { id: string; email?: string; user_metadata?: Record<string, unknown> }
 
 // Страховка от рассинхронизации: банк подтвердил оплату, а заказ остался в pending_payment
-// (например, старый деплой без автоподтверждения или сбой confirmOrderPaid). Кабинет не должен
-// показывать «Ждёт оплаты» и кнопку «Оплатить» у оплаченной заявки — подтягиваем статус заказа.
-async function reconcilePaidOrders<T extends { id: string; status: string }>(
+// или paid (например, старый деплой без автоподтверждения или сбой confirmOrderPaid).
+// Для физлиц повторяем автоподтверждение (выдаём доступ), юрлиц не трогаем — только админ.
+async function reconcilePaidOrders<T extends { id: string; status: string; payer_type?: string }>(
   db: Db,
   rows: T[],
   payments: Map<string, PaymentSummary>,
 ): Promise<void> {
-  const toFix = rows.filter((o) => o.status === 'pending_payment' && payments.get(o.id)?.status === 'paid')
-  if (!toFix.length) return
-  await Promise.all(
-    toFix.map(async (o) => {
-      const paidAt = payments.get(o.id)?.paid_at ?? new Date().toISOString()
-      const { error } = await db
-        .from('orders')
-        .update({ status: 'paid', paid_at: paidAt })
-        .eq('id', o.id)
-        .eq('status', 'pending_payment')
-      // Если параллельный запрос уже перевёл заказ — не перетираем и показываем актуальный статус.
-      if (!error) o.status = 'paid'
-    }),
+  const toFix = rows.filter(
+    (o) => o.payer_type === 'individual' && (o.status === 'pending_payment' || o.status === 'paid') && payments.get(o.id)?.status === 'paid',
   )
+  if (!toFix.length) return
+  for (const o of toFix) {
+    await confirmOrderPaid(db, o.id)
+    // Показываем клиенту актуальный статус после попытки активации.
+    const { data } = await db.from('orders').select('status').eq('id', o.id).maybeSingle()
+    if (data && typeof (data as { status?: string }).status === 'string') o.status = (data as { status: string }).status
+  }
 }
 
 async function getUser(req: Request): Promise<AuthUser | null> {

@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { readSession } from '../../crm/server/authSession.js'
 import { openConfig, sanitizeConfig } from '../../crm/server/paymentSecrets.js'
-import { mapBankStatus, paymentStatus, registerPayment, toMinor, type AcquiringConfig } from '../../crm/server/acquiring.js'
+import { bankPaymentMatches, mapBankStatus, paymentStatus, registerPayment, toMinor, type AcquiringConfig } from '../../crm/server/acquiring.js'
 import { confirmOrderPaid } from '../../crm/server/paymentConfirm.js'
 import { notifyPaymentReceived } from '../../crm/server/notifyAdmins.js'
 import { publicOrigin, publicUrl } from '../../crm/server/publicUrl.js'
@@ -18,15 +18,16 @@ const json = (d: unknown, s = 200) =>
 const MIN_MINOR = 100 // 1.00 BYN — меньше банк не принимает
 const MAX_MINOR = 1_000_000 // 10 000 BYN за один платёж
 
-/** Настройки эквайринга из админки: тестовый конфиг как есть, боевой — расшифровываем. */
-async function acquiringConfig(db: Db, secret: string): Promise<{ cfg: AcquiringConfig; mode: 'test' | 'live' } | null> {
+/** Настройки эквайринга из админки: тестовый конфиг как есть, боевой — расшифровываем.
+ *  forceMode нужен для проверки старого платежа: банк спрашиваем в том контуре, где платёж создан. */
+async function acquiringConfig(db: Db, secret: string, forceMode?: 'test' | 'live'): Promise<{ cfg: AcquiringConfig; mode: 'test' | 'live' } | null> {
   const { data } = await db
     .from('payment_settings')
     .select('mode, test_config, live_config_enc')
     .eq('id', true)
     .maybeSingle()
   if (!data) return null
-  const mode = data.mode === 'live' ? 'live' : 'test'
+  const mode = forceMode ?? (data.mode === 'live' ? 'live' : 'test')
   const raw = mode === 'live' ? await openConfig(data.live_config_enc, secret) : sanitizeConfig(data.test_config)
   if (!raw) return null
   const baseUrl = raw.api_base_url || ''
@@ -78,22 +79,6 @@ export default async function handler(req: Request) {
     const settings = await acquiringConfig(db, secret)
     if (!settings) return json({ error: 'provider_not_configured' }, 503)
 
-    const idem = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.slice(0, 80) : null
-    if (idem) {
-      const { data: existing } = await db
-        .from('payments')
-        .select('id, status, form_url, amount_minor')
-        .eq('idempotency_key', idem)
-        .maybeSingle()
-      if (existing) {
-        // Уже есть готовая ссылка — отдаём её (повторный клик по «Оплатить» не плодит заказы в банке).
-        if (existing.form_url) return json({ id: existing.id, url: existing.form_url, status: existing.status })
-        // Прошлая попытка не дала ссылку (упала/отменена) — освобождаем ключ, чтобы клиент мог повторить.
-        const clearRes = await db.from('payments').update({ idempotency_key: null }).eq('id', existing.id)
-        if (clearRes.error) return json({ error: 'retry_failed', message: 'Не удалось освободить предыдущий платёж, попробуйте ещё раз' }, 500)
-      }
-    }
-
     const orderId = typeof body.orderId === 'string' ? body.orderId : null
     // Заказ должен принадлежать этому клиенту — иначе можно привязать чужой заказ к своему платежу.
     let description = typeof body.description === 'string' ? body.description.slice(0, 200) : 'Оплата услуг ST96'
@@ -108,16 +93,55 @@ export default async function handler(req: Request) {
       // списываются без активации (истёкший заказ RPC не подтвердит).
       if ((order as { status?: string }).status !== 'pending_payment') return json({ error: 'order_not_payable' }, 409)
       // Онлайн-эквайринг — только для физлиц; юрлица платят по счёту на расчётный счёт (подтверждает админ вручную).
-      if ((order as { payer_type?: string }).payer_type === 'legal') return json({ error: 'legal_pays_by_invoice' }, 422)
-      // Сверка суммы: старт оплаты с суммой меньше суммы заказа создал бы «оплату за 1 BYN»
-      // (банк подтвердит платёж, а сверка на подтверждении — уже поздно для UX).
+      if ((order as { payer_type?: string }).payer_type !== 'individual') return json({ error: 'legal_pays_by_invoice' }, 422)
+      // Сумма платежа должна точно совпадать с суммой заказа (не меньше и не больше):
+      // иначе банк подтвердит платёж, который не закроет заказ, либо клиент переплатит.
       const orderMinor = Math.round(Number((order as { amount?: number }).amount ?? 0) * 100)
-      if (!Number.isFinite(orderMinor) || amount < orderMinor) return json({ error: 'amount_below_order', orderAmountMinor: orderMinor }, 400)
+      if (!Number.isFinite(orderMinor) || amount !== orderMinor) {
+        return json({ error: 'amount_mismatch', orderAmountMinor: orderMinor }, 400)
+      }
       // На платёжной странице показываем, за что именно платит клиент (позиции заказа).
       const { data: items } = await db.from('order_items').select('title').eq('order_id', orderId)
       const titles = ((items ?? []) as { title: string | null }[]).map((i) => i.title).filter((t): t is string => !!t).slice(0, 6)
       if (titles.length) {
         description = ('Заказ ' + (order as { number?: string }).number + ': ' + titles.join(', ')).slice(0, 200)
+      }
+    }
+
+    // Ключ идемпотентности храним с префиксом client_id: чужой клиент не может прочитать
+    // или освободить наш платёж, подобрав тот же ключ (раньше ключ был глобальным).
+    const rawIdem = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.slice(0, 80) : null
+    const idem = rawIdem ? clientId + ':' + rawIdem : null
+    if (rawIdem) {
+      type ExistingPayment = { id: string; status: string; form_url: string | null; amount_minor: number; order_id: string | null }
+      let existing: ExistingPayment | null = null
+      // Сначала новый (namespaced) ключ; затем старый ключ без префикса — только своего клиента (совместимость).
+      for (const key of idem ? [idem, rawIdem] : [rawIdem]) {
+        const { data } = await db
+          .from('payments')
+          .select('id, status, form_url, amount_minor, order_id')
+          .eq('client_id', clientId)
+          .eq('idempotency_key', key)
+          .maybeSingle()
+        if (data) { existing = data as ExistingPayment; break }
+      }
+      if (existing) {
+        // Ключ должен соответствовать тому же заказу и сумме — иначе это не повторный клик.
+        if (existing.order_id !== orderId || Number(existing.amount_minor) !== amount) {
+          return json({ error: 'idempotency_conflict' }, 409)
+        }
+        // Уже есть готовая ссылка — отдаём её (повторный клик по «Оплатить» не плодит заказы в банке).
+        // Неудачный/отменённый платёж не переиспользуем: ключ освобождаем и создаём новый.
+        if (existing.form_url && !['failed', 'canceled', 'refunded'].includes(existing.status)) {
+          return json({ id: existing.id, url: existing.form_url, status: existing.status })
+        }
+        // Прошлая попытка не дала ссылку (упала/отменена) — освобождаем ключ, чтобы клиент мог повторить.
+        const clearRes = await db
+          .from('payments')
+          .update({ idempotency_key: null })
+          .eq('id', existing.id)
+          .eq('client_id', clientId)
+        if (clearRes.error) return json({ error: 'retry_failed', message: 'Не удалось освободить предыдущий платёж, попробуйте ещё раз' }, 500)
       }
     }
     const { data: created, error } = await db
@@ -169,7 +193,7 @@ export default async function handler(req: Request) {
     if (!id) return json({ error: 'bad_id' }, 400)
     const { data: row } = await db
       .from('payments')
-      .select('id, status, md_order_id, amount_minor, order_id')
+      .select('id, status, mode, md_order_id, amount_minor, currency, order_id, error_code')
       .eq('id', id)
       .eq('client_id', clientId)
       .maybeSingle()
@@ -177,13 +201,31 @@ export default async function handler(req: Request) {
     if (!row.md_order_id || row.status === 'paid' || row.status === 'failed') {
       return json({ id: row.id, status: row.status, amountMinor: row.amount_minor })
     }
-    const settings = await acquiringConfig(db, secret)
+    // Статус проверяем в том контуре банка, где платёж был создан (mode строки, а не текущий режим).
+    const settings = await acquiringConfig(db, secret, row.mode === 'live' ? 'live' : 'test')
     if (!settings) return json({ error: 'provider_not_configured' }, 503)
     const st = await paymentStatus(settings.cfg, row.md_order_id)
     if (!st.ok) return json({ id: row.id, status: row.status, amountMinor: row.amount_minor })
     const next = mapBankStatus(st.bankStatus)
+    if (next === 'paid' && !bankPaymentMatches(row, st)) {
+      // Банк говорит «оплачено», но сумма/валюта не совпадает с нашим платежом:
+      // не активируем заказ, фиксируем инцидент и уведомляем админов один раз.
+      const mismatch = 'ВНИМАНИЕ: банк подтвердил платёж, но сумма/валюта не совпадает с платежом в кабинете. Автоактивация не выполнена — проверьте платёж в банке вручную.'
+      await db.from('payments').update({
+        bank_status: st.bankStatus,
+        error_code: 'amount_mismatch',
+        error_message: 'bank amount/currency does not match payment',
+        updated_at: new Date().toISOString(),
+      }).eq('id', row.id)
+      if (row.error_code !== 'amount_mismatch') await notifyPaymentReceived(db, row.order_id, mismatch)
+      return json({ id: row.id, status: row.status, amountMinor: Number(row.amount_minor), error: 'bank_amount_mismatch' })
+    }
     const patch: Record<string, unknown> = { status: next, bank_status: st.bankStatus, updated_at: new Date().toISOString() }
-    if (next === 'paid') patch.paid_at = new Date().toISOString()
+    if (next === 'paid') {
+      patch.paid_at = new Date().toISOString()
+      patch.error_code = null
+      patch.error_message = null
+    }
     await db.from('payments').update(patch).eq('id', row.id)
     if (next === 'paid') await confirmOrderPaid(db, row.order_id)
     if (next === 'paid') await notifyPaymentReceived(db, row.order_id)

@@ -2,7 +2,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
 import { openConfig, sanitizeConfig } from '../../crm/server/paymentSecrets.js'
-import { mapBankStatus, paymentStatus, type AcquiringConfig } from '../../crm/server/acquiring.js'
+import { bankPaymentMatches, mapBankStatus, paymentStatus, type AcquiringConfig } from '../../crm/server/acquiring.js'
 import { confirmOrderPaid } from '../../crm/server/paymentConfirm.js'
 import { notifyPaymentReceived } from '../../crm/server/notifyAdmins.js'
 
@@ -42,7 +42,7 @@ export default async function handler(req: Request) {
 
   const { data: row } = await db
     .from('payments')
-    .select('id, status, mode, md_order_id, order_id')
+    .select('id, status, mode, md_order_id, order_id, amount_minor, currency, error_code')
     .eq('md_order_id', mdOrder)
     .maybeSingle()
   if (!row) return ok()
@@ -65,8 +65,25 @@ export default async function handler(req: Request) {
   if (!st.ok) return ok()
   const next = mapBankStatus(st.bankStatus)
   if (next === 'registered') return ok()
+  if (next === 'paid' && !bankPaymentMatches(row, st)) {
+    // Сумма/валюта из банка не совпадает с нашим платежом: не активируем заказ,
+    // фиксируем инцидент и один раз уведомляем админов.
+    const mismatch = 'ВНИМАНИЕ: банк подтвердил платёж, но сумма/валюта не совпадает с платежом в кабинете. Автоактивация не выполнена — проверьте платёж в банке вручную.'
+    await db.from('payments').update({
+      bank_status: st.bankStatus,
+      error_code: 'amount_mismatch',
+      error_message: 'bank amount/currency does not match payment',
+      updated_at: new Date().toISOString(),
+    }).eq('id', row.id)
+    if (row.error_code !== 'amount_mismatch') await notifyPaymentReceived(db, row.order_id, mismatch)
+    return ok()
+  }
   const patch: Record<string, unknown> = { status: next, bank_status: st.bankStatus, updated_at: new Date().toISOString() }
-  if (next === 'paid') patch.paid_at = new Date().toISOString()
+  if (next === 'paid') {
+    patch.paid_at = new Date().toISOString()
+    patch.error_code = null
+    patch.error_message = null
+  }
   await db.from('payments').update(patch).eq('id', row.id)
   if (next === 'paid') await confirmOrderPaid(db, row.order_id)
   if (next === 'paid') await notifyPaymentReceived(db, row.order_id)

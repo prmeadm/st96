@@ -141,9 +141,9 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     ['Создана новая заявка.', 'Клиент: {{client}}', 'Услуга: {{service}}', 'Сумма: {{amount}} {{currency}}', 'Плательщик: {{payer_type}}', 'Дальше: {{next_step}}'],
     'Открыть заявку'),
   staff('admin_payment_received', 'Поступила оплата', 'Админам при поступлении оплаты.',
-    ['order_number', 'client', 'service', 'amount', 'currency', 'paid_at', 'next_step', 'admin_url'],
+    ['order_number', 'client', 'service', 'amount', 'currency', 'paid_at', 'next_step', 'admin_url', 'warning', 'amount_mismatch'],
     'Поступила оплата по заявке {{order_number}} — ST96', 'Поступила оплата',
-    ['Поступила оплата по заявке {{order_number}}.', 'Клиент: {{client}}', 'Услуга: {{service}}', 'Сумма: {{amount}} {{currency}}', 'Время: {{paid_at}}', 'Дальше: {{next_step}}'],
+    ['Поступила оплата по заявке {{order_number}}.', 'Клиент: {{client}}', 'Услуга: {{service}}', 'Сумма: {{amount}} {{currency}}', 'Время: {{paid_at}}', '{{warning}}', '{{amount_mismatch}}', 'Дальше: {{next_step}}'],
     'Открыть оплату'),
 ]
 

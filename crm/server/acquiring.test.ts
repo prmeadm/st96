@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { currencyCode, formatMinor, mapBankStatus, paymentStatus, registerPayment, toMinor } from './acquiring'
+import { bankPaymentMatches, currencyCode, formatMinor, mapBankStatus, paymentStatus, registerPayment, toMinor } from './acquiring'
 
 const cfg = { baseUrl: 'https://bank.example/payment/rest', userName: 'u', password: 'p', mode: 'test' as const }
 
@@ -71,4 +71,17 @@ test('статус платежа и маппинг', async () => {
   assert.equal(mapBankStatus(3), 'failed')
   assert.equal(mapBankStatus(6), 'failed')
   assert.equal(mapBankStatus(4), 'registered')
+})
+
+test('сверка суммы и валюты банка с платежом', () => {
+  const p = { amount_minor: 14990, currency: 'BYN' }
+  assert.equal(bankPaymentMatches(p, { ok: true, amountMinor: 14990, currency: '933' }), true)
+  assert.equal(bankPaymentMatches(p, { ok: true, amountMinor: 14990, currency: 'BYN' }), true)
+  assert.equal(bankPaymentMatches(p, { ok: true, amountMinor: 14990, currency: null }), true)
+  assert.equal(bankPaymentMatches(p, { ok: true, amountMinor: 14991, currency: '933' }), false)
+  assert.equal(bankPaymentMatches(p, { ok: true, amountMinor: 14990, currency: '840' }), false)
+  assert.equal(bankPaymentMatches(p, { ok: true, amountMinor: 14990, currency: 'USD' }), false)
+  assert.equal(bankPaymentMatches(p, { ok: true, amountMinor: null, currency: '933' }), false)
+  assert.equal(bankPaymentMatches(p, { ok: false, amountMinor: 14990, currency: '933' }), false)
+  assert.equal(bankPaymentMatches({ amount_minor: '14990', currency: 'BYN' }, { ok: true, amountMinor: 14990, currency: '933' }), true)
 })

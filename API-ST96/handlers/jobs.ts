@@ -7,6 +7,9 @@ import { tickBroadcasts } from '../../crm/server/broadcasts.js'
 import { tickBookingReminders } from '../../crm/server/booking/notify.js'
 import { agentDeps } from '../../st96_leads_bot/Consalt-agent/deps.js'
 import { tickAgentTasks } from '../../st96_leads_bot/Consalt-agent/engine.js'
+import { createClient } from '@supabase/supabase-js'
+import { dbSchema } from '../../crm/server/env.js'
+import { reconcileIndividualPaidOrders } from '../../crm/server/paymentConfirm.js'
 
 export const config = { runtime: 'edge' }
 
@@ -73,5 +76,14 @@ async function runTick(token: string, url: string, key: string) {
   } catch (e) {
     console.error('agent tick failed', e instanceof Error ? e.message : e)
   }
-  return { claimed: jobs.length, done, failed, broadcast, agent, reminders }
+  // Добор автоподтверждения оплаченных физлиц: если при оплате RPC не прошёл по сети,
+  // заказ остался paid без доступа — повторяем попытку (юрлиц не трогаем).
+  let payments = 0
+  try {
+    const db = createClient(url, key, { db: { schema: dbSchema() }, auth: { persistSession: false, autoRefreshToken: false } })
+    payments = await reconcileIndividualPaidOrders(db)
+  } catch (e) {
+    console.error('payments reconcile failed', e instanceof Error ? e.message : e)
+  }
+  return { claimed: jobs.length, done, failed, broadcast, agent, reminders, payments }
 }

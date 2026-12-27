@@ -71,7 +71,7 @@ const textFor = (template: string, payload: Record<string, unknown>) => {
   }
   if (template === 'staff_invite') return 'Здравствуйте!\n\nВам выдан доступ в админ-панель ST96.\nЛогин: ' + (payload.email || '') + '\nПароль: ' + (payload.password || '') + '\nОткройте: ' + (payload.admin_url || 'https://st96.by/admin') + '\n\nST96'
   if (template === 'admin_order_created') return 'Новая заявка ' + n + '.\nКлиент: ' + (payload.client || '—') + '\nУслуга: ' + (payload.service || '—') + '\nСумма: ' + amount + '\nПлательщик: ' + (payload.payer_type || '') + '\nДальше: ' + (payload.next_step || '') + '\nОткройте: ' + (payload.admin_url || 'https://st96.by/admin/support')
-  if (template === 'admin_payment_received') return 'Поступила оплата по заявке ' + n + '.\nКлиент: ' + (payload.client || '—') + '\nУслуга: ' + (payload.service || '—') + '\nСумма: ' + amount + '\nДальше: ' + (payload.next_step || '') + '\nОткройте: ' + (payload.admin_url || 'https://st96.by/admin/payments')
+  if (template === 'admin_payment_received') return 'Поступила оплата по заявке ' + n + '.\nКлиент: ' + (payload.client || '—') + '\nУслуга: ' + (payload.service || '—') + '\nСумма: ' + amount + '\nДальше: ' + (payload.next_step || '') + (payload.warning ? '\n' + payload.warning : '') + (payload.amount_mismatch ? '\n' + payload.amount_mismatch : '') + '\nОткройте: ' + (payload.admin_url || 'https://st96.by/admin/payments')
   return 'Откройте личный кабинет ST96: /cabinet'
 }
 

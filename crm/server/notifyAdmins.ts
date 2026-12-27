@@ -89,8 +89,9 @@ export async function notifyOrderCreated(db: Db, orderId: string) {
   }
 }
 
-/** Уведомление админам о поступившей оплате (вызывается после подтверждения paid банком). Никогда не бросает. */
-export async function notifyPaymentReceived(db: Db, orderId: string) {
+/** Уведомление админам о поступившей оплате (вызывается после подтверждения paid банком). Никогда не бросает.
+ *  issue — дополнительное предупреждение (например, банк подтвердил платёж с другой суммой/валютой). */
+export async function notifyPaymentReceived(db: Db, orderId: string, issue?: string) {
   try {
     const { order, client, titles } = await facts(db, orderId)
     if (!order) return
@@ -106,9 +107,9 @@ export async function notifyPaymentReceived(db: Db, orderId: string) {
       currency: (paid?.currency || order.currency) || 'BYN',
       paid_at: fmtDateTime(paid?.paid_at),
       next_step: 'Проверить оплату и убедиться, что пакет/кредиты активированы (заявка → Выполнена)',
-      warning: !['pending_payment', 'paid', 'fulfilled'].includes(order.status)
+      warning: issue ?? (!['pending_payment', 'paid', 'fulfilled'].includes(order.status)
         ? 'ВНИМАНИЕ: заказ в статусе «' + order.status + '» — оплата пришла по неактивному заказу (истёк/аннулирован). Решить вручную: возврат средств или перевыпуск заказа.'
-        : undefined,
+        : undefined),
       amount_mismatch: all.length > 0 && paidTotalMinor < Math.round(order.amount * 100)
         ? 'ВНИМАНИЕ: оплачено ' + (paidTotalMinor / 100) + ' из ' + order.amount + '. Автоактивация не выполнена (сверка суммы, миграция 0064).'
         : undefined,

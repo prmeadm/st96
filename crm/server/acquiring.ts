@@ -155,3 +155,21 @@ export function mapBankStatus(bankStatus: number | null): 'registered' | 'paid' 
   if (bankStatus === 3 || bankStatus === 6) return 'failed'
   return 'registered'
 }
+
+/**
+ * Банк подтвердил оплату: сумма и валюта в ответе банка должны совпадать с нашим платежом.
+ * Без этой проверки устаревший/подменённый mdOrder мог бы закрыть заказ другой суммой.
+ */
+export function bankPaymentMatches(
+  payment: { amount_minor: number | string; currency?: string | null },
+  st: Pick<BankStatus, 'ok' | 'amountMinor' | 'currency'>,
+): boolean {
+  if (!st.ok || st.amountMinor === null || !Number.isFinite(st.amountMinor)) return false
+  if (st.amountMinor !== Number(payment.amount_minor)) return false
+  if (st.currency === null || st.currency === undefined || st.currency === '') return true
+  const bankCurrency = /^\d+$/.test(String(st.currency))
+    ? Number(st.currency)
+    : String(st.currency).toUpperCase()
+  const expected = (payment.currency || 'BYN').toUpperCase()
+  return typeof bankCurrency === 'number' ? bankCurrency === currencyCode(expected) : bankCurrency === expected
+}
