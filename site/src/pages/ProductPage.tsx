@@ -171,7 +171,7 @@ export default function ProductPage() {
                 {freePlan ? (
                   <button type="button" onClick={discuss} data-cursor-hover
                     className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-acid-solid px-6 py-3 font-display text-sm font-semibold text-on-solid transition-opacity hover:opacity-90">
-                    {copy.trialCta}
+                    {copy.requestCta}
                     <ArrowUpRight className="h-4 w-4" />
                   </button>
                 ) : (

@@ -25,14 +25,14 @@
 - `tickBroadcasts()` (crm/server/broadcasts.ts:L162)
 - `startBroadcast()` (crm/server/broadcasts.ts:L207)
 - `BroadcastRow` (crm/server/broadcasts.ts:L56)
-- `Segment` (crm/server/broadcasts.ts:L7)
 - `inAudience()` (crm/server/broadcasts.ts:L131)
+- `Segment` (crm/server/broadcasts.ts:L7)
 - `BroadcastsPage()` (crm/admin/pages/BroadcastsPage.tsx:L11)
 - `AudienceClient` (crm/server/broadcasts.ts:L72)
-- `segmentRuleMatches()` (crm/server/broadcasts.ts:L102)
 - `validateBroadcast()` (crm/server/broadcasts.ts:L149)
+- `segmentRuleMatches()` (crm/server/broadcasts.ts:L102)
 - `fromRow()` (crm/admin/pages/BroadcastPage.tsx:L17)
-- `segmentOpLabel()` (crm/server/broadcasts.ts:L54)
+- `BROADCAST_STATUS` (crm/server/broadcasts.ts:L74)
 
 ## От чего зависит (вызовы в другие разделы)
 

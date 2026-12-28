@@ -10,10 +10,10 @@
 | Запись на встречу | Расписание и слоты | 139 | 15 | [`booking.md`](booking.md) |
 | Рассылки | Массовые рассылки по сегментам | 41 | 5 | [`broadcasts.md`](broadcasts.md) |
 | Шаблоны и медиа | Библиотека шаблонов | 33 | 5 | [`templates.md`](templates.md) |
-| Агент, ИИ и аналитика | Задания агента | 160 | 23 | [`agent.md`](agent.md) |
-| Данные и инфраструктура | Доступ к базе | 433 | 75 | [`core.md`](core.md) |
-| Оболочка админки | Каркас /admin: вход | 245 | 29 | [`admin.md`](admin.md) |
-| Сайт st96.by | Публичный сайт | 658 | 150 | [`site.md`](site.md) |
+| Агент, ИИ и аналитика | Задания агента | 167 | 23 | [`agent.md`](agent.md) |
+| Данные и инфраструктура | Доступ к базе | 451 | 80 | [`core.md`](core.md) |
+| Оболочка админки | Каркас /admin: вход | 268 | 31 | [`admin.md`](admin.md) |
+| Сайт st96.by | Публичный сайт | 673 | 151 | [`site.md`](site.md) |
 
 ## Как начать сессию по разделу
 
@@ -31,10 +31,10 @@
 - `docs/cabinet/data-api.md`
 - `docs/PLATFORM.md`
 - `rust/cabinet-rs/src/port.rs`
+- `crm/server/saleAgent/settings.ts`
 - `package.json`
 - `docs/cabinet/screens-flows.md`
 - `docs/CABINET-SPEC.md`
-- `crm/server/saleAgent/settings.ts`
 - `rust/cabinet-rs/src/wire.rs`
 - `docs/CABINET-V2-MODULES.md`
 - `rust/cabinet-rs/index.cjs`
@@ -46,7 +46,7 @@
 - `crm/server/saleAgent/catalog.ts`
 - `HANDOFF.md`
 - `docs/DATABASE.md`
+- `crm/server/saleAgent/chat.ts`
 - `panel/src/main.rs`
 - `docs/payments.md`
-- `crm/server/saleAgent/chat.ts`
 - `rust/pdf-rs/src/js.rs`

@@ -81,7 +81,7 @@ function period(over: Row): Row {
   }
 }
 
-test('проект с поддержкой и пробным агентом даёт два модуля, агент — свой', async () => {
+test('проект с поддержкой и агентом даёт два модуля, агент — свой', async () => {
   const db = fakeDb({
     client_projects: [
       { id: P1, client_id: 'c1', title: 'Карпов', package_id: null, auto_renew: false, status: 'active', settings: null },

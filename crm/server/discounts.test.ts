@@ -32,3 +32,9 @@ test('scope, dates and best-of selection', () => {
   const amount: DiscountRow = { title: 'A', kind: 'amount', value: 70, scope: 'all', is_active: true }
   assert.equal(pickDiscount([pct, amount], { kind: 'package', packageId: 'p1' }, 250, 1, now)?.value, 70)
 })
+
+test('second site discount stacks with promo and annual', () => {
+  assert.equal(discountedAmount(780, 1, { kind: 'percent', value: 27 }, 35), 296.4)
+  assert.equal(discountedAmount(480, 12, { kind: 'percent', value: 27 }, 25), 1612.8)
+  assert.equal(monthlyPrice(780, true, { kind: 'percent', value: 27 }, 35), 140.4)
+})

@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { createClient } from '@supabase/supabase-js'
 import { ensureAgentForOrder } from '../../crm/server/saleAgent/provision.js'
-import { grantAgentTrial, TrialError } from '../../crm/server/saleAgent/trial.js'
 import { dbSchema } from '../../crm/server/env.js'
 import { requireAdmin, json, adminUserId } from '../../crm/server/adminAuth.js'
 import { paymentSummaryByOrder } from '../../crm/server/paymentSummary.js'
@@ -11,7 +10,7 @@ import { agentAnalytics } from '../../crm/server/saleAgent/analytics.js'
 import { getBalance } from '../../crm/server/saleAgent/balance.js'
 import { normalizeLimits } from '../../crm/server/saleAgent/settings.js'
 import { loadDiscounts } from '../../crm/server/discounts.js'
-import { discountedAmount, pickDiscount } from '../../crm/shared/discounts.js'
+import { agentPackagePrice } from '../../crm/server/packagePricing.js'
 
 export const config = { runtime: 'edge' }
 
@@ -244,25 +243,6 @@ export default async function handler(req: Request) {
 
   // Ручное продление пакета Sale AI-агента: создаём заказ и счёт, оплату админ подтверждает
   // обычным «Подтвердить оплату» (cabinet_confirm_payment активирует период и кредиты).
-  // Пробный период Sale AI-агента: 7 дней бесплатно. Заявка «Запросить 7 дней» приходит
-  // менеджеру, а выдаёт он её здесь — одним действием, без заказа и оплаты.
-  if (action === 'grant_trial') {
-    if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
-    const body = (await req.json().catch(() => ({}))) as { client_id?: string; project_id?: string; days?: number }
-    const clientId = typeof body.client_id === 'string' ? body.client_id : ''
-    if (!clientId) return json({ error: 'client_id is required' }, 400)
-    try {
-      const granted = await grantAgentTrial(db, clientId, {
-        projectId: typeof body.project_id === 'string' && body.project_id ? body.project_id : null,
-        days: typeof body.days === 'number' ? body.days : undefined,
-      })
-      return json({ ok: true, ...granted })
-    } catch (e) {
-      if (e instanceof TrialError) return json({ error: e.code }, e.status)
-      throw e
-    }
-  }
-
   if (action === 'renew_agent') {
     if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
     const body = (await req.json().catch(() => ({}))) as { agent_id?: string }
@@ -282,13 +262,12 @@ export default async function handler(req: Request) {
     const existing = await findOpenRenewal(db, agent.client_id as string, projectId)
     if (existing) return json({ ok: true, order: existing, idempotent: true })
     const { data: pkg } = await db.from('packages')
-      .select('id, title, price, currency, period, credits').eq('id', packageId).maybeSingle()
+      .select('id, code, title, price, currency, period, credits').eq('id', packageId).maybeSingle()
     if (!pkg) return json({ error: 'package_not_found' }, 422)
     // order_items.months допускает только 1 или 12 (CHECK 0049_annual_packages)
     const months = pkg.period === 'year' ? 12 : 1
     const basePrice = Number(pkg.price ?? 0)
-    const pkgDiscount = pickDiscount(await loadDiscounts(db), { kind: 'package', packageId: pkg.id }, basePrice, months, Date.now())
-    const amount = discountedAmount(basePrice, months, pkgDiscount)
+    const amount = await agentPackagePrice(db, agent.client_id as string, { id: pkg.id, code: pkg.code as string, price: basePrice }, projectId, months, await loadDiscounts(db), Date.now())
     const currency = (pkg.currency as string | null) ?? 'BYN'
     const { data: inv, error: invErr } = await db.from('invoices').insert({
       client_id: agent.client_id, project_id: projectId, kind: 'period',

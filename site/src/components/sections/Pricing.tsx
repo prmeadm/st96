@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, Check, Coins, Info, MessageCircle, Minus } from 'lucide-react'
 import clsx from 'clsx'
 import type { Service } from '../../../../crm/shared/data/services'
-import { monthlyPrice, type DiscountKind } from '../../../../crm/shared/discounts'
+import { monthlyPrice, secondSitePercent, type DiscountKind } from '../../../../crm/shared/discounts'
 import SectionHeading from '../ui/SectionHeading'
 import { StaggerGroup, StaggerItem } from '../ui/Reveal'
 import MagneticButton from '../ui/MagneticButton'
@@ -38,6 +38,10 @@ const copy = {
     topupExtra: 'сверх месячного лимита тарифа',
     free: 'Бесплатно',
     perMessage: 'за сообщение',
+    save: 'Скидка',
+    addSecondSite: 'Добавить второй сайт',
+    secondSitePrice: 'Второй сайт',
+    creditsPerYear: 'кредитов за год',
     metricsTitle: 'Эффективность',
     metricLabels: {
       speed: 'Скорость ответа',
@@ -72,6 +76,10 @@ const copy = {
     topupExtra: 'on top of your plan allowance',
     free: 'Free',
     perMessage: 'per message',
+    save: 'Save',
+    addSecondSite: 'Add a second website',
+    secondSitePrice: 'Second website',
+    creditsPerYear: 'credits / year',
     metricsTitle: 'Performance',
     metricLabels: {
       speed: 'Response speed',
@@ -92,8 +100,8 @@ export default function Pricing({ service }: { service: Service }) {
   const lang = useLang()
   const navigate = useNavigate()
   const t = copy[lang]
-  const cartHref = (kind: 'package' | 'topup', value: string | number, months = 1) =>
-    localePath(lang, '/cabinet') + '?add=' + kind + ':' + value + (months > 1 ? '&months=' + months : '')
+  const cartHref = (kind: 'package' | 'topup', value: string | number, months = 1, extra = '') =>
+    localePath(lang, '/cabinet') + '?add=' + kind + ':' + value + (months > 1 ? '&months=' + months : '') + extra
   const goCart = (href: string) => (e: React.MouseEvent) => {
     e.preventDefault()
     navigate(href)
@@ -220,7 +228,13 @@ export default function Pricing({ service }: { service: Service }) {
             const featured = Boolean(plan.featured)
             const c = credits[dbCode(plan.key)]
             // Объём — из crm.packages (единый источник), фолбэк на значения services.ts.
-            const volume = (c != null && c > 0 ? c : null) ?? plan.units ?? null
+            const monthlyVolume = (c != null && c > 0 ? c : null) ?? plan.units ?? null
+            // При годовой оплате период 12 месяцев, поэтому и кредитов за период в 12 раз больше.
+            const volume = monthlyVolume != null ? (yearly ? monthlyVolume * 12 : monthlyVolume) : null
+            const volumeNote = yearly ? t.creditsPerYear : plan.unitsNote ?? unitPerMonth
+            const secondPct = secondSitePercent(dbCode(plan.key))
+            const secondPrice = monthlyPrice(base, yearly, planDiscount, secondPct)
+            const secondHref = cartHref('package', dbCode(plan.key), yearly ? 12 : 1, '&second=1')
             // Шапка карточки: два радиальных пятна от акцента услуги, сила и угол
             // зависят от индекса плана — у каждой карточки свой оттенок при одной палитре.
             const band = `radial-gradient(115% 95% at 12% 0%, color-mix(in oklab, ${accent.from} ${40 + ((i % 3) * 5)}%, transparent) 0%, transparent 62%), radial-gradient(70% 60% at 100% 0%, color-mix(in oklab, ${accent.to} ${12 + ((i % 2) * 4)}%, transparent) 0%, transparent 55%)`
@@ -281,6 +295,11 @@ export default function Pricing({ service }: { service: Service }) {
                         </>
                       )}
                     </div>
+                    {hasDisc && (
+                      <div className="mt-1 text-xs font-semibold" style={{ color: accent.solid }}>
+                        {t.save}: −{fmt(base - price)} {t.currency}
+                      </div>
+                    )}
                     <div className="mt-2 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-paper-dim">
                       {yearly && base > 0 && <span>{t.billedYearly}</span>}
                       {hasDisc && planDiscount?.ends_at && (
@@ -299,6 +318,31 @@ export default function Pricing({ service }: { service: Service }) {
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                     </MagneticButton>
 
+                    {secondPct > 0 && (
+                      <>
+                        <MagneticButton
+                          as="a"
+                          href={secondHref}
+                          onClick={goCart(secondHref)}
+                          strength={10}
+                          className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-paper/25 py-3 font-display text-sm font-semibold text-paper transition-colors duration-200 hover:border-acid-solid hover:text-acid-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper active:scale-[0.98]"
+                        >
+                          {t.addSecondSite}
+                          <span className="rounded-full px-1.5 py-0.5 text-[11px] font-bold" style={lime}>
+                            −{secondPct}%
+                          </span>
+                        </MagneticButton>
+                        <p className="mt-2 text-center text-xs text-paper-dim">
+                          {t.secondSitePrice}:{' '}
+                          <span className="font-semibold text-paper">
+                            {fmt(secondPrice)} {t.currency}{t.perMonth}
+                          </span>
+                          {' · '}
+                          {t.save}: −{fmt(base - secondPrice)} {t.currency}
+                        </p>
+                      </>
+                    )}
+
                     {volume != null && (
                       <div className="mt-5 flex items-center gap-2.5">
                         <span
@@ -314,7 +358,7 @@ export default function Pricing({ service }: { service: Service }) {
                         </span>
                         <span className="min-w-0 text-sm leading-snug">
                           <span className="font-semibold tabular-nums">{fmt(volume)}</span>{' '}
-                          <span className="text-paper-dim">{plan.unitsNote ?? unitPerMonth}</span>
+                          <span className="text-paper-dim">{volumeNote}</span>
                         </span>
                       </div>
                     )}

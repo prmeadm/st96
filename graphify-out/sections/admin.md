@@ -2,7 +2,7 @@
 
 Каркас /admin: вход, навигация, общие UI-компоненты, стили, уведомление о новой версии.
 
-Граф раздела: `graphify-out/sections/admin/graph.json` (245 узлов, 475 внутренних связей).
+Граф раздела: `graphify-out/sections/admin/graph.json` (268 узлов, 533 внутренних связей).
 
 ## С чего начать сессию
 
@@ -16,53 +16,55 @@
 - `crm/admin/supabase.ts` — 39 узл.
 - `crm/admin/pages/support/SupportPage.tsx` — 28 узл.
 - `crm/admin/pages/SaleAgentModal.tsx` — 21 узл.
+- `crm/admin/pages/MarketingPage.tsx` — 16 узл.
 - `crm/admin/pages/CatalogPage.tsx` — 14 узл.
 - `crm/admin/pages/CrmAutomation.tsx` — 13 узл.
 - `crm/admin/types.ts` — 12 узл.
 - `crm/admin/pages/support/shared.ts` — 11 узл.
-- `crm/admin/pages/Kanban.tsx` — 9 узл.
 - `crm/admin/pages/SaleAgentPage.tsx` — 9 узл.
-- `crm/admin/pages/PaymentPage.tsx` — 8 узл.
+- `crm/admin/pages/Kanban.tsx` — 9 узл.
 - `crm/admin/auth.tsx` — 8 узл.
-- `crm/admin/ui/SegmentBuilder.tsx` — 7 узл.
+- `crm/admin/pages/PaymentPage.tsx` — 8 узл.
+- `crm/admin/pages/SaleAgentManualModal.tsx` — 7 узл.
 - `crm/admin/ui/NotificationsBell.tsx` — 7 узл.
+- `crm/admin/ui/SegmentBuilder.tsx` — 7 узл.
 - `crm/admin/ui/QuickNav.tsx` — 6 узл.
 - `crm/admin/ui/Seg.tsx` — 6 узл.
+- `crm/admin/AdminApp.tsx` — 5 узл.
 - `crm/admin/pages/StaffPage.tsx` — 5 узл.
 - `crm/admin/pages/FilterBar.tsx` — 5 узл.
-- `crm/admin/AdminApp.tsx` — 5 узл.
-- `crm/admin/pages/MessagingPage.tsx` — 4 узл.
 - `crm/admin/pages/CrmPage.tsx` — 4 узл.
 - `crm/admin/pages/EmailsPage.tsx` — 4 узл.
 - `crm/admin/ui/Icon.tsx` — 4 узл.
-- `crm/admin/ui/SaveButton.tsx` — 3 узл.
+- `crm/admin/pages/MessagingPage.tsx` — 4 узл.
 - `crm/admin/highlight.tsx` — 3 узл.
 - `crm/admin/index.html` — 3 узл.
+- `crm/admin/ui/SaveButton.tsx` — 3 узл.
+- `crm/admin/ui/BackLink.tsx` — 2 узл.
 - `crm/admin/api.ts` — 2 узл.
 - `crm/admin/ui/RowActions.tsx` — 2 узл.
-- `crm/admin/ui/BackLink.tsx` — 2 узл.
 - `crm/admin/main.tsx` — 1 узл.
 
 ## Главные узлы (больше всего связей)
 
-- `Icon()` (crm/admin/ui/Icon.tsx:L51)
+- `Icon()` (crm/admin/ui/Icon.tsx:L52)
 - `fmtDate()` (crm/admin/types.ts:L77)
 - `Query` (crm/admin/supabase.ts:L7)
 - `supabase` (crm/admin/supabase.ts:L71)
 - `callApi()` (crm/admin/api.ts:L2)
+- `Shell()` (crm/admin/AdminApp.tsx:L51)
 - `.push()` (crm/admin/supabase.ts:L12)
-- `Shell()` (crm/admin/AdminApp.tsx:L50)
 - `SupportPage()` (crm/admin/pages/support/SupportPage.tsx:L826)
+- `SaleAgentPage()` (crm/admin/pages/SaleAgentPage.tsx:L56)
 - `RowActions()` (crm/admin/ui/RowActions.tsx:L5)
 - `clientTitle()` (crm/admin/types.ts:L80)
-- `SaleAgentPage()` (crm/admin/pages/SaleAgentPage.tsx:L55)
-- `Kanban()` (crm/admin/pages/Kanban.tsx:L45)
+- `BackLink()` (crm/admin/ui/BackLink.tsx:L6)
 
 ## От чего зависит (вызовы в другие разделы)
 
 - **Заявки и клиенты** (31): `ClientPage()`, `ClientPage.tsx`, `ClientsPage()`, `ClientsPage.tsx`, `Cond`, `CondValue`
+- **Агент, ИИ и аналитика** (26): `AUTO_MODEL`, `AgentPage()`, `AgentPage.tsx`, `AnalyticsPage()`, `AnalyticsPage.tsx`, `CLIENT_MODEL`
 - **Рассылки** (15): `BroadcastPage()`, `BroadcastPage.tsx`, `BroadcastsPage()`, `BroadcastsPage.tsx`, `SEGMENT_FIELDS`, `SEGMENT_OPS`
-- **Агент, ИИ и аналитика** (15): `AgentPage()`, `AgentPage.tsx`, `AnalyticsPage()`, `AnalyticsPage.tsx`, `DEFAULT_PRICES`, `PRICE_SETTING`
 - **Воронки** (6): `FunnelPage()`, `FunnelPage.tsx`, `FunnelsHubPage()`, `FunnelsHubPage.tsx`
 - **Шаблоны и медиа** (3): `MediaField()`, `MediaField.tsx`
 - **Запись на встречу** (3): `BookingPage()`, `BookingPage.tsx`

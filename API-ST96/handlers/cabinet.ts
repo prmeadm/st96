@@ -14,6 +14,7 @@ import { renderDocumentText, type DocFacts, type DocKind } from '../../crm/share
 import { OFFER_VERSION } from '../../crm/shared/offer.js'
 import { loadDiscounts } from '../../crm/server/discounts.js'
 import { discountedAmount, pickDiscount, type ActiveDiscount } from '../../crm/shared/discounts.js'
+import { agentPackagePrice } from '../../crm/server/packagePricing.js'
 import {
   CabinetError,
   listProductsResponse,
@@ -637,11 +638,10 @@ async function syncCartPrices(db: Db, clientId: string): Promise<CartView> {
   for (const item of view.items) {
     let expected = item.unit_price
     if (item.kind === 'package' && item.package_id) {
-      const { data: pkg } = await db.from('packages').select('price').eq('id', item.package_id).maybeSingle()
-      const price = Number((pkg as { price?: number | null } | null)?.price)
+      const { data: pkg } = await db.from('packages').select('price, code').eq('id', item.package_id).maybeSingle()
+      const price = Number((pkg as { price?: number | null; code?: string } | null)?.price)
       if (Number.isFinite(price)) {
-        const d = pickDiscount(discounts, { kind: 'package', packageId: item.package_id }, price, item.months, now)
-        expected = packageAmount(price, item.months, d)
+        expected = await agentPackagePrice(db, clientId, { id: item.package_id, code: (pkg as { code?: string } | null)?.code ?? '', price }, item.project_id, item.months, discounts, now)
       }
     } else if (item.kind === 'topup' && item.credits) {
       expected = Math.round(Number(item.credits) * rate * 100) / 100
@@ -658,11 +658,6 @@ async function syncCartPrices(db: Db, clientId: string): Promise<CartView> {
     }
   }
   return cartView(db, clientId)
-}
-
-/** Цена пакета за период: месяц — как в crm.packages, год — 12 месяцев со скидкой 20%; скидки применяются сверху. */
-function packageAmount(monthly: number, months: number, discount: ActiveDiscount | null = null): number {
-  return discountedAmount(monthly, months, discount)
 }
 
 /** Цена услуги/товара каталога с учётом скидки. */
@@ -1265,7 +1260,7 @@ export default async function handler(req: Request) {
           .select('id, code, title, credits, price, currency, is_active')
           .eq('code', code)
           .maybeSingle()
-        const p = pkg as { id: string; title: string; price: number | null; currency: string; is_active: boolean } | null
+        const p = pkg as { id: string; code: string; title: string; price: number | null; currency: string; is_active: boolean } | null
         if (!p || !p.is_active) return json({ error: { code: 'not_found', message: 'Package not found' } }, 404)
         if (p.price == null) return json({ error: { code: 'price_missing', message: 'Package has no price' } }, 409)
         if ((await clientHasProjects(db, clientId)) && !projectId) {
@@ -1281,8 +1276,7 @@ export default async function handler(req: Request) {
           : await pkgBase.is('project_id', null).maybeSingle()
         const pkgTitle = months === 12 ? p.title + ' · год' : p.title
         const basePrice = Number(p.price)
-        const pkgDiscount = pickDiscount(await loadDiscounts(db), { kind: 'package', packageId: p.id }, basePrice, months, Date.now())
-        const pkgPrice = packageAmount(basePrice, months, pkgDiscount)
+        const pkgPrice = await agentPackagePrice(db, clientId, { id: p.id, code: p.code, price: basePrice }, projectId, months, await loadDiscounts(db), Date.now())
         if (existingPkg) {
           await db.from('cart_items').update({ title: pkgTitle, unit_price: pkgPrice }).eq('id', (existingPkg as { id: string }).id)
           return json(await cartView(db, clientId))
@@ -1429,11 +1423,10 @@ export default async function handler(req: Request) {
       for (const item of cart.items) {
         let expected = item.unit_price
         if (item.kind === 'package' && item.package_id) {
-          const { data: pkg } = await db.from('packages').select('price').eq('id', item.package_id).maybeSingle()
-          const price = Number((pkg as { price?: number | null } | null)?.price)
+          const { data: pkg } = await db.from('packages').select('price, code').eq('id', item.package_id).maybeSingle()
+          const price = Number((pkg as { price?: number | null; code?: string } | null)?.price)
           if (Number.isFinite(price)) {
-            const d = pickDiscount(discounts, { kind: 'package', packageId: item.package_id }, price, item.months, nowMs)
-            const next = packageAmount(price, item.months, d)
+            const next = await agentPackagePrice(db, profile.client_id, { id: item.package_id, code: (pkg as { code?: string } | null)?.code ?? '', price }, item.project_id, item.months, discounts, nowMs)
             if (next !== item.unit_price) expected = next
           }
         } else if (item.kind === 'topup' && item.credits) {

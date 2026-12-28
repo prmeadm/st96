@@ -61,7 +61,7 @@ export type PricingPlan = {
   featured?: boolean
   /** объём включённых единиц тарифа (кредитов/мес у Sale AI-агента); у «Поддержки» объём берётся из crm.packages.credits */
   units?: number
-  /** подпись периода объёма вместо «/мес»: у триала Sale AI-агента — «кредитов на 7 дней» */
+  /** подпись периода объёма вместо «/мес» (если у пакета особый период) */
   unitsNote?: string
   /** Мини-график «Эффективность» в карточке тарифа (Sale AI-агент): ключ критерия + индекс 0–100, растёт от младших пакетов к старшим */
   metrics?: { key: string; value: number }[]
@@ -697,10 +697,9 @@ export const services: Service[] = [
         {
           key: 'agent-start',
           name: 'Старт',
-          tagline: 'Чтобы попробовать на своём сайте',
-          price: 0,
-          units: 100,
-          unitsNote: 'кредитов на 7 дней',
+          tagline: 'Для первого запуска на сайте',
+          price: 100,
+          units: 333,
           metrics: [
             { key: 'speed', value: 35 },
             { key: 'accuracy', value: 40 },
@@ -720,8 +719,8 @@ export const services: Service[] = [
           key: 'agent-basic',
           name: 'Базовый',
           tagline: 'Для небольшого магазина',
-          price: 250,
-          units: 1000,
+          price: 245,
+          units: 817,
           metrics: [
             { key: 'speed', value: 55 },
             { key: 'accuracy', value: 58 },
@@ -742,16 +741,17 @@ export const services: Service[] = [
           key: 'agent-professional',
           name: 'Профессиональный',
           tagline: 'Для растущего бизнеса',
-          price: 690,
+          price: 480,
           featured: true,
-          units: 3000,
+          units: 1600,
           metrics: [
             { key: 'speed', value: 75 },
             { key: 'accuracy', value: 78 },
             { key: 'power', value: 70 },
           ],
           features: [
-            { label: 'Сайты', value: '3' },
+            { label: 'Сайты', value: '1' },
+            { label: 'Второй сайт', value: '−35%' },
             { label: 'Сценарии', value: 'Все + upsell, корзина' },
             { label: 'Интеграции', value: '+ API/БД' },
             { label: 'Выбор AI-модели', value: 'Включён — модели уровня Claude Sonnet 5.5 и аналогичные' },
@@ -764,16 +764,17 @@ export const services: Service[] = [
         {
           key: 'agent-business',
           name: 'Бизнес',
-          tagline: 'Для сетей сайтов и white-label',
-          price: 1290,
-          units: 6000,
+          tagline: 'Для нескольких направлений и white-label',
+          price: 780,
+          units: 2600,
           metrics: [
             { key: 'speed', value: 90 },
             { key: 'accuracy', value: 92 },
             { key: 'power', value: 95 },
           ],
           features: [
-            { label: 'Сайты', value: '10' },
+            { label: 'Сайты', value: '1' },
+            { label: 'Второй сайт', value: '−25%' },
             { label: 'Сценарии', value: 'Все + кастомные' },
             { label: 'Интеграции', value: '+ плагин, CRM' },
             { label: 'Выбор AI-модели', value: 'Включён — модели уровня Claude Sonnet 5.5 / Opus 5.5 и аналогичные' },

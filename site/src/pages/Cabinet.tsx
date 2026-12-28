@@ -568,11 +568,22 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
         addRef.current = true
         const [kind, value] = add.split(':')
         const months = Number(params.get('months')) === 12 ? 12 : 1
+        const second = params.get('second') === '1'
         window.history.replaceState({}, '', window.location.pathname)
         if (kind === 'service' && value) {
           await api('cart_add', {
             method: 'POST',
             body: JSON.stringify({ kind: 'service', slug: value, title: params.get('title') || undefined }),
+          })
+        } else if (kind === 'package' && value && second) {
+          // «Добавить второй сайт»: заводим отдельный проект — агент и так один на проект.
+          const created = await api<{ project: { id: string } }>('project_add', {
+            method: 'POST',
+            body: JSON.stringify({ title: (lang === 'en' ? 'Website ' : 'Сайт ') + (sum.projects.length + 1) }),
+          })
+          await api('cart_add', {
+            method: 'POST',
+            body: JSON.stringify({ kind: 'package', package_code: value, project_id: created.project.id, months }),
           })
         } else if (sum.projects.length > 1) {
           if (kind === 'package' || kind === 'topup') setPendingAdd({ kind, value, months })
