@@ -381,6 +381,7 @@ async function summary(db: Db, profile: CabinetProfile): Promise<CabinetSummary>
         .select('project_id, package_id, period_end, credits_limit, credits_used')
         .in('project_id', projects.map((p) => p.id))
         .eq('status', 'active')
+        .order('period_end', { ascending: false, nullsFirst: false })
     : { data: [] as PeriodRow[] }
   const periods = (periodsRaw ?? []) as PeriodRow[]
   const periodByProject = new Map<string, PeriodRow>()
@@ -1001,7 +1002,7 @@ export default async function handler(req: Request) {
       const projects = (rows ?? []) as { id: string; title: string | null; domain: string | null; platform: string | null; public_url: string | null; status: string; package_id: string | null; auto_renew: boolean; created_at: string }[]
       const projectIds = projects.map((p) => p.id)
       const { data: periods } = projectIds.length
-        ? await db.from('package_periods').select('project_id, period_end, credits_limit, credits_used, status, package_id').in('project_id', projectIds).eq('status', 'active')
+        ? await db.from('package_periods').select('project_id, period_end, credits_limit, credits_used, status, package_id').in('project_id', projectIds).eq('status', 'active').order('period_end', { ascending: false, nullsFirst: false })
         : { data: [] as { project_id: string; period_end: string; credits_limit: number | null; credits_used: number | null; status: string; package_id: string | null }[] }
       const periodRows = (periods ?? []) as { project_id: string; period_end: string; credits_limit: number | null; credits_used: number | null; status: string; package_id: string | null }[]
       const packageIds = Array.from(new Set([...projects.map((p) => p.package_id), ...periodRows.map((p) => p.package_id)].filter((id): id is string => !!id)))

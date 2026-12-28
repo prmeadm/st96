@@ -1282,7 +1282,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                   // показываем пакет с самым поздним активным периодом, а не первый попавшийся.
                   const p = [...summary.projects]
                     .filter((x) => x.package_title)
-                    .sort((a, b) => Date.parse(b.period_end ?? '') - Date.parse(a.period_end ?? ''))[0]
+                    .sort((a, b) => (Date.parse(b.period_end ?? '') || -Infinity) - (Date.parse(a.period_end ?? '') || -Infinity))[0]
                   const en = p && lang === 'en' ? p.package_title_en : null
                   return en || localizeTitle(p?.package_title, lang) || t.noPackage
                 })()}
