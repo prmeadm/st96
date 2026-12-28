@@ -22,6 +22,26 @@ test('общий срок обращений к модели: зависший �
   }
 })
 
+test('зависшая первая модель не съедает весь срок: запасная успевает ответить', async () => {
+  const real = globalThis.fetch
+  const seen: string[] = []
+  globalThis.fetch = ((_: unknown, init?: RequestInit) => {
+    const model = String((JSON.parse(String(init?.body ?? '{}')) as { model?: string }).model ?? '')
+    seen.push(model)
+    if (model === 'a') return new Promise((_res, rej) => init?.signal?.addEventListener('abort', () => rej(new Error('aborted'))))
+    return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+  }) as typeof fetch
+  try {
+    const llm = openAiCompatible({ apiKey: 'k', models: ['a', 'b'], deadlineMs: 2500 })
+    const t0 = Date.now()
+    assert.equal(await llm({ system: 's', user: 'u' }), 'ok')
+    assert.deepEqual(seen, ['a', 'b'], 'после таймаута первой модели пробуется вторая')
+    assert.ok(Date.now() - t0 < 2300, 'укладывается в общий срок')
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
 test('ответ с content: null и текстом в reasoning_content не теряется (OpenCode Go)', async () => {
   const real = globalThis.fetch
   globalThis.fetch = (async () =>

@@ -32,22 +32,33 @@ export function openAiCompatible(cfg: { apiKey: string; baseUrl?: string; model?
   const deadline = cfg.deadlineMs ? Date.now() + cfg.deadlineMs : null
   const base = (cfg.baseUrl || DEFAULT_BASE_URL).replace(/\/$/, '')
   const models = cfg.models?.length ? cfg.models : cfg.model ? [cfg.model] : DEFAULT_MODELS
-  const call = (model: string, system: string, user: string) => {
-    const left = deadline ? deadline - Date.now() : 25_000
-    if (left < 1500) return Promise.resolve({ ok: false, status: 0, text: async () => `весь лимит времени исчерпан предыдущими попытками (осталось ${Math.round(left)} мс)` } as Response)
-    return fetch(`${base}/chat/completions`, {
+  // Срок на попытку: одна зависшая модель не должна съедать весь общий лимит,
+  // иначе запасные модели не успевают попробоваться (28.12: Gemini Flash висел 20 с, остальным осталось 0).
+  const attemptBudget = (left: number, remaining: number): number => {
+    if (remaining <= 1) return Math.min(25_000, left)
+    const room = left - 1500 * (remaining - 1)
+    return Math.max(1000, Math.min(10_000, room > 0 ? room : left))
+  }
+  const call = (model: string, system: string, user: string, attemptMs: number) =>
+    fetch(`${base}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
       body: JSON.stringify({ model, temperature: 0.3, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
-      signal: AbortSignal.timeout(Math.min(25_000, left)),
+      signal: AbortSignal.timeout(Math.min(25_000, attemptMs)),
     }).catch((e: unknown) => ({ ok: false, status: 0, text: async () => (e instanceof Error ? e.message : String(e)) }) as Response)
-  }
 
   return async ({ system, user, feature }) => {
     let lastErr = ''
     const attempts: string[] = []
-    for (const model of models) {
-      const r = await call(model, system, user)
+    for (let i = 0; i < models.length; i++) {
+      const model = models[i]
+      const left = deadline ? deadline - Date.now() : 25_000
+      if (deadline && left < 1000) {
+        lastErr = `${model}: весь лимит времени исчерпан предыдущими попытками (осталось ${Math.round(left)} мс)`
+        attempts.push(lastErr)
+        continue
+      }
+      const r = await call(model, system, user, deadline ? attemptBudget(left, models.length - i) : 25_000)
       if (r.ok) {
         const data = (await r.json()) as { choices?: { message?: { content?: string; reasoning_content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } }
         // OpenCode Go может вернуть content: null и текст в reasoning_content — берём его как ответ.
