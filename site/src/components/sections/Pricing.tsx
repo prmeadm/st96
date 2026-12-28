@@ -43,6 +43,7 @@ const copy = {
     secondSitePrice: 'Второй сайт',
     creditsPerYear: 'кредитов за год',
     metricsTitle: 'Эффективность',
+    featureHint: 'Пояснение',
     metricLabels: {
       speed: 'Скорость ответа',
       accuracy: 'Точность ответов',
@@ -81,6 +82,7 @@ const copy = {
     secondSitePrice: 'Second website',
     creditsPerYear: 'credits / year',
     metricsTitle: 'Performance',
+    featureHint: 'Details',
     metricLabels: {
       speed: 'Response speed',
       accuracy: 'Answer accuracy',
@@ -408,10 +410,15 @@ export default function Pricing({ service }: { service: Service }) {
 
                     <ul className="mt-5 flex-1 space-y-2.5 border-t border-ink-line pt-5">
                       {plan.features.map((f) => {
-                        const excluded = f.value === '—' || /^Не /.test(f.value)
-                        const accented = f.value === '∞'
+                        const excluded =
+                          f.included !== undefined
+                            ? !f.included
+                            : f.value === '—' || /^Не /.test(f.value ?? '')
+                        // Пояснение (hint) живёт только в плашке при наведении — без дубля «Включено / Не включено» в строке.
+                        const value = !f.hint && f.value && f.value !== '—' && !/^(Не )?Включ/.test(f.value) ? f.value : null
+                        const accented = value === '∞'
                         return (
-                          <li key={f.label} className="flex items-start gap-2.5 text-sm leading-snug">
+                          <li key={f.label} className="group relative flex items-start gap-2.5 text-sm leading-snug">
                             <span
                               className={clsx(
                                 'mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full',
@@ -428,18 +435,36 @@ export default function Pricing({ service }: { service: Service }) {
                             </span>
                             <span className="min-w-0">
                               <span className={excluded ? 'text-paper-dim' : 'text-paper-dim'}>{f.label}</span>
-                              {f.value !== '—' && (
+                              {value && (
                                 <>
                                   <span className="mx-1.5 text-paper-dim/40" aria-hidden="true">·</span>
                                   <span
                                     className={clsx('font-semibold', excluded ? 'text-paper-dim' : 'text-paper')}
                                     style={accented ? { color: accent.btn } : undefined}
                                   >
-                                    {f.value}
+                                    {value}
                                   </span>
                                 </>
                               )}
+                              {f.hint && (
+                                <button
+                                  type="button"
+                                  className="ml-1 inline-flex translate-y-px cursor-help items-center rounded-full text-paper-dim/70 transition-colors hover:text-paper focus-visible:text-paper focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-paper-dim"
+                                  aria-label={`${t.featureHint}: ${f.label}`}
+                                >
+                                  <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              )}
                             </span>
+                            {f.hint && (
+                              <span
+                                role="tooltip"
+                                style={{ maxWidth: 'min(260px, 100%)' }}
+                                className="pointer-events-none invisible absolute bottom-full left-0 z-20 mb-2 w-max rounded-xl border border-paper-dim/20 bg-ink px-3 py-2 text-xs leading-snug font-medium text-paper opacity-0 shadow-lg transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+                              >
+                                {f.hint}
+                              </span>
+                            )}
                           </li>
                         )
                       })}

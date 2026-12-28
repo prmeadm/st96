@@ -48,7 +48,12 @@ export type ModelId = 'deepseek' | 'chatgpt' | 'claude'
 
 export type PricingFeature = {
   label: string
-  value: string
+  /** Короткое значение (число, «−25%» и т.п.). Для булевых признаков не задаётся. */
+  value?: string
+  /** true — входит в тариф (галочка), false — не входит (прочерк); не задано — по value. */
+  included?: boolean
+  /** Пояснение к пункту: показывается во всплывающей плашке при наведении вместо значения. */
+  hint?: string
 }
 
 export type PricingPlan = {
@@ -706,13 +711,13 @@ export const services: Service[] = [
             { key: 'power', value: 20 },
           ],
           features: [
-            { label: 'Сайты', value: '1' },
-            { label: 'Сценарии', value: 'Подбор + FAQ' },
-            { label: 'Интеграции', value: 'Парсинг сайта' },
-            { label: 'Выбор AI-модели', value: 'Не включён' },
-            { label: 'Поддержка', value: 'Не включена' },
-            { label: 'Индивидуальная настройка', value: 'Не включена' },
-            { label: 'Управление голосом', value: 'Не включено' },
+            { label: 'Сайты', included: true, hint: 'Количество сайтов: 1' },
+            { label: 'Сценарии', included: true, hint: 'Подбор товаров и ответы на частые вопросы' },
+            { label: 'Интеграции', included: true, hint: 'Парсинг сайта' },
+            { label: 'Выбор AI-модели', included: false, hint: 'Доступен на тарифах «Профессиональный» и «Бизнес»' },
+            { label: 'Поддержка', included: false, hint: 'Доступна на тарифах «Базовый», «Профессиональный» и «Бизнес»' },
+            { label: 'Индивидуальная настройка', included: false, hint: 'Доступна на тарифах «Профессиональный» и «Бизнес»' },
+            { label: 'Управление голосом', included: false, hint: 'Доступно на тарифах «Профессиональный» и «Бизнес»' },
           ],
         },
         {
@@ -727,14 +732,14 @@ export const services: Service[] = [
             { key: 'power', value: 40 },
           ],
           features: [
-            { label: 'Сайты', value: '1' },
-            { label: 'Сценарии', value: '+ квиз, лидоген' },
-            { label: 'Интеграции', value: 'Парсинг + фиды' },
-            { label: 'Выбор AI-модели', value: 'Не включён' },
-            { label: 'Поддержка', value: 'Базовая, тикет' },
-            { label: 'Индивидуальная настройка', value: 'Не включена' },
-            { label: 'Распознавание изображений', value: 'Не включено' },
-            { label: 'Управление голосом', value: 'Не включено' },
+            { label: 'Сайты', included: true, hint: 'Количество сайтов: 1' },
+            { label: 'Сценарии', included: true, hint: 'Подбор, FAQ, квиз и лидогенерация' },
+            { label: 'Интеграции', included: true, hint: 'Парсинг сайта и фиды' },
+            { label: 'Выбор AI-модели', included: false, hint: 'Доступен на тарифах «Профессиональный» и «Бизнес»' },
+            { label: 'Поддержка', included: true, hint: 'Базовая поддержка в формате тикетов' },
+            { label: 'Индивидуальная настройка', included: false, hint: 'Доступна на тарифах «Профессиональный» и «Бизнес»' },
+            { label: 'Распознавание изображений', included: false, hint: 'Понимание изображений и скриншотов в диалоге' },
+            { label: 'Управление голосом', included: false, hint: 'Доступно на тарифах «Профессиональный» и «Бизнес»' },
           ],
         },
         {
@@ -750,15 +755,15 @@ export const services: Service[] = [
             { key: 'power', value: 70 },
           ],
           features: [
-            { label: 'Сайты', value: '1' },
-            { label: 'Второй сайт', value: '−25%' },
-            { label: 'Сценарии', value: 'Все + upsell, корзина' },
-            { label: 'Интеграции', value: '+ API/БД' },
-            { label: 'Выбор AI-модели', value: 'Включён — модели уровня Claude Sonnet 5.5 и аналогичные' },
-            { label: 'Поддержка', value: 'Выделенная линия' },
-            { label: 'Индивидуальная настройка', value: 'Включена' },
-            { label: 'Управление голосом', value: 'Включено' },
-            { label: 'Дополнительно', value: 'A/B, приоритет' },
+            { label: 'Сайты', included: true, hint: 'Количество сайтов: 1' },
+            { label: 'Второй сайт', included: true, hint: 'Скидка на подключение второго агента — 25%' },
+            { label: 'Сценарии', included: true, hint: 'Все сценарии, включая upsell и корзину' },
+            { label: 'Интеграции', included: true, hint: 'API и база данных' },
+            { label: 'Выбор AI-модели', included: true, hint: 'Модели уровня Claude Sonnet 5.5 и аналогичные' },
+            { label: 'Поддержка', included: true, hint: 'Выделенная линия поддержки' },
+            { label: 'Индивидуальная настройка', included: true, hint: 'Настройка агента под ваш бренд и задачи' },
+            { label: 'Управление голосом', included: true, hint: 'Голосовой ввод и озвучивание ответов агента' },
+            { label: 'Дополнительно', included: true, hint: 'A/B-тесты и приоритет' },
           ],
         },
         {
@@ -773,15 +778,15 @@ export const services: Service[] = [
             { key: 'power', value: 95 },
           ],
           features: [
-            { label: 'Сайты', value: '1' },
-            { label: 'Второй сайт', value: '−35%' },
-            { label: 'Сценарии', value: 'Все + кастомные' },
-            { label: 'Интеграции', value: '+ плагин, CRM' },
-            { label: 'Выбор AI-модели', value: 'Включён — модели уровня Claude Sonnet 5.5 / Opus 5.5 и аналогичные' },
-            { label: 'Поддержка', value: 'Выделенная линия' },
-            { label: 'Индивидуальная настройка', value: 'Включена' },
-            { label: 'Управление голосом', value: 'Включено' },
-            { label: 'Дополнительно', value: 'White-label, свой бренд' },
+            { label: 'Сайты', included: true, hint: 'Количество сайтов: 1' },
+            { label: 'Второй сайт', included: true, hint: 'Скидка на подключение второго агента — 35%' },
+            { label: 'Сценарии', included: true, hint: 'Все сценарии, включая кастомные' },
+            { label: 'Интеграции', included: true, hint: 'Плагин и CRM' },
+            { label: 'Выбор AI-модели', included: true, hint: 'Модели уровня Claude Sonnet 5.5 / Opus 5.5 и аналогичные' },
+            { label: 'Поддержка', included: true, hint: 'Выделенная линия поддержки' },
+            { label: 'Индивидуальная настройка', included: true, hint: 'Настройка агента под ваш бренд и задачи' },
+            { label: 'Управление голосом', included: true, hint: 'Голосовой ввод и озвучивание ответов агента' },
+            { label: 'Дополнительно', included: true, hint: 'White-label и свой бренд' },
           ],
         },
       ],

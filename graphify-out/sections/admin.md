@@ -21,27 +21,27 @@
 - `crm/admin/pages/CrmAutomation.tsx` — 13 узл.
 - `crm/admin/types.ts` — 12 узл.
 - `crm/admin/pages/support/shared.ts` — 11 узл.
-- `crm/admin/pages/Kanban.tsx` — 9 узл.
 - `crm/admin/pages/SaleAgentPage.tsx` — 9 узл.
-- `crm/admin/auth.tsx` — 8 узл.
+- `crm/admin/pages/Kanban.tsx` — 9 узл.
 - `crm/admin/pages/PaymentPage.tsx` — 8 узл.
+- `crm/admin/auth.tsx` — 8 узл.
 - `crm/admin/pages/SaleAgentManualModal.tsx` — 7 узл.
-- `crm/admin/ui/SegmentBuilder.tsx` — 7 узл.
 - `crm/admin/ui/NotificationsBell.tsx` — 7 узл.
+- `crm/admin/ui/SegmentBuilder.tsx` — 7 узл.
 - `crm/admin/ui/QuickNav.tsx` — 6 узл.
 - `crm/admin/ui/Seg.tsx` — 6 узл.
-- `crm/admin/pages/StaffPage.tsx` — 5 узл.
-- `crm/admin/pages/FilterBar.tsx` — 5 узл.
 - `crm/admin/AdminApp.tsx` — 5 узл.
-- `crm/admin/ui/Icon.tsx` — 4 узл.
-- `crm/admin/pages/MessagingPage.tsx` — 4 узл.
-- `crm/admin/pages/EmailsPage.tsx` — 4 узл.
+- `crm/admin/pages/FilterBar.tsx` — 5 узл.
+- `crm/admin/pages/StaffPage.tsx` — 5 узл.
 - `crm/admin/pages/CrmPage.tsx` — 4 узл.
-- `crm/admin/index.html` — 3 узл.
-- `crm/admin/ui/SaveButton.tsx` — 3 узл.
+- `crm/admin/pages/EmailsPage.tsx` — 4 узл.
+- `crm/admin/pages/MessagingPage.tsx` — 4 узл.
+- `crm/admin/ui/Icon.tsx` — 4 узл.
 - `crm/admin/highlight.tsx` — 3 узл.
-- `crm/admin/ui/RowActions.tsx` — 2 узл.
+- `crm/admin/ui/SaveButton.tsx` — 3 узл.
+- `crm/admin/index.html` — 3 узл.
 - `crm/admin/api.ts` — 2 узл.
+- `crm/admin/ui/RowActions.tsx` — 2 узл.
 - `crm/admin/ui/BackLink.tsx` — 2 узл.
 - `crm/admin/main.tsx` — 1 узл.
 
@@ -58,7 +58,7 @@
 - `RowActions()` (crm/admin/ui/RowActions.tsx:L5)
 - `SaleAgentPage()` (crm/admin/pages/SaleAgentPage.tsx:L56)
 - `clientTitle()` (crm/admin/types.ts:L80)
-- `BackLink()` (crm/admin/ui/BackLink.tsx:L6)
+- `Kanban()` (crm/admin/pages/Kanban.tsx:L45)
 
 ## От чего зависит (вызовы в другие разделы)
 

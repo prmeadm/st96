@@ -1,7 +1,7 @@
 # Graph Report - CRM-ST96  (2026-12-28)
 
 ## Corpus Check
-- 571 files · ~481,533 words
+- 571 files · ~482,115 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 44 file(s) not represented in the graph (top: .css 18, (none) 6, .jsonl 5)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bbce57cd`
+- Built from commit: `dc2a3879`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1293,13 +1293,13 @@ Nodes (4): asHttpsOrigin(), publicOrigin(), publicUrl(), crm/server/publicUrl.ts
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `react` connect `react` to `manual.ts`, `filter.ts`, `SolutionScene.tsx`, `BookPage.tsx`, `handlers/cabinet.ts`, `saleAgent.ts`, `SupportPage.tsx`, `booking.test.ts`, `SaleAgentModal.tsx`, `useLang`, `emailTemplates.ts`, `handlers/pay.ts`, `Icon`, `react-router-dom`, `supabase.ts`, `ProductScreen.tsx`, `schedule.ts`, `AnalyticsPage.tsx`, `CabinetProductDetail`, `LeadsPage.tsx`, `BroadcastPage.tsx`, `Фильтр в «Заявках» и «Клиентах» (окно в духе Битрикс24, сохранённые наборы)`, `AdminApp.tsx`, `util.ts`, `saleAgent.ts`, `Build and Dev Scripts`, `package.json`, `ClientPage.tsx`, `Mascot.tsx`, `dependencies`, `Icon.tsx`?**
-  _High betweenness centrality (0.163) - this node is a cross-community bridge._
+  _High betweenness centrality (0.164) - this node is a cross-community bridge._
 - **What connects `st96-agent-core`, `RFC-9700`, `st96-panel` to the rest of the system?**
   _388 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Editor.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.0383356708742403 - nodes in this community are weakly interconnected._
 - **Why does `Cabinet V2 Modules — техническое задание` connect `Cabinet V2 Modules — техническое задание` to `Фильтр в «Заявках» и «Клиентах» (окно в духе Битрикс24, сохранённые наборы)`, `0024_cabinet.sql`, `handlers/cabinet-pdf.ts`, `paymentConfirm.ts`, `handlers/cabinet.ts`, `handlers/cabinet-admin.ts`, `API-ST96/handlers/pay.ts — /api/pay (start, status, return, list)`, `CABINET-SPEC.md`, `SALE-AGENT-SPEC.md`, `products.ts`, `App.tsx`?**
-  _High betweenness centrality (0.098) - this node is a cross-community bridge._
+  _High betweenness centrality (0.092) - this node is a cross-community bridge._
 - **Should `BroadcastPage.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.06506849315068493 - nodes in this community are weakly interconnected._
 
