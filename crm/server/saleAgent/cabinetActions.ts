@@ -10,6 +10,7 @@ import {
   embedSnippet,
   hasTelegramSecret,
   hasWebhookSecret,
+  loadCustomModels,
   loadProductSettings,
   type AppearanceOptions,
   normalizeConfig,
@@ -129,7 +130,15 @@ export async function productSaveResponse(db: Db, clientId: string, body: SaveBo
     const product = await loadProductSettings(db)
     const options: AppearanceOptions = product.appearance
     const prev = normalizeConfig(agent.config, null, options, product.defaults, product.features)
-    patch.config = normalizeConfig(body.config, prev, options, product.defaults, product.features)
+    const next = normalizeConfig(body.config, prev, options, product.defaults, product.features)
+    // Свои модели: id должен существовать в глобальном списке (Настройки → Модель).
+    if (next.llm_model.startsWith('custom:')) {
+      const custom = await loadCustomModels(db)
+      if (!custom.some((m) => m.id === next.llm_model)) {
+        throw new CabinetError('model_not_found', 422, 'Такой модели нет в списке — выберите другую в разделе «Модель»')
+      }
+    }
+    patch.config = next
   }
   if (body.delivery !== undefined) {
     const prev = normalizeDelivery(agent.delivery, null)

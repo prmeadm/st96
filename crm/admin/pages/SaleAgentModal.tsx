@@ -2,9 +2,11 @@
 // только этого агента. Настройки правятся администратором и сохраняются теми же
 // серверными правилами, что и в кабинете (normalizeConfig/normalizeDelivery/normalizeLimits).
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { supabase } from '../supabase'
 import { callApi } from '../api'
 import { fmtDate } from '../types'
 import { Icon } from '../ui/Icon'
+import { AUTO_MODEL, MODELS, parseCustom, type CustomModel } from '../../../st96_leads_bot/Consalt-agent/models'
 import { agentStatus, type AdminAgent } from './SaleAgentPage'
 import './crm.css'
 import './leads.css'
@@ -80,6 +82,9 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [level, setLevel] = useState('')
+  const [customModels, setCustomModels] = useState<CustomModel[]>([])
+  const [globalModel, setGlobalModel] = useState<string>(AUTO_MODEL)
+  const [modelCheck, setModelCheck] = useState<{ busy?: boolean; ok?: boolean; text?: string }>({})
 
   const load = useCallback(async () => {
     try {
@@ -96,6 +101,16 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
       setError(e instanceof Error ? e.message : 'Не удалось открыть виджет')
     }
   }, [agentId])
+
+  // Каталог моделей: Google-модели статичны (MODELS), свои — из app_settings (Настройки → Модель).
+  const loadModels = useCallback(async () => {
+    const { data, error: e } = await supabase.from('app_settings').select('key, value').in('key', ['llm_model', 'llm_custom_models'])
+    if (e) return
+    const map = Object.fromEntries((data ?? []).map((r: any) => [r.key as string, r.value as unknown]))
+    setGlobalModel(typeof map.llm_model === 'string' ? map.llm_model : AUTO_MODEL)
+    setCustomModels(parseCustom(typeof map.llm_custom_models === 'string' ? map.llm_custom_models : null))
+  }, [])
+  useEffect(() => { void loadModels() }, [loadModels])
 
   useEffect(() => {
     void load()
@@ -154,6 +169,14 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
     } catch {
       setNotice('Скопируйте код вставки вручную')
     }
+  }
+
+  const checkModel = async (id: string) => {
+    setModelCheck({ busy: true })
+    const r = await callApi<{ ok: boolean; ms?: number; error?: string }>('/api/agent-model', { action: 'test', id })
+    setModelCheck(r.ok && r.data.ok
+      ? { ok: true, text: `Работает, ответ за ${((r.data.ms ?? 0) / 1000).toFixed(1)} с` }
+      : { ok: false, text: r.ok ? r.data.error : r.error })
   }
 
   const name = agent?.clients?.name || agent?.clients?.company || agent?.clients?.email || 'Виджет'
@@ -277,6 +300,43 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
                   <div className="fld"><label>Ссылка на политику ПД</label>
                     <input value={draft.config.privacy_url ?? ''} onChange={(e) => cfg({ privacy_url: e.target.value })} placeholder="https://site.by/privacy" />
                   </div>
+                </div>
+              </section>
+
+              <section className="sam-section">
+                <h4>Модель ответов</h4>
+                <div className="sam-grid">
+                  <div className="fld">
+                    <label htmlFor="sam-llm-model">Модель ИИ этого виджета</label>
+                    <select id="sam-llm-model" value={draft.config.llm_model ?? 'auto'} onChange={(e) => cfg({ llm_model: e.target.value })}>
+                      <option value="auto">Авто — глобальная настройка ({globalModel === AUTO_MODEL ? 'весь каталог Google' : MODELS.find((m) => m.id === globalModel)?.name ?? globalModel})</option>
+                      {MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      {customModels.map((m) => <option key={m.id} value={m.id}>{m.name} (своя)</option>)}
+                    </select>
+                  </div>
+                  <div className="fld">
+                    <label>Проверка</label>
+                    <div className="row">
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={modelCheck.busy || !draft.config.llm_model || draft.config.llm_model === 'auto'}
+                        onClick={() => draft.config.llm_model && void checkModel(draft.config.llm_model)}
+                      >
+                        <Icon name="bolt" size={16} />Проверить
+                      </button>
+                      {modelCheck.busy && <span className="chip">Проверяю…</span>}
+                      {modelCheck.ok !== undefined && (
+                        <span className={`chip ${modelCheck.ok ? 'green' : 'red'}`} title={modelCheck.text}>
+                          <Icon name={modelCheck.ok ? 'check' : 'close'} size={12} />{modelCheck.text}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="hint" style={{ marginTop: 6 }}>
+                  «Авто» — модель из раздела Настройки → Модель. Конкретная модель работает всегда первой,
+                  при её недоступности пробуются остальные из каталога Google. Своя модель — строго сама по себе.
                 </div>
               </section>
 
