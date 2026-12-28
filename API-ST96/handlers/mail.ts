@@ -92,13 +92,10 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   if (!url || !key || !user || !pass) return send(res, 503, { error: 'Mail is not configured' })
 
   const db = createClient(url, key, { db: { schema: dbSchema() }, auth: { persistSession: false, autoRefreshToken: false } })
-  const { data: rows } = await db
-    .from('email_outbox')
-    .select('id, to_email, template, payload, attempts')
-    .in('status', ['queued', 'failed'])
-    .lt('attempts', 5)
-    .order('created_at', { ascending: true })
-    .limit(20)
+  // Строки закрепляются за этим запуском (crm.claim_*_outbox, миграция 0070): наложившийся
+  // второй запуск их не увидит и письмо не уйдёт дважды. В конце каждой строки locked_at
+  // сбрасывается, иначе захват остался бы на уже отправленном письме.
+  const { data: rows } = await db.rpc('claim_email_outbox', { p_limit: 20 })
 
   // Шаблоны писем: переопределения из админки, иначе дефолты ST96.
   const { data: tplRows } = await db.from('email_templates').select('key, subject, html')
@@ -117,7 +114,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
 
   for (const row of (rows ?? []) as OutboxRow[]) {
     if (!row.to_email) {
-      await db.from('email_outbox').update({ status: 'skipped' }).eq('id', row.id)
+      await db.from('email_outbox').update({ status: 'skipped', locked_at: null }).eq('id', row.id)
       continue
     }
     try {
@@ -133,7 +130,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         text: textFor(row.template, row.payload),
         ...(html ? { html } : {}),
       })
-      await db.from('email_outbox').update({ status: 'sent', sent_at: new Date().toISOString(), attempts: row.attempts + 1 }).eq('id', row.id)
+      await db.from('email_outbox').update({ status: 'sent', sent_at: new Date().toISOString(), attempts: row.attempts + 1, locked_at: null }).eq('id', row.id)
       if (row.template === 'agent_lead' && typeof row.payload?.lead_id === 'string') {
         await db.from('sale_agent_deliveries')
           .update({ status: 'sent', sent_at: new Date().toISOString(), last_error: null })
@@ -143,7 +140,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     } catch (e) {
       const message = e instanceof Error ? e.message.slice(0, 500) : 'send failed'
       const attempts = row.attempts + 1
-      await db.from('email_outbox').update({ status: attempts >= 5 ? 'failed' : 'queued', attempts, last_error: message }).eq('id', row.id)
+      await db.from('email_outbox').update({ status: attempts >= 5 ? 'failed' : 'queued', attempts, last_error: message, locked_at: null }).eq('id', row.id)
       if (row.template === 'agent_lead' && attempts >= 5 && typeof row.payload?.lead_id === 'string') {
         await db.from('sale_agent_deliveries')
           .update({ status: 'failed', last_error: message })
@@ -158,13 +155,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   let tgFailed = 0
   const botToken = process.env.TELEGRAM_BOT_TOKEN
   if (botToken) {
-    const { data: tgRows } = await db
-      .from('telegram_outbox')
-      .select('id, tg_user_id, template, payload, attempts')
-      .eq('status', 'queued')
-      .lt('attempts', 5)
-      .order('created_at', { ascending: true })
-      .limit(20)
+    const { data: tgRows } = await db.rpc('claim_telegram_outbox', { p_limit: 20 })
     if (tgRows?.length) {
       const bot = new Bot(botToken)
       for (const row of tgRows as { id: string; tg_user_id: number; template: string; payload: Record<string, unknown>; attempts: number }[]) {
@@ -176,12 +167,12 @@ export default async function handler(req: NodeReq, res: NodeRes) {
             : 'Пакет продлится автоматически. Заявка и счёт уже в кабинете ST96.'
         try {
           await bot.api.sendMessage(row.tg_user_id, text)
-          await db.from('telegram_outbox').update({ status: 'sent', sent_at: new Date().toISOString(), attempts: row.attempts + 1 }).eq('id', row.id)
+          await db.from('telegram_outbox').update({ status: 'sent', sent_at: new Date().toISOString(), attempts: row.attempts + 1, locked_at: null }).eq('id', row.id)
           tgSent += 1
         } catch (e) {
           const message = e instanceof Error ? e.message.slice(0, 500) : 'send failed'
           const attempts = row.attempts + 1
-          await db.from('telegram_outbox').update({ status: attempts >= 5 ? 'failed' : 'queued', attempts, last_error: message }).eq('id', row.id)
+          await db.from('telegram_outbox').update({ status: attempts >= 5 ? 'failed' : 'queued', attempts, last_error: message, locked_at: null }).eq('id', row.id)
           tgFailed += 1
         }
       }
@@ -190,13 +181,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   // Документы: рендер PDF и письмо с вложением (счёт/акт/чек).
   let docSent = 0
   let docFailed = 0
-  const { data: docRows } = await db
-    .from('document_outbox')
-    .select('id, document_id, attempts')
-    .in('status', ['queued', 'failed'])
-    .lt('attempts', 5)
-    .order('created_at', { ascending: true })
-    .limit(10)
+  const { data: docRows } = await db.rpc('claim_document_outbox', { p_limit: 10 })
   for (const d of (docRows ?? []) as { id: string; document_id: string; attempts: number }[]) {
     try {
       const { data: docRaw } = await db
@@ -217,7 +202,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         issued_at: string | null
       } | null
       if (!doc || doc.status === 'void') {
-        await db.from('document_outbox').update({ status: 'failed', last_error: 'document_missing_or_void' }).eq('id', d.id)
+        await db.from('document_outbox').update({ status: 'failed', last_error: 'document_missing_or_void', locked_at: null }).eq('id', d.id)
         docFailed += 1
         continue
       }
@@ -249,7 +234,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         language?: string | null
       }
       if (!client.email) {
-        await db.from('document_outbox').update({ status: 'failed', last_error: 'no_client_email', attempts: d.attempts + 1 }).eq('id', d.id)
+        await db.from('document_outbox').update({ status: 'failed', last_error: 'no_client_email', attempts: d.attempts + 1, locked_at: null }).eq('id', d.id)
         docFailed += 1
         continue
       }
@@ -295,7 +280,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         }
       }
       if (docVoided) {
-        await db.from('document_outbox').update({ status: 'failed', last_error: 'document_missing_or_void' }).eq('id', d.id)
+        await db.from('document_outbox').update({ status: 'failed', last_error: 'document_missing_or_void', locked_at: null }).eq('id', d.id)
         docFailed += 1
         continue
       }
@@ -309,13 +294,13 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       })
       await db
         .from('document_outbox')
-        .update({ status: 'rendered', rendered_at: new Date().toISOString(), attempts: d.attempts + 1, last_error: null })
+        .update({ status: 'rendered', rendered_at: new Date().toISOString(), attempts: d.attempts + 1, last_error: null, locked_at: null })
         .eq('id', d.id)
       docSent += 1
     } catch (e) {
       const message = e instanceof Error ? e.message.slice(0, 500) : 'render failed'
       const attempts = d.attempts + 1
-      await db.from('document_outbox').update({ status: attempts >= 5 ? 'failed' : 'queued', attempts, last_error: message }).eq('id', d.id)
+      await db.from('document_outbox').update({ status: attempts >= 5 ? 'failed' : 'queued', attempts, last_error: message, locked_at: null }).eq('id', d.id)
       docFailed += 1
     }
   }
