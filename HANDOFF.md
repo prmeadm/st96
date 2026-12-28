@@ -237,9 +237,9 @@ Remotion-исходник ролика «Продюсирование» лежи
   в браузере не делался (админка ходит через `/api/admin-db`, в `vite dev` этих функций нет).
 - Не выложено: нужен апрув владельца на push в `main` + `bash scripts/deploy-static.sh`.
 
-## Маркетинг → Скидки, новогодние −27% (2026-12-28, локально, не выложено)
+## Маркетинг → Скидки, новогодние −27% (2026-12-28, выложено 2026-12-29)
 
 - Миграция `0071_discounts.sql` **применена к проду**: таблица `crm.discounts`, функция `crm.package_period_amount`, обновлённая `crm.create_renewal_orders` (скидки в автопродлении), карточка «Новогодние скидки» (−27% на `agent-basic`/`agent-professional`/`agent-business`, до 13.01.2027 23:59 +03:00).
 - Код: `crm/shared/discounts.ts` (скидка процент/сумма, годовая −20% складывается с процентной, выбор выгоднейшей, даты), `crm/server/discounts.ts` (загрузка активных), `API-ST96/handlers/{packages,catalog,cabinet,cabinet-admin}.ts`, `site/src/components/sections/Pricing.tsx` (старая цена зачёркнута, бейдж −%, «до <дата>»), каталог (`CatalogItemCard`/`CatalogModal`), админка: `/admin/marketing` → вкладка «Скидки» (`crm/admin/pages/MarketingPage.tsx`), пункт «Маркетинг» в навигации.
 - Проверки: `npx tsx --test crm/server/discounts.test.ts` 4/4, `npm run test:server` 411/411, `npx tsc -b` и `npm run build` — ok. Сохранены чужие незакоммиченные правки `services.ts`/`Pricing.tsx` (метрики эффективности) и включены в коммит, т.к. связаны.
-- Не выложено: нужен апрув владельца на push в `main` (Vercel — `/api/*`) + `bash scripts/deploy-static.sh` (статика). После деплоя проверить `/sale-ai-agent` (250 → 182,5 BYN/мес, год 132,5) и `/admin/marketing`.
+- **Выложено 2026-12-29** (апрув владельца): push `main` `938ff5e` (Vercel — `/api/*`), статика `deploy-static.sh` из чистого worktree HEAD. Проверено на проде: `/api/packages` отдаёт `discount: percent 27` для `agent-basic`/`agent-professional`/`agent-business` (остальные `null`), `/sale-ai-agent` и `/admin/marketing` — 200, main-ассет `main-nLjCpQeT.js` = локальной сборке, `smoke-deploy.sh` → SMOKE OK. Визуальный прогон в браузере не делался (headless Chrome в карантине).
