@@ -227,7 +227,8 @@ export default function Pricing({ service }: { service: Service }) {
             const dbPrice = prices[dbCode(plan.key)] ?? null
             const base = dbPrice != null ? dbPrice : plan.price
             const planDiscount = discounts[dbCode(plan.key)] ?? null
-            const price = monthlyPrice(base, yearly, planDiscount)
+            // Показываем цену целыми BYN (без копеек) — так же, как в кабинете; экономия считается от неё.
+            const price = Math.round(monthlyPrice(base, yearly, planDiscount))
             const hasDisc = base > 0 && price < base
             const discPct = hasDisc ? Math.round((1 - price / base) * 100) : 0
             const featured = Boolean(plan.featured)
@@ -278,30 +279,30 @@ export default function Pricing({ service }: { service: Service }) {
                     </h3>
                     <p className="mt-2 min-h-10 text-sm leading-snug text-paper-dim">{plan.tagline}</p>
 
-                    <div className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                      {base === 0 ? (
-                        <span className="font-display text-4xl font-bold tracking-tight break-words sm:text-[2.75rem]">
-                          {t.free}
-                        </span>
-                      ) : (
-                        <>
-                          {hasDisc && (
-                            <span className="text-lg text-paper-dim line-through decoration-paper-dim/60">
-                              {fmt(base)} {t.currency}
-                            </span>
-                          )}
-                          <span className="font-display text-[2.5rem] leading-none font-bold tracking-tight sm:text-[2.75rem]">
-                            {fmt(price)}
-                          </span>
-                          <span className="text-sm text-paper-dim">{t.currency}{t.perMonth}</span>
-                        </>
-                      )}
-                    </div>
-                    {hasDisc && (
-                      <div className="mt-1 text-xs font-semibold" style={{ color: accent.solid }}>
-                        {t.save}: −{fmt(base - price)} {t.currency}
+                    <div className="mt-6">
+                      {/* Старая цена — всегда отдельной строкой с зарезервированной высотой,
+                          чтобы цена и всё, что ниже, стояли на одном уровне во всех пакетах. */}
+                      <div className="min-h-7 text-lg leading-7 text-paper-dim line-through decoration-paper-dim/60">
+                        {hasDisc && base > 0 ? <>{fmt(base)} {t.currency}</> : null}
                       </div>
-                    )}
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        {base === 0 ? (
+                          <span className="font-display text-[2.5rem] leading-none font-bold tracking-tight break-words sm:text-[2.75rem]">
+                            {t.free}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="font-display text-[2.5rem] leading-none font-bold tracking-tight sm:text-[2.75rem]">
+                              {fmt(price)}
+                            </span>
+                            <span className="text-sm text-paper-dim">{t.currency}{t.perMonth}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-1 min-h-4 text-xs font-semibold" style={{ color: accent.solid }}>
+                      {hasDisc && base > 0 ? <>{t.save}: −{fmt(base - price)} {t.currency}</> : null}
+                    </div>
                     <div className="mt-2 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-paper-dim">
                       {yearly && base > 0 && <span>{t.billedYearly}</span>}
                       {hasDisc && planDiscount?.ends_at && (
