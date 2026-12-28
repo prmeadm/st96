@@ -49,15 +49,14 @@ export default async function handler(req: Request) {
     })
   }
   // Личная ссылка записи: контакты клиента подставляются в форму из его карточки.
-  // Новые ссылки — по токену (?k=): не утекает UUID клиента через referer/логи.
-  // Старые ?c=<uuid> продолжают работать (совместимость 30+ дней, пока живы в переписках).
+  // Только по токену (?k=): голый UUID клиента больше не принимается, иначе по нему
+  // можно вытянуть контакты без секрета.
   if (b.action === 'client') {
     if (typeof b.token === 'string' && /^[a-f0-9]{32}$/.test(b.token)) {
       const cid = await repo.resolveBookingToken(b.token).catch(() => null)
       return json({ client: cid ? await clientContacts(repo, cid) : null })
     }
-    const id = typeof b.id === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(b.id) ? b.id : null
-    return json({ client: id ? await clientContacts(repo, id) : null })
+    return json({ client: null })
   }
   // Ник из Telegram для формы: страница опрашивает, пока человек не нажмёт «Запустить» в боте (токен одноразовый, id не отдаётся)
   if (b.action === 'tg_poll') {
@@ -76,8 +75,8 @@ export default async function handler(req: Request) {
   }
   if (b.action === 'create') {
     if (typeof b.website === 'string' && b.website) return json({ ok: true }) // ловушка для ботов: скрытое поле
-    // Новые личные ссылки — токен (?k=); старые ?c=<uuid> продолжают работать (совместимость 30+ дней)
-    let clientId: unknown = b.clientId
+    // Привязка к клиенту — только по личному токену (?k=), не по присланному UUID.
+    let clientId: unknown
     if (typeof b.token === 'string' && /^[a-f0-9]{32}$/.test(b.token)) {
       clientId = (await repo.resolveBookingToken(b.token).catch(() => null)) ?? undefined
     }

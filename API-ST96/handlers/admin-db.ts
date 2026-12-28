@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { createClient } from '@supabase/supabase-js'
-import { requireAdmin, json } from '../../crm/server/adminAuth.js'
+import { adminUserId, requireAdmin, json } from '../../crm/server/adminAuth.js'
+import { allowedAdminRowQuery, allowedAdminRpc, allowedAdminTable, maskAgentSecrets } from '../../crm/server/adminDbPolicy.js'
 import { dbSchema } from '../../crm/server/env.js'
 
 export const config = { runtime: 'edge' }
@@ -32,12 +33,18 @@ export default async function handler(req: Request) {
   if (b.rpc) {
     const name = String(b.rpc.name || '')
     if (!/^[a-z_][a-z0-9_]*$/i.test(name)) return json({ error: 'bad rpc' }, 400)
+    if (!allowedAdminRpc(name)) return json({ error: 'Forbidden' }, 403)
     const { data, error } = await db.rpc(name as never, (b.rpc.args ?? {}) as never)
     return json({ data, error: error ? { message: error.message, code: error.code } : null })
   }
 
   const table = String(b.table || '')
   if (!/^[a-z_][a-z0-9_]*$/i.test(table)) return json({ error: 'bad table' }, 400)
+  if (!allowedAdminTable(table)) return json({ error: 'Forbidden' }, 403)
+  if (table === 'admins') {
+    const uid = await adminUserId(req, url, key)
+    if (!allowedAdminRowQuery(b.ops, uid ?? '')) return json({ error: 'Forbidden' }, 403)
+  }
 
   /* eslint-disable @typescript-eslint/no-explicit-any */
   let q: any = db.from(table)
@@ -48,5 +55,10 @@ export default async function handler(req: Request) {
   if (b.terminal === 'single') q = q.single()
   else if (b.terminal === 'maybeSingle') q = q.maybeSingle()
   const { data, error, count, status } = await q
-  return json({ data, error: error ? { message: error.message, code: error.code, details: error.details, hint: error.hint } : null, count, status })
+  return json({
+    data: table === 'sale_agents' ? maskAgentSecrets(data) : data,
+    error: error ? { message: error.message, code: error.code, details: error.details, hint: error.hint } : null,
+    count,
+    status,
+  })
 }

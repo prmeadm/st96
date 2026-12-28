@@ -210,15 +210,12 @@ export default async function handler(req: Request) {
       ? body.redirectTo
       : '/auth?mode=reset'
     if (!email) return json({ error: { code: 'bad_request', message: 'email is required' } }, 400)
-    // Честная проверка существования пользователя (security-definer RPC читает auth.users).
-    const { data: exists, error: exErr } = await client.rpc('auth_user_exists', { p_email: email })
-    if (exErr) return json({ error: { code: 'reset_failed', message: exErr.message } }, 500)
-    if (!exists) return json({ error: { code: 'no_such_user', message: 'No such user' } }, 404)
+    // Не раскрываем, зарегистрирован ли email: ответ одинаковый (кроме rate-limit).
     const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: originOf(req) + redirectTo })
     if (error) {
       const m = (error.message || '').toLowerCase()
       if (m.includes('rate limit') || m.includes('too many')) return json({ error: { code: 'rate_limit', message: 'Too many requests' } }, 429)
-      return json({ error: { code: 'reset_failed', message: error.message } }, 400)
+      console.error('password reset failed', error.message)
     }
     return json({ ok: true })
   }
