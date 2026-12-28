@@ -55,6 +55,61 @@ export function modelChain(selected: string | null | undefined, envModel?: strin
   return first ? [first, ...MODEL_IDS.filter((m) => m !== first)] : [...MODEL_IDS]
 }
 
+// ───────── OpenCode Go: модели подписки владельца (OpenAI-совместимый API) ─────────
+// Ключ владельца — только из окружения (OPENCODE_API_KEY, фолбэк LLM_KEY_OPENCODE), в БД не хранится.
+// Список моделей подписки берётся из API; снапшот ниже — фолбэк, когда ключа нет или API не ответил.
+export const OPENCODE_PREFIX = 'opencode:'
+export const CLIENT_MODEL = 'client'
+export const OPENCODE_GO_BASE_URL = 'https://opencode.ai/inference/go/openai/v1'
+export const OPENCODE_MODELS_URL = 'https://opencode.ai/inference/go/v1/models'
+// «client» — своя модель клиента: адрес и модель в config.llm_client, ключ зашифрован в секретах агента.
+export type OcModel = { id: string; name: string; context?: number; structured?: boolean; monthly?: Record<string, number> }
+
+export const OPENCODE_GO_SNAPSHOT: OcModel[] = [
+  { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash 1214', context: 1000000, structured: true, monthly: { go: 100, 'go-plus': 200, 'go-teams': 105 } },
+  { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', context: 1000000, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'glm-5.3', name: 'GLM-5.3', context: 1000000, structured: true, monthly: { go: 200, 'go-plus': 400, 'go-teams': 205 } },
+  { id: 'grok-4.7', name: 'Grok 4.7', context: 500000, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'glm-5.3-flash', name: 'GLM-5.3-Flash', context: 1000000, structured: true, monthly: { go: 60, 'go-plus': 180, 'go-teams': 65 } },
+  { id: 'gpt-5.6-luna', name: 'GPT-5.6 Luna', context: 1050000, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'gpt-6-luna', name: 'GPT-6 Luna', context: 1050000, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', context: 1000000, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'kimi-k3', name: 'Kimi K3', context: 1048576, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'mimo-v2.6-flash', name: 'MiMo-V2.6-Flash', context: 1048576, structured: false, monthly: { go: 60, 'go-plus': 120, 'go-teams': 65 } },
+  { id: 'mimo-v2.6-pro', name: 'MiMo-V2.6-Pro', context: 1048576, structured: false, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'minimax-m3', name: 'MiniMax-M3', context: 1000000, structured: false, monthly: { go: 60, 'go-plus': 180, 'go-teams': 65 } },
+  { id: 'minimax-m3.1-flash', name: 'MiniMax M3.1 Flash', context: 1000000, structured: false, monthly: { go: 20, 'go-plus': 80, 'go-teams': 25 } },
+  { id: 'qwen3.8-max', name: 'Qwen3.8 Max', context: 1000000, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'qwen3.8-flash', name: 'Qwen3.8 Flash', context: 1000000, structured: true, monthly: { go: 30, 'go-plus': 90, 'go-teams': 35 } },
+  { id: 'qwen3.7-plus', name: 'Qwen3.7 Plus', context: 1000000, structured: false, monthly: { go: 60, 'go-plus': 180, 'go-teams': 65 } },
+  { id: 'kimi-k3.1-pro', name: 'Kimi K3.1 Pro', context: 1048576, structured: true, monthly: { go: 60, 'go-plus': 120, 'go-teams': 65 } },
+  { id: 'iceman-contributor-free', name: 'Iceman Contributor Free', context: 1048576, structured: false },
+  { id: 'gemini-4-argon', name: 'Gemini 4 Argon', context: 1048576, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'hy4', name: 'Hy4', context: 1048576, structured: false, monthly: { go: 60, 'go-plus': 240, 'go-teams': 65 } },
+  { id: 'qwen4-max', name: 'Qwen4 Max', context: 1000000, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'longcat-2.5', name: 'LongCat-2.5', context: 1000000, structured: false, monthly: { go: 60, 'go-plus': 240, 'go-teams': 65 } },
+  { id: 'step-5', name: 'Step 5', context: 1000000, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'jev-1.14', name: 'Jev 1.14', context: 64000, structured: true, monthly: { go: 10, 'go-plus': 40, 'go-teams': 15 } },
+  { id: 'gemini-decision-1', name: 'Gemini Decision 1', context: 262144, structured: false, monthly: { go: 10, 'go-plus': 40, 'go-teams': 15 } },
+  { id: 'gpt-6-luna-decision', name: 'GPT-6 Luna Decision', context: 1050000, structured: false, monthly: { go: 10, 'go-plus': 40, 'go-teams': 15 } },
+  { id: 'text-embedding-3-small', name: 'text-embedding-3-small', context: 8192, structured: false, monthly: { go: 10, 'go-plus': 40, 'go-teams': 15 } },
+  { id: 'qwen3-embedding-8b', name: 'Qwen3 Embedding 8B', context: 32768, structured: false, monthly: { go: 10, 'go-plus': 40, 'go-teams': 15 } },
+  { id: 'gemini-embedding-2', name: 'Gemini Embedding 2', context: 8192, structured: false, monthly: { go: 10, 'go-plus': 40, 'go-teams': 15 } },
+  { id: 'hy4-flash', name: 'Hy4.1 flash', context: 1048576, structured: true, monthly: { go: 100, 'go-plus': 200, 'go-teams': 105 } },
+  { id: 'beam-contributor', name: 'Beam Contributor', context: 1048576, structured: true },
+  { id: 'glm-5.4', name: 'GLM-5.4', context: 1000000, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'minimax-m4', name: 'MiniMax M4', context: 1000000, structured: false, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'muse-ember-1.1', name: 'Muse Ember 1.1', context: 1048576, structured: true, monthly: { go: 60, 'go-plus': 240, 'go-teams': 65 } },
+  { id: 'deepseek-v4.1-flash-fast', name: 'DeepSeek V4.1 Flash 1214 Fast', context: 1000000, structured: true, monthly: { go: 20, 'go-plus': 80, 'go-teams': 25 } },
+  { id: 'gemini-decision-2', name: 'Gemini Decision 2', context: 262144, structured: false, monthly: { go: 10, 'go-plus': 40, 'go-teams': 15 } },
+  { id: 'jev-1.16', name: 'Jev 1.16', context: 64000, structured: true, monthly: { go: 10, 'go-plus': 40, 'go-teams': 15 } },
+  { id: 'glm-5.3-fast', name: 'GLM-5.3 Fast', context: 1000000, structured: true, monthly: { go: 20, 'go-plus': 80, 'go-teams': 25 } },
+  { id: 'kimi-k3.1-pro-fast', name: 'Kimi K3.1 Pro Fast', context: 1048576, structured: true, monthly: { go: 20, 'go-plus': 80, 'go-teams': 25 } },
+  { id: 'kimi-k3.2-flash', name: 'Kimi K3.2 Flash', context: 1048576, structured: true, monthly: { go: 15, 'go-plus': 60, 'go-teams': 20 } },
+  { id: 'subq-savant-1.4', name: 'SubQ Savant 1.4', context: 4194304, structured: true, monthly: { go: 60, 'go-plus': 240, 'go-teams': 65 } },
+  { id: 'subq-savant-1.5', name: 'SubQ Savant 1.5', context: 4194304, structured: true, monthly: { go: 60, 'go-plus': 240, 'go-teams': 65 } },
+]
+
 // ───────── Свои модели: любой OpenAI-совместимый сервис (Groq, OpenRouter, свой сервер) ─────────
 // Ключ в базе не хранится: у модели записано только имя переменной окружения в Vercel (LLM_API_KEY или LLM_KEY_<ИМЯ>).
 export type CustomModel = { id: string; name: string; baseUrl: string; model: string; keyEnv: string }
@@ -64,6 +119,7 @@ export const MAX_CUSTOM_MODELS = 12
 
 export const PRESETS = [
   { key: 'google', label: 'Google AI Studio', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', keyEnv: 'LLM_API_KEY', modelHint: 'gemini-…' },
+  { key: 'opencode', label: 'OpenCode Go (подписка)', baseUrl: OPENCODE_GO_BASE_URL, keyEnv: 'OPENCODE_API_KEY', modelHint: 'модель из списка подписки' },
   { key: 'groq', label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', keyEnv: 'LLM_KEY_GROQ', modelHint: 'например, llama-3.3-70b-versatile' },
   { key: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', keyEnv: 'LLM_KEY_OPENROUTER', modelHint: 'идентификатор модели с openrouter.ai, бесплатные оканчиваются на :free' },
   { key: 'other', label: 'Другой сервис', baseUrl: '', keyEnv: 'LLM_KEY_CUSTOM', modelHint: 'идентификатор модели у провайдера' },
@@ -78,7 +134,7 @@ export function parseCustom(raw: string | null): CustomModel[] {
   }
 }
 
-const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|0\.0\.0\.0|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|\[.*\])/i
+export const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|0\.0\.0\.0|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|\[.*\])/i
 
 /** Проверка введённой модели: только https и публичный адрес, ключ только из разрешённых переменных. */
 export function validateCustom(input: { name?: unknown; baseUrl?: unknown; model?: unknown; keyEnv?: unknown }): { ok: true; value: Omit<CustomModel, 'id'> } | { ok: false; error: string } {

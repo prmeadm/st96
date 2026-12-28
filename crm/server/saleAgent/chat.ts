@@ -2,10 +2,10 @@
 // Всё привязано к одному агенту по публичному ключу; кредиты списываются за сообщение.
 
 import { openAiCompatible, parseJson, LlmError, type Llm, type UsageRow } from '../../../st96_leads_bot/Consalt-agent/llm'
-import { AUTO_MODEL, CUSTOM_PREFIX, modelChain } from '../../../st96_leads_bot/Consalt-agent/models'
+import { AUTO_MODEL, CLIENT_MODEL, CUSTOM_PREFIX, modelChain, OPENCODE_GO_BASE_URL, OPENCODE_PREFIX } from '../../../st96_leads_bot/Consalt-agent/models'
 import { env } from '../env'
 import { chargeCredits, getBalance } from './balance'
-import { deliverLead } from './delivery'
+import { deliverLead, readLlmKey } from './delivery'
 import type { DeliveryResult } from './delivery'
 import { logTechError } from './errors'
 import { buildChips, buildSystemPrompt, buildTranscript, loadKnowledge } from './knowledge'
@@ -16,6 +16,7 @@ import {
   loadCustomModels,
   loadModelSetting,
   loadProductSettings,
+  type LlmClient,
   normalizeConfig,
   normalizeDelivery,
   normalizeLimits,
@@ -35,6 +36,8 @@ export type PublicAgent = {
   config: unknown
   delivery: unknown
   limits: unknown
+  /** Зашифрованные секреты агента (ключ клиента llm_api_key, токены каналов). */
+  secrets_enc: Record<string, unknown> | null
   knowledge_text: string | null
   last_seen_at: string | null
   public_key: string
@@ -51,7 +54,7 @@ export async function agentByKey(db: Db, key: string): Promise<PublicAgent | nul
   if (!key || !/^sa_[a-z0-9]{8,64}$/i.test(key)) return null
   const { data } = await db
     .from('sale_agents')
-    .select('id, client_id, project_id, name, site_url, status, config, delivery, limits, knowledge_text, last_seen_at, public_key')
+    .select('id, client_id, project_id, name, site_url, status, config, delivery, limits, secrets_enc, knowledge_text, last_seen_at, public_key')
     .eq('public_key', key)
     .maybeSingle()
   return (data as PublicAgent | null) ?? null
@@ -385,11 +388,27 @@ export async function resolveChatLlm(
   db: Db,
   agentModel: string | null | undefined,
   onUsage: (u: UsageRow) => void,
+  agentSecretsEnc?: Record<string, unknown> | null,
+  llmClient?: LlmClient | null,
 ): Promise<{ llm: Llm; note?: string } | { error: string }> {
   const apiKey = env('LLM_API_KEY')
   const selected = agentModel && agentModel !== AUTO_MODEL
     ? agentModel
     : (await loadModelSetting(db)) || env('LLM_MODEL') || AUTO_MODEL
+  // Ключ клиента (llm_api_key) хранится зашифрованным у агента; без него работают ключи владельца.
+  const clientKey = await readLlmKey(agentSecretsEnc ?? null)
+  // Своя модель клиента: адрес и модель из config.llm_client, ключ строго клиента, без фолбэков.
+  if (selected === CLIENT_MODEL) {
+    if (!llmClient) return { error: 'Своя модель клиента не настроена' }
+    if (!clientKey) return { error: 'Ключ клиента не задан' }
+    return { llm: openAiCompatible({ apiKey: clientKey, baseUrl: llmClient.baseUrl, model: llmClient.model, deadlineMs: LLM_DEADLINE_MS, onUsage }) }
+  }
+  // Модели подписки OpenCode Go: ключ клиента (если задан) или ключ владельца из окружения.
+  if (selected.startsWith(OPENCODE_PREFIX)) {
+    const key = clientKey ?? env('OPENCODE_API_KEY') ?? env('LLM_KEY_OPENCODE')
+    if (!key) return { error: 'Не задан OPENCODE_API_KEY и у агента нет ключа клиента' }
+    return { llm: openAiCompatible({ apiKey: key, baseUrl: OPENCODE_GO_BASE_URL, model: selected.slice(OPENCODE_PREFIX.length), deadlineMs: LLM_DEADLINE_MS, onUsage }) }
+  }
   const googleChain = (): Llm => {
     if (!apiKey) return null as never
     return openAiCompatible({
@@ -406,7 +425,7 @@ export async function resolveChatLlm(
       if (!apiKey) return { error: 'LLM_API_KEY не задан' }
       return { llm: googleChain(), note: 'Выбранная своя модель удалена — используется модель Google' }
     }
-    const key = env(custom.keyEnv)
+    const key = clientKey ?? env(custom.keyEnv)
     if (!key) {
       if (!apiKey) return { error: `Не задан ключ ${custom.keyEnv} в настройках Vercel` }
       return { llm: googleChain(), note: `Не задан ключ ${custom.keyEnv} — используется модель Google` }
@@ -475,7 +494,7 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
   const user = buildTranscript(msgs)
 
   const usage: { tokens: number; model: string } = { tokens: 0, model: '' }
-  const resolved = await resolveChatLlm(db, cfg.llm_model, (u) => { usage.tokens = u.total_tokens; usage.model = u.model })
+  const resolved = await resolveChatLlm(db, cfg.llm_model, (u) => { usage.tokens = u.total_tokens; usage.model = u.model }, agent.secrets_enc, cfg.llm_client)
   if ('error' in resolved) {
     await logTechError(db, { level: 'error', scope: 'runtime', code: 'llm_not_configured', message: resolved.error, client_id: agent.client_id, agent_id: agent.id })
     return err('llm_error', 503, 'Агент временно недоступен')

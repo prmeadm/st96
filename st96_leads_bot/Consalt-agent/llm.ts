@@ -49,8 +49,10 @@ export function openAiCompatible(cfg: { apiKey: string; baseUrl?: string; model?
     for (const model of models) {
       const r = await call(model, system, user)
       if (r.ok) {
-        const data = (await r.json()) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } }
-        const text = data.choices?.[0]?.message?.content
+        const data = (await r.json()) as { choices?: { message?: { content?: string; reasoning_content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } }
+        // OpenCode Go может вернуть content: null и текст в reasoning_content — берём его как ответ.
+        const msg = data.choices?.[0]?.message
+        const text = msg?.content || msg?.reasoning_content
         if (text) {
           await record(cfg.onUsage, { model, feature: feature ?? 'other', system, user, text, usage: data.usage })
           return text

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import handler from '../../API-ST96/handlers/sale-agent'
+import { chat as saleChat } from './saleAgent/chat'
 
 const req = (method: string, url: string, body?: unknown) =>
   new Request('http://localhost/api/sale-agent' + url, {
@@ -63,5 +64,57 @@ test('sale-agent: сбой LLM → 502 и НЕ раскрывает модель
     delete process.env.LLM_BASE_URL
     delete process.env.LLM_MODEL
     delete process.env.LLM_API_KEY
+  }
+})
+
+/** Минимальная заглушка БД для chat(): активный период, диалог, лимит сообщений, баланс, настройки. */
+function chatDb(captured: { errors: Record<string, unknown>[] }): unknown {
+  const future = new Date(Date.now() + 86_400_000).toISOString()
+  const period = { id: 'per1', package_id: null, period_end: future, credits_limit: 100, credits_used: 0, status: 'active' }
+  const conv = { id: 'conv1', messages_count: 0, visitor_id: null }
+  return {
+    rpc: async () => ({ data: { period_left: 100, topup_left: 0, total_left: 100, period_end: future }, error: null }),
+    from: (table: string) => {
+      const result = table === 'package_periods'
+        ? { data: [period], error: null }
+        : table === 'sale_agent_messages'
+          ? { count: 0, error: null }
+          : { data: [], error: null }
+      const q: Record<string, unknown> = {}
+      const self = () => q
+      for (const m of ['select', 'eq', 'gte', 'gt', 'order', 'limit', 'in', 'not', 'update']) q[m] = self
+      q.maybeSingle = async () => ({ data: table === 'sale_agent_conversations' ? conv : null, error: null })
+      q.insert = async (row: Record<string, unknown>) => {
+        if (table === 'sale_agent_errors') captured.errors.push(row)
+        return { data: null, error: null }
+      }
+      q.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => Promise.resolve(result).then(resolve, reject)
+      return q
+    },
+  }
+}
+
+test('sale-agent: агент с моделью opencode:foo без ключей → 503 llm_not_configured', async () => {
+  const saved = { oc: process.env.OPENCODE_API_KEY, ocFallback: process.env.LLM_KEY_OPENCODE }
+  delete process.env.OPENCODE_API_KEY
+  delete process.env.LLM_KEY_OPENCODE
+  try {
+    const captured = { errors: [] as Record<string, unknown>[] }
+    const agent = {
+      id: 'agent-1', client_id: 'client-1', project_id: 'project-1', name: 'Тест', site_url: null,
+      status: 'active', config: { llm_model: 'opencode:foo' }, delivery: null, limits: null,
+      secrets_enc: null, knowledge_text: null, last_seen_at: null, public_key: 'sa_testtesttest',
+    }
+    const res = await saleChat(chatDb(captured) as never, agent as never, {
+      visitor_id: 'v1', conversation_id: 'conv1', page: null, messages: [{ role: 'user', content: 'привет' }],
+    })
+    assert.ok('code' in res)
+    assert.equal(res.status, 503)
+    assert.ok(captured.errors.some((e) => e.code === 'llm_not_configured'), 'в журнал пишется llm_not_configured')
+  } finally {
+    if (saved.oc === undefined) delete process.env.OPENCODE_API_KEY
+    else process.env.OPENCODE_API_KEY = saved.oc
+    if (saved.ocFallback === undefined) delete process.env.LLM_KEY_OPENCODE
+    else process.env.LLM_KEY_OPENCODE = saved.ocFallback
   }
 })

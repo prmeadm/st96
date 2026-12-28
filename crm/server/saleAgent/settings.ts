@@ -2,7 +2,7 @@
 // лимитов, сниппет и вычисление статуса продукта. Единый источник для API кабинета,
 // публичного рантайма и админки.
 
-import { AUTO_MODEL, CUSTOM_PREFIX, CUSTOM_SETTING, isKnownModel, parseCustom } from '../../../st96_leads_bot/Consalt-agent/models'
+import { AUTO_MODEL, CLIENT_MODEL, CUSTOM_PREFIX, CUSTOM_SETTING, isKnownModel, OPENCODE_PREFIX, parseCustom, PRIVATE_HOST } from '../../../st96_leads_bot/Consalt-agent/models'
 
 type Db = any
 
@@ -184,6 +184,9 @@ const chatFromAccent = (accent: unknown): ChatTheme => {
   return hit ?? DEFAULT_APPEARANCE.chat
 }
 
+/** Своя модель клиента: OpenAI-совместимый адрес и модель, ключ — только в secrets_enc агента. */
+export type LlmClient = { baseUrl: string; model: string }
+
 export type WidgetConfig = {
   name: string
   greeting: string
@@ -204,8 +207,10 @@ export type WidgetConfig = {
   forbidden: string[]
   /** Свой промпт (для methodology = custom / strict_script). */
   custom_prompt: string | null
-  /** Модель ИИ этого виджета: auto (глобальная настройка) | id каталога Google | custom:<id>. */
+  /** Модель ИИ этого виджета: auto (глобальная настройка) | id каталога Google | custom:<id> | opencode:<id> | client. */
   llm_model: string
+  /** Адрес и модель своей модели клиента (llm_model = client); ключ хранится зашифрованным в секретах. */
+  llm_client: LlmClient | null
   /** Источник каталога и его настройки. */
   catalog: CatalogConfig
   /** Разрешённые интерактивные действия на сайте клиента. */
@@ -239,6 +244,7 @@ export const DEFAULT_CONFIG: WidgetConfig = {
   forbidden: [],
   custom_prompt: null,
   llm_model: 'auto',
+  llm_client: null,
   catalog: { mode: 'off', site: { max_pages: 30, include_services: true }, feed: { url: null, format: 'yml' } },
   interactivity: { navigate: true, scroll: true, highlight: true, lead: true, product: true, cart: true },
 }
@@ -278,6 +284,30 @@ function normalizeForbidden(v: unknown, fallback: string[]): string[] {
     if (out.length >= 20) break
   }
   return out
+}
+
+/** Проверка своей модели клиента: только https, без логина/пароля, не внутренний хост, нормализованный адрес. */
+function parseLlmClient(raw: unknown): LlmClient | null {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as Record<string, unknown>
+  const model = typeof o.model === 'string' ? o.model.trim() : ''
+  if (!/^[A-Za-z0-9._:/@-]{1,100}$/.test(model)) return null
+  let u: URL
+  try {
+    u = new URL(String(o.baseUrl ?? '').trim())
+  } catch {
+    return null
+  }
+  if (u.protocol !== 'https:' || u.username || u.password) return null
+  if (PRIVATE_HOST.test(u.hostname)) return null
+  return { baseUrl: u.origin + u.pathname.replace(/\/$/, ''), model }
+}
+
+/** llm_client из запроса: невалидно → prev (если валиден), иначе null. */
+export function normalizeLlmClient(raw: unknown, prev?: unknown): LlmClient | null {
+  const fallback = parseLlmClient(prev)
+  if (raw === undefined) return fallback
+  return parseLlmClient(raw) ?? fallback
 }
 
 export function normalizeConfig(raw: unknown, prev?: unknown, options: AppearanceOptions = DEFAULT_APPEARANCE_OPTIONS, defaults?: WidgetAppearance, productFeatures?: ProductFeatures): WidgetConfig {
@@ -380,12 +410,19 @@ export function normalizeConfig(raw: unknown, prev?: unknown, options: Appearanc
     cart: bool(ri.cart, pi.cart),
   }
 
-  // Модель ИИ: 'auto' (глобальная настройка), id каталога Google или custom:<id> (проверка
-  // существования своей модели — в productSaveResponse, там есть доступ к app_settings).
+  // Модель ИИ: 'auto' (глобальная настройка), id каталога Google, custom:<id> (проверка
+  // существования своей модели — в productSaveResponse, там есть доступ к app_settings),
+  // opencode:<id> (модель подписки владельца) или client (своя модель на ключе клиента).
   const rawLlm = r.llm_model !== undefined ? r.llm_model : base.llm_model
-  const llmModel = typeof rawLlm === 'string' && rawLlm.trim() && (isKnownModel(rawLlm.trim()) || rawLlm.trim().startsWith(CUSTOM_PREFIX))
-    ? rawLlm.trim()
-    : AUTO_MODEL
+  const llmRaw = typeof rawLlm === 'string' ? rawLlm.trim() : ''
+  const llmKnown = !!llmRaw && (
+    isKnownModel(llmRaw as unknown) ||
+    llmRaw.startsWith(CUSTOM_PREFIX) ||
+    llmRaw === CLIENT_MODEL ||
+    (llmRaw.startsWith(OPENCODE_PREFIX) && /^opencode:[A-Za-z0-9._-]{1,100}$/.test(llmRaw))
+  )
+  const llmModel = llmKnown ? llmRaw : AUTO_MODEL
+  const llmClient = normalizeLlmClient(r.llm_client !== undefined ? r.llm_client : base.llm_client, base.llm_client)
 
   return {
     name: r.name !== undefined ? str(r.name, 80) || DEFAULT_CONFIG.name : base.name,
@@ -403,6 +440,7 @@ export function normalizeConfig(raw: unknown, prev?: unknown, options: Appearanc
     depth: oneOf(r.depth, DEPTHS, base.depth),
     forbidden: r.forbidden !== undefined ? normalizeForbidden(r.forbidden, base.forbidden) : base.forbidden,
     llm_model: llmModel,
+    llm_client: llmClient,
     custom_prompt: r.custom_prompt !== undefined
       ? (typeof r.custom_prompt === 'string' && r.custom_prompt.trim() ? str(r.custom_prompt, 2000) : null)
       : base.custom_prompt ?? null,
@@ -655,6 +693,9 @@ export function installInstructions(platform: Platform, lang: 'ru' | 'en' = 'ru'
   }
   return isEn ? steps[platform].en : steps[platform].ru
 }
+
+/** Маска ключа клиента: только последние 4 знака, полный ключ наружу не отдаётся. */
+export const maskTail = (key: string): string => '***' + key.slice(-4)
 
 export function maskKey(key: string | null | undefined): string {
   if (!key) return '—'

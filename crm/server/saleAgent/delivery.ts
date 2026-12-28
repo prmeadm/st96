@@ -53,6 +53,11 @@ export async function readChannelSecrets(agent: { secrets_enc: Record<string, un
   }
 }
 
+/** Ключ API своей модели клиента (llm_api_key) из зашифрованных секретов агента. */
+export async function readLlmKey(secretsEnc: Record<string, unknown> | null): Promise<string | null> {
+  return readSecret(secretsEnc, 'llm_api_key')
+}
+
 const clean = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '')
 
 /** HTML-экранирование значений, которые вводит посетитель: они подставляются в письмо без экранирования (`replaceVars`). */

@@ -21,3 +21,33 @@ test('общий срок обращений к модели: зависший �
     clearInterval(keepAlive)
   }
 })
+
+test('ответ с content: null и текстом в reasoning_content не теряется (OpenCode Go)', async () => {
+  const real = globalThis.fetch
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ choices: [{ message: { content: null, reasoning_content: 'текст' } }] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })) as typeof fetch
+  try {
+    const llm = openAiCompatible({ apiKey: 'k', model: 'm' })
+    assert.equal(await llm({ system: 's', user: 'u' }), 'текст')
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test('обычный content по-прежнему приоритетнее reasoning_content', async () => {
+  const real = globalThis.fetch
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ choices: [{ message: { content: 'ответ', reasoning_content: 'размышление' } }] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })) as typeof fetch
+  try {
+    const llm = openAiCompatible({ apiKey: 'k', model: 'm' })
+    assert.equal(await llm({ system: 's', user: 'u' }), 'ответ')
+  } finally {
+    globalThis.fetch = real
+  }
+})

@@ -143,8 +143,10 @@ export type AgentWidgetConfig = {
   depth: DialogDepth
   forbidden: string[]
   custom_prompt: string | null
-  /** Модель ИИ виджета: auto (глобальная настройка) | id каталога Google | custom:<id>. */
+  /** Модель ИИ виджета: auto (глобальная настройка) | id каталога Google | custom:<id> | opencode:<id> | client. */
   llm_model: string
+  /** Адрес и модель своей модели клиента (llm_model = client); ключ на сервере зашифрован. */
+  llm_client: { baseUrl: string; model: string } | null
   catalog: CatalogConfig
   interactivity: InteractivityConfig
 }
@@ -160,6 +162,8 @@ export type CabinetProductDetail = CabinetProduct & {
   public_key: string
   embed_snippet: string
   config: AgentWidgetConfig
+  /** Модель ИИ и наличие ключа клиента: сам ключ наружу не отдаётся, только маска. */
+  llm: { model: string; has_client_key: boolean; key_mask: string | null }
   /** Наборы внешнего вида из глобальных настроек продукта (правит админ-панель). */
   appearance_options: AppearanceOptions
   /** Включённые функции продукта (глобально, клиент не выключает). */
@@ -204,8 +208,9 @@ export type CabinetProductSave = {
   secrets?: {
     telegram_bot_token?: string
     webhook_secret?: string
+    llm_api_key?: string
   }
-  clear_secrets?: ('telegram_bot_token' | 'webhook_secret')[]
+  clear_secrets?: ('telegram_bot_token' | 'webhook_secret' | 'llm_api_key')[]
 }
 
 export type CabinetProductsResponse = { products: CabinetProduct[] }

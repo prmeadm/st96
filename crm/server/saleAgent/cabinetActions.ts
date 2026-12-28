@@ -2,6 +2,7 @@
 // (cookie-сессия), поэтому client_id всегда известен и чужие агенты недоступны.
 
 import type { CabinetProductDetail } from '../../shared/saleAgent'
+import { CLIENT_MODEL } from '../../../st96_leads_bot/Consalt-agent/models'
 import { agentSecret, deliverLead } from './delivery'
 import { logTechError } from './errors'
 import { ensureAgentsForClient, ensureAgentForProject } from './provision'
@@ -80,7 +81,7 @@ type SaveBody = {
   knowledge_text?: unknown
   config?: unknown
   delivery?: unknown
-  secrets?: { telegram_bot_token?: unknown; webhook_secret?: unknown }
+  secrets?: { telegram_bot_token?: unknown; webhook_secret?: unknown; llm_api_key?: unknown }
   clear_secrets?: unknown
 }
 
@@ -126,6 +127,7 @@ export async function productSaveResponse(db: Db, clientId: string, body: SaveBo
   if (body.knowledge_text !== undefined) {
     patch.knowledge_text = clip(body.knowledge_text, 20000) || null
   }
+  let clientModelSelected = false
   if (body.config !== undefined) {
     const product = await loadProductSettings(db)
     const options: AppearanceOptions = product.appearance
@@ -137,6 +139,13 @@ export async function productSaveResponse(db: Db, clientId: string, body: SaveBo
       if (!custom.some((m) => m.id === next.llm_model)) {
         throw new CabinetError('model_not_found', 422, 'Такой модели нет в списке — выберите другую в разделе «Модель»')
       }
+    }
+    // opencode:<id> принимаем по паттерну (живой сверки с подпиской нет); client требует адрес и модель.
+    if (next.llm_model === CLIENT_MODEL) {
+      if (!next.llm_client) {
+        throw new CabinetError('llm_client_required', 422, 'Укажите адрес API и модель для своей модели клиента')
+      }
+      clientModelSelected = true
     }
     patch.config = next
   }
@@ -151,11 +160,17 @@ export async function productSaveResponse(db: Db, clientId: string, body: SaveBo
   const secretsPatch: Record<string, unknown> = { ...(agent.secrets_enc ?? {}) }
   const clear = Array.isArray(body.clear_secrets) ? body.clear_secrets.filter((x): x is string => typeof x === 'string') : []
   for (const name of clear) {
-    if (name === 'telegram_bot_token' || name === 'webhook_secret') delete secretsPatch[name]
+    if (name === 'telegram_bot_token' || name === 'webhook_secret' || name === 'llm_api_key') delete secretsPatch[name]
+  }
+  // Ключ клиента для своей модели / custom-модели / моделей подписки: 20–200 знаков, латиница, цифры и . _ -
+  const llmKeyRaw = typeof body.secrets?.llm_api_key === 'string' ? body.secrets.llm_api_key.trim() : ''
+  if (llmKeyRaw && !/^[A-Za-z0-9._-]{20,200}$/.test(llmKeyRaw)) {
+    throw new CabinetError('invalid_llm_key', 422, 'Ключ выглядит неправильно (20–200 знаков: латиница, цифры, . _ -)')
   }
   const incoming: [string, unknown][] = [
     ['telegram_bot_token', body.secrets?.telegram_bot_token],
     ['webhook_secret', body.secrets?.webhook_secret],
+    ['llm_api_key', llmKeyRaw || undefined],
   ]
   const toSeal = incoming.filter(([, v]) => typeof v === 'string' && (v as string).trim().length >= 10)
   if (toSeal.length) {
@@ -172,6 +187,11 @@ export async function productSaveResponse(db: Db, clientId: string, body: SaveBo
     }
   }
   if (JSON.stringify(secretsPatch) !== JSON.stringify(agent.secrets_enc ?? {})) patch.secrets_enc = secretsPatch
+
+  // Своя модель клиента без ключа работать не сможет: нужен новый ключ или уже сохранённый.
+  if (clientModelSelected && !llmKeyRaw && !secretsPatch.llm_api_key) {
+    throw new CabinetError('llm_key_required', 422, 'Вставьте API-ключ клиента для своей модели')
+  }
 
   // Включённый Telegram без сохранённого токена — не ошибка сохранения доставки, но подсветим статусом.
   const delivery = (patch.delivery ?? agent.delivery) as { telegram?: { enabled?: boolean } } | null

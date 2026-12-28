@@ -6,7 +6,7 @@ import { supabase } from '../supabase'
 import { callApi } from '../api'
 import { fmtDate } from '../types'
 import { Icon } from '../ui/Icon'
-import { AUTO_MODEL, MODELS, parseCustom, type CustomModel } from '../../../st96_leads_bot/Consalt-agent/models'
+import { AUTO_MODEL, CLIENT_MODEL, CUSTOM_PREFIX, MODELS, OPENCODE_PREFIX, PRESETS, parseCustom, type CustomModel, type OcModel } from '../../../st96_leads_bot/Consalt-agent/models'
 import { agentStatus, type AdminAgent } from './SaleAgentPage'
 import './crm.css'
 import './leads.css'
@@ -21,6 +21,8 @@ type Product = {
   config: any
   delivery: any
   limits: { messages_per_min: number; credits_per_message: number }
+  /** Модель ИИ и наличие ключа клиента (сам ключ наружу не отдаётся — только маска). */
+  llm?: { model?: string; has_client_key?: boolean; key_mask?: string | null }
   knowledge_text: string
   leads_total: number
   messages_total: number
@@ -43,6 +45,9 @@ const ERR: Record<string, string> = {
   webhook_url_required: 'Укажите адрес webhook',
   telegram_token_required: 'Вставьте токен бота, чтобы включить Telegram',
   invalid_telegram_token: 'Токен бота выглядит неправильно',
+  invalid_llm_key: 'Ключ выглядит неправильно (20–200 знаков: латиница, цифры, . _ -)',
+  llm_key_required: 'Вставьте API-ключ клиента для своей модели',
+  llm_client_required: 'Укажите адрес API и модель для своей модели клиента',
   invalid_url: 'Проверьте адрес сайта',
   secrets_not_configured: 'Сохранение ключей временно недоступно',
   save_failed: 'Не удалось сохранить настройки',
@@ -77,12 +82,14 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
   const [errors, setErrors] = useState<ErrRow[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [secrets, setSecrets] = useState({ telegram_bot_token: '', webhook_secret: '' })
+  const [secrets, setSecrets] = useState({ telegram_bot_token: '', webhook_secret: '', llm_api_key: '' })
+  const [clearLlmKey, setClearLlmKey] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [level, setLevel] = useState('')
   const [customModels, setCustomModels] = useState<CustomModel[]>([])
+  const [opencodeModels, setOpencodeModels] = useState<OcModel[]>([])
   const [globalModel, setGlobalModel] = useState<string>(AUTO_MODEL)
   const [modelCheck, setModelCheck] = useState<{ busy?: boolean; ok?: boolean; text?: string }>({})
 
@@ -111,6 +118,20 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
     setCustomModels(parseCustom(typeof map.llm_custom_models === 'string' ? map.llm_custom_models : null))
   }, [])
   useEffect(() => { void loadModels() }, [loadModels])
+
+  // Модели подписки OpenCode Go (список из API, при сбое — снапшот). Пусто — группа скрыта.
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      try {
+        const r = await callApi<{ ok?: boolean; models?: OcModel[] }>('/api/agent-model', { action: 'opencode_models' })
+        if (alive && r.ok && Array.isArray(r.data.models)) setOpencodeModels(r.data.models)
+      } catch {
+        /* список подписки необязателен: без него группа просто не показывается */
+      }
+    })()
+    return () => { alive = false }
+  }, [])
 
   useEffect(() => {
     void load()
@@ -147,14 +168,17 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
     const sec: Record<string, string> = {}
     if (secrets.telegram_bot_token.trim()) sec.telegram_bot_token = secrets.telegram_bot_token.trim()
     if (secrets.webhook_secret.trim()) sec.webhook_secret = secrets.webhook_secret.trim()
+    if (secrets.llm_api_key.trim()) sec.llm_api_key = secrets.llm_api_key.trim()
     if (Object.keys(sec).length) body.secrets = sec
+    if (clearLlmKey) body.clear_secrets = ['llm_api_key']
     const r = await callApi<{ product: Product }>('/api/cabinet-admin?action=sale_agent_save', body)
     setBusy(false)
     if (!r.ok) {
       setError(ERR[r.error] || r.error)
       return
     }
-    setSecrets({ telegram_bot_token: '', webhook_secret: '' })
+    setSecrets({ telegram_bot_token: '', webhook_secret: '', llm_api_key: '' })
+    setClearLlmKey(false)
     setProduct(r.data.product)
     setDraft(persistDraft(r.data.product))
     setNotice('Настройки сохранены. Виджет применит их при следующем открытии на сайте.')
@@ -173,7 +197,7 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
 
   const checkModel = async (id: string) => {
     setModelCheck({ busy: true })
-    const r = await callApi<{ ok: boolean; ms?: number; error?: string }>('/api/agent-model', { action: 'test', id })
+    const r = await callApi<{ ok: boolean; ms?: number; error?: string }>('/api/agent-model', { action: 'test', id, agentId })
     setModelCheck(r.ok && r.data.ok
       ? { ok: true, text: `Работает, ответ за ${((r.data.ms ?? 0) / 1000).toFixed(1)} с` }
       : { ok: false, text: r.ok ? r.data.error : r.error })
@@ -311,8 +335,60 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
                     <select id="sam-llm-model" value={draft.config.llm_model ?? 'auto'} onChange={(e) => cfg({ llm_model: e.target.value })}>
                       <option value="auto">Авто — глобальная настройка ({globalModel === AUTO_MODEL ? 'весь каталог Google' : MODELS.find((m) => m.id === globalModel)?.name ?? globalModel})</option>
                       {MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      {opencodeModels.length > 0 && (
+                        <optgroup label="OpenCode Go (подписка)">
+                          {opencodeModels.map((m) => {
+                            const ctx = m.context ? ' · ' + Math.round(m.context / 1000) + 'k' : ''
+                            const noJson = m.structured === false ? ' (без JSON)' : ''
+                            const quota = Object.entries(m.monthly ?? {}).map(([plan, n]) => plan + ': ' + n).join(', ')
+                            return (
+                              <option key={m.id} value={OPENCODE_PREFIX + m.id} title={quota ? 'Запросов в месяц — ' + quota : undefined}>
+                                {m.name + ctx + noJson}
+                              </option>
+                            )
+                          })}
+                        </optgroup>
+                      )}
                       {customModels.map((m) => <option key={m.id} value={m.id}>{m.name} (своя)</option>)}
+                      <option value="client">Своя модель на ключе клиента</option>
                     </select>
+                    {draft.config.llm_model === CLIENT_MODEL && (
+                      <div style={{ marginTop: 8 }}>
+                        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                          {PRESETS.map((p) => (
+                            <button
+                              key={p.key}
+                              type="button"
+                              className="btn"
+                              title={p.modelHint}
+                              onClick={() => cfg({ llm_client: { ...(draft.config.llm_client ?? { model: '' }), baseUrl: p.baseUrl } })}
+                            >
+                              {p.label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="sam-grid" style={{ marginTop: 8 }}>
+                          <div className="fld">
+                            <label htmlFor="sam-llm-client-base">Адрес API</label>
+                            <input
+                              id="sam-llm-client-base"
+                              value={draft.config.llm_client?.baseUrl ?? ''}
+                              onChange={(e) => cfg({ llm_client: { ...(draft.config.llm_client ?? { model: '' }), baseUrl: e.target.value } })}
+                              placeholder="https://api.example.com/v1"
+                            />
+                          </div>
+                          <div className="fld">
+                            <label htmlFor="sam-llm-client-model">Модель</label>
+                            <input
+                              id="sam-llm-client-model"
+                              value={draft.config.llm_client?.model ?? ''}
+                              onChange={(e) => cfg({ llm_client: { ...(draft.config.llm_client ?? { baseUrl: '' }), model: e.target.value } })}
+                              placeholder="идентификатор модели"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <div className="fld">
                     <label>Проверка</label>
@@ -334,9 +410,38 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
                     </div>
                   </div>
                 </div>
+                {(draft.config.llm_model === CLIENT_MODEL
+                  || String(draft.config.llm_model ?? '').startsWith(OPENCODE_PREFIX)
+                  || String(draft.config.llm_model ?? '').startsWith(CUSTOM_PREFIX)) && (
+                  <div className="fld" style={{ marginTop: 10 }}>
+                    <label htmlFor="sam-llm-key">API-ключ клиента</label>
+                    <div className="row">
+                      <input
+                        id="sam-llm-key"
+                        type="password"
+                        autoComplete="off"
+                        value={secrets.llm_api_key}
+                        onChange={(e) => setSecrets({ ...secrets, llm_api_key: e.target.value })}
+                        placeholder={product.llm?.has_client_key
+                          ? 'ключ сохранён (' + product.llm.key_mask + ') — вставьте новый, чтобы заменить'
+                          : 'API-ключ клиента (необязательно — иначе ключ владельца)'}
+                      />
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => { setClearLlmKey(true); setSecrets({ ...secrets, llm_api_key: '' }) }}
+                      >
+                        Убрать ключ клиента
+                      </button>
+                    </div>
+                    {clearLlmKey && <div className="hint">Ключ клиента будет удалён при сохранении.</div>}
+                  </div>
+                )}
                 <div className="hint" style={{ marginTop: 6 }}>
                   «Авто» — модель из раздела Настройки → Модель. Конкретная модель работает всегда первой,
                   при её недоступности пробуются остальные из каталога Google. Своя модель — строго сама по себе.
+                  OpenCode Go — модели вашей подписки; если задан ключ клиента, виджет работает на его аккаунте.
+                  Ключ клиента хранится зашифрованным и не показывается полностью.
                 </div>
               </section>
 

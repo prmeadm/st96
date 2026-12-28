@@ -4,6 +4,7 @@
 import type { CabinetProduct, CabinetProductDetail, AgentCredits } from '../../shared/saleAgent'
 import { getBalance } from './balance'
 import { loadCatalogStatus } from './catalog'
+import { readLlmKey } from './delivery'
 import {
   activeAgentPeriod,
   embedSnippet,
@@ -11,6 +12,7 @@ import {
   hasWebhookSecret,
   installInstructions,
   loadProductSettings,
+  maskTail,
   normalizeConfig,
   normalizeDelivery,
   normalizeLimits,
@@ -192,6 +194,7 @@ export async function getProduct(db: Db, clientId: string, agentId: string): Pro
   const catalogStatus = await loadCatalogStatus(db, row.id, config)
   const delivery = normalizeDelivery(row.delivery, null)
   const limits = normalizeLimits(row.limits, null)
+  const llmKey = await readLlmKey((row.secrets_enc as Record<string, unknown> | null) ?? null)
   const balance = await getBalance(db, row.id).catch(() => base.credits)
 
   const since = new Date(Date.now() - 6 * 86400_000).toISOString().slice(0, 10)
@@ -230,6 +233,7 @@ export async function getProduct(db: Db, clientId: string, agentId: string): Pro
     public_key: row.public_key,
     embed_snippet: embedSnippet(row.public_key, config.lang),
     config,
+    llm: { model: config.llm_model, has_client_key: !!llmKey, key_mask: llmKey ? maskTail(llmKey) : null },
     appearance_options: product.appearance,
     features: product.features,
     catalog_status: catalogStatus,

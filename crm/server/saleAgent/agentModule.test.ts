@@ -9,6 +9,7 @@ import {
   embedSnippet,
   installInstructions,
   maskKey,
+  maskTail,
   normalizeConfig,
   normalizeDelivery,
   normalizeLimits,
@@ -376,5 +377,80 @@ test('resolveChatLlm: без LLM_API_KEY — ошибка; свой выбор (
   } finally {
     if (realKey === undefined) delete process.env.LLM_API_KEY; else process.env.LLM_API_KEY = realKey
     if (realX === undefined) delete process.env.LLM_KEY_TESTX; else process.env.LLM_KEY_TESTX = realX
+  }
+})
+
+test('normalizeConfig: OpenCode-модели, «client» и llm_client сохраняются, мусор отбрасывается', () => {
+  assert.equal(normalizeConfig({ llm_model: 'opencode:glm-5.3' }).llm_model, 'opencode:glm-5.3')
+  assert.equal(normalizeConfig({ llm_model: 'opencode:deepseek-v4.1-flash' }).llm_model, 'opencode:deepseek-v4.1-flash')
+  assert.equal(normalizeConfig({ llm_model: 'client' }).llm_model, 'client')
+  assert.equal(normalizeConfig({ llm_model: 'opencode:' }).llm_model, 'auto')
+  assert.equal(normalizeConfig({ llm_model: 'opencode:модель' }).llm_model, 'auto')
+  assert.equal(normalizeConfig({ llm_model: 'opencode:' + 'x'.repeat(120) }).llm_model, 'auto')
+  assert.equal(normalizeConfig({ llm_model: 'client-other' }).llm_model, 'auto')
+  assert.equal(normalizeConfig({ llm_model: 'Client' }).llm_model, 'auto')
+
+  const client = normalizeConfig({ llm_model: 'client', llm_client: { baseUrl: 'https://api.example.com/v1/', model: 'gpt-4o-mini' } })
+  assert.deepEqual(client.llm_client, { baseUrl: 'https://api.example.com/v1', model: 'gpt-4o-mini' })
+  assert.equal(normalizeConfig({ llm_client: { baseUrl: 'http://api.example.com/v1', model: 'm' } }).llm_client, null)
+  assert.equal(normalizeConfig({ llm_client: { baseUrl: 'https://user:pass@api.example.com/v1', model: 'm' } }).llm_client, null)
+  assert.equal(normalizeConfig({ llm_client: { baseUrl: 'https://localhost/v1', model: 'm' } }).llm_client, null)
+  assert.equal(normalizeConfig({ llm_client: { baseUrl: 'https://api.example.com/v1', model: 'плохая модель' } }).llm_client, null)
+
+  // невалидное значение не стирает прежний валидный llm_client
+  const prev = normalizeConfig({ llm_model: 'client', llm_client: { baseUrl: 'https://api.example.com/v1', model: 'm1' } })
+  assert.deepEqual(normalizeConfig({ llm_client: { baseUrl: 'http://insecure/v1', model: 'm2' } }, prev).llm_client, { baseUrl: 'https://api.example.com/v1', model: 'm1' })
+  // поле не передано — прежние адрес и модель сохраняются
+  assert.deepEqual(normalizeConfig({ tone: 'sales' }, prev).llm_client, { baseUrl: 'https://api.example.com/v1', model: 'm1' })
+})
+
+test('maskTail: наружу отдаются только последние 4 знака ключа', () => {
+  assert.equal(maskTail('sk-client-1234567890abcd'), '***abcd')
+  assert.equal(maskTail('abcd'), '***abcd')
+  assert.ok(!maskTail('supersecretkey12345678').includes('supersecret'))
+})
+
+test('resolveChatLlm: OpenCode Go на ключе владельца, своя модель клиента на ключе клиента, ошибки без ключей', async () => {
+  const { resolveChatLlm } = await import('./chat.js')
+  const { sealConfig } = await import('../paymentSecrets.js')
+  const names = ['LLM_API_KEY', 'LLM_MODEL', 'OPENCODE_API_KEY', 'LLM_KEY_OPENCODE', 'AGENT_SECRET', 'PAYMENTS_SECRET']
+  const saved = Object.fromEntries(names.map((n) => [n, process.env[n]]))
+  for (const n of names) delete process.env[n]
+  try {
+    // opencode: без ключей — честная ошибка
+    const noKey = await resolveChatLlm(dbSettings({}), 'opencode:glm-5.3', () => {})
+    assert.ok('error' in noKey && /OPENCODE_API_KEY/.test(noKey.error))
+
+    // opencode: ключ владельца из окружения — без фолбэков
+    process.env.OPENCODE_API_KEY = 'oc-test-owner-key'
+    const ownerKey = await resolveChatLlm(dbSettings({}), 'opencode:glm-5.3', () => {})
+    assert.ok('llm' in ownerKey && !('note' in ownerKey))
+    delete process.env.OPENCODE_API_KEY
+
+    // 'client' без llm_client и без ключа — понятные ошибки
+    process.env.AGENT_SECRET = 'agent-secret-for-tests'
+    const sealed = await sealConfig({ value: 'sk-client-1234567890abcdef' }, process.env.AGENT_SECRET)
+    const noClientCfg = await resolveChatLlm(dbSettings({}), 'client', () => {})
+    assert.ok('error' in noClientCfg && /не настроена/.test(noClientCfg.error))
+    const noClientKey = await resolveChatLlm(dbSettings({}), 'client', () => {}, null, { baseUrl: 'https://api.example.com/v1', model: 'm1' })
+    assert.ok('error' in noClientKey && /Ключ клиента/.test(noClientKey.error))
+
+    // 'client' с запечатанным ключом клиента — работает на ключе клиента
+    const clientLlm = await resolveChatLlm(dbSettings({}), 'client', () => {}, { llm_api_key: sealed }, { baseUrl: 'https://api.example.com/v1', model: 'm1' })
+    assert.ok('llm' in clientLlm && !('note' in clientLlm))
+
+    // opencode: с ключом клиента работает на его аккаунте даже без ключа владельца
+    const opencodeClient = await resolveChatLlm(dbSettings({}), 'opencode:glm-5.3', () => {}, { llm_api_key: sealed })
+    assert.ok('llm' in opencodeClient && !('note' in opencodeClient))
+
+    // custom: с ключом клиента — строгая модель на ключе клиента
+    const customDb = dbSettings({ llm_custom_models: JSON.stringify([{ id: 'custom:x1', name: 'X', baseUrl: 'https://x.api/v1', model: 'm', keyEnv: 'LLM_KEY_TESTX' }]) })
+    const customClient = await resolveChatLlm(customDb, 'custom:x1', () => {}, { llm_api_key: sealed })
+    assert.ok('llm' in customClient && !('note' in customClient))
+  } finally {
+    for (const n of names) {
+      if (saved[n] === undefined) delete process.env[n]
+      else process.env[n] = saved[n]
+    }
   }
 })
