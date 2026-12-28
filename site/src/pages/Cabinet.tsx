@@ -46,6 +46,7 @@ const PKG_EN: Record<string, string> = {
   Ультимейт: 'Ultimate',
   'Sale AI-агент — Старт': 'Sale AI Agent — Start',
   'Sale AI-агент — Базовый': 'Sale AI Agent — Basic',
+  'Sale AI-агент — Про': 'Sale AI Agent — Pro',
   'Sale AI-агент — Профессиональный': 'Sale AI Agent — Professional',
   'Sale AI-агент — Бизнес': 'Sale AI Agent — Business',
 }
