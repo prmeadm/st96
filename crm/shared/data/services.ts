@@ -528,7 +528,7 @@ export const services: Service[] = [
       plans: [
         {
           key: 'support-basic',
-          name: 'Базовый',
+          name: 'Basic',
           tagline: 'Для лендингов и небольших сайтов',
           price: 320,
           features: [
@@ -540,7 +540,7 @@ export const services: Service[] = [
         },
         {
           key: 'support-standard',
-          name: 'Стандартный',
+          name: 'Standard',
           tagline: 'Для каталогов и интернет-магазинов',
           price: 560,
           features: [
@@ -552,7 +552,7 @@ export const services: Service[] = [
         },
         {
           key: 'support-professional',
-          name: 'Профессиональный',
+          name: 'Professional',
           tagline: 'Для растущих проектов',
           price: 720,
           featured: true,
@@ -565,7 +565,7 @@ export const services: Service[] = [
         },
         {
           key: 'support-ultimate',
-          name: 'Ультимейт',
+          name: 'Ultimate',
           tagline: 'Для платформ и сложных продуктов',
           price: 1025,
           features: [
@@ -701,7 +701,7 @@ export const services: Service[] = [
       plans: [
         {
           key: 'agent-start',
-          name: 'Старт',
+          name: 'Start',
           tagline: 'Для первого запуска на сайте',
           price: 100,
           units: 333,
@@ -714,15 +714,15 @@ export const services: Service[] = [
             { label: 'Сайты', included: true, hint: 'Количество сайтов: 1' },
             { label: 'Сценарии', included: true, hint: 'Подбор товаров и ответы на частые вопросы' },
             { label: 'Интеграции', included: true, hint: 'Парсинг сайта' },
-            { label: 'Выбор AI-модели', included: false, hint: 'Доступен на тарифах «Про» и «Бизнес»' },
-            { label: 'Поддержка', included: false, hint: 'Доступна на тарифах «Базовый», «Про» и «Бизнес»' },
-            { label: 'Индивидуальная настройка', included: false, hint: 'Доступна на тарифах «Про» и «Бизнес»' },
-            { label: 'Управление голосом', included: false, hint: 'Доступно на тарифах «Про» и «Бизнес»' },
+            { label: 'Выбор AI-модели', included: false, hint: 'Доступен на тарифах «Pro» и «Business»' },
+            { label: 'Поддержка', included: false, hint: 'Доступна на тарифах «Basic», «Pro» и «Business»' },
+            { label: 'Индивидуальная настройка', included: false, hint: 'Доступна на тарифах «Pro» и «Business»' },
+            { label: 'Управление голосом', included: false, hint: 'Доступно на тарифах «Pro» и «Business»' },
           ],
         },
         {
           key: 'agent-basic',
-          name: 'Базовый',
+          name: 'Basic',
           tagline: 'Для небольшого магазина',
           price: 245,
           units: 817,
@@ -735,16 +735,16 @@ export const services: Service[] = [
             { label: 'Сайты', included: true, hint: 'Количество сайтов: 1' },
             { label: 'Сценарии', included: true, hint: 'Подбор, FAQ, квиз и лидогенерация' },
             { label: 'Интеграции', included: true, hint: 'Парсинг сайта и фиды' },
-            { label: 'Выбор AI-модели', included: false, hint: 'Доступен на тарифах «Про» и «Бизнес»' },
+            { label: 'Выбор AI-модели', included: false, hint: 'Доступен на тарифах «Pro» и «Business»' },
             { label: 'Поддержка', included: true, hint: 'Базовая поддержка в формате тикетов' },
-            { label: 'Индивидуальная настройка', included: false, hint: 'Доступна на тарифах «Про» и «Бизнес»' },
+            { label: 'Индивидуальная настройка', included: false, hint: 'Доступна на тарифах «Pro» и «Business»' },
             { label: 'Распознавание изображений', included: false, hint: 'Понимание изображений и скриншотов в диалоге' },
-            { label: 'Управление голосом', included: false, hint: 'Доступно на тарифах «Про» и «Бизнес»' },
+            { label: 'Управление голосом', included: false, hint: 'Доступно на тарифах «Pro» и «Business»' },
           ],
         },
         {
           key: 'agent-professional',
-          name: 'Про',
+          name: 'Pro',
           tagline: 'Для растущего бизнеса',
           price: 480,
           featured: true,
@@ -767,7 +767,7 @@ export const services: Service[] = [
         },
         {
           key: 'agent-business',
-          name: 'Бизнес',
+          name: 'Business',
           tagline: 'Для нескольких направлений и white-label',
           price: 780,
           units: 2600,
