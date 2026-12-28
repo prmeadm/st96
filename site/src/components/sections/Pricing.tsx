@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUpRight, Check, Info } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowUpRight, Check, Coins, Info, MessageCircle, Minus } from 'lucide-react'
 import clsx from 'clsx'
 import type { Service } from '../../../../crm/shared/data/services'
+import { monthlyPrice, type DiscountKind } from '../../../../crm/shared/discounts'
 import SectionHeading from '../ui/SectionHeading'
 import { StaggerGroup, StaggerItem } from '../ui/Reveal'
 import MagneticButton from '../ui/MagneticButton'
@@ -13,7 +15,7 @@ const copy = {
     kicker: 'Тарифы',
     monthly: 'Месячная',
     yearly: 'Годовая',
-    save: '−20%',
+    until: 'до',
     perMonth: '/мес',
     billedYearly: 'при оплате за год',
     popular: 'Популярный',
@@ -36,12 +38,18 @@ const copy = {
     topupExtra: 'сверх месячного лимита тарифа',
     free: 'Бесплатно',
     perMessage: 'за сообщение',
+    metricsTitle: 'Эффективность',
+    metricLabels: {
+      speed: 'Скорость ответа',
+      accuracy: 'Точность ответов',
+      power: 'Производительность модели',
+    },
   },
   en: {
     kicker: 'Pricing',
     monthly: 'Monthly',
     yearly: 'Annual',
-    save: '−20%',
+    until: 'until',
     perMonth: '/mo',
     billedYearly: 'billed annually',
     popular: 'Most popular',
@@ -64,6 +72,12 @@ const copy = {
     topupExtra: 'on top of your plan allowance',
     free: 'Free',
     perMessage: 'per message',
+    metricsTitle: 'Performance',
+    metricLabels: {
+      speed: 'Response speed',
+      accuracy: 'Answer accuracy',
+      power: 'Model performance',
+    },
   },
 } as const
 
@@ -72,13 +86,6 @@ const lime = { background: 'var(--color-acid-solid)', color: 'var(--color-on-sol
 
 /** Код пакета в базе (packages.code) — единый ключ между админкой и сайтом. */
 const dbCode = (key: string) => (key.startsWith('support-') ? key.slice('support-'.length) : key)
-
-/** Визуал карточки тарифа: яркие градиенты из бренд-палитры (как у референса), у Базового — нейтральная. */
-const PLAN_VISUALS: Record<string, { bg: string; glow: string }> = {
-  'support-standard': { bg: 'linear-gradient(155deg,#1d4ed8 0%,#0b1226 100%)', glow: '#4d7bff' },
-  'support-professional': { bg: 'linear-gradient(155deg,#7c3aed 0%,#db2777 100%)', glow: '#ff5fa8' },
-  'support-ultimate': { bg: 'linear-gradient(155deg,#0891b2 0%,#155e75 100%)', glow: '#35e6c8' },
-}
 
 /** Блок пакетов: кредиты (из базы) + цена, переключатель месяц/год, докупка кредитов и «Интерпрайс». */
 export default function Pricing({ service }: { service: Service }) {
@@ -96,27 +103,38 @@ export default function Pricing({ service }: { service: Service }) {
   const [yearly, setYearly] = useState(false)
   const [credits, setCredits] = useState<Record<string, number | null>>({})
   const [prices, setPrices] = useState<Record<string, number | null>>({})
+  const [discounts, setDiscounts] = useState<Record<string, { kind: DiscountKind; value: number; ends_at: string | null } | null>>({})
   const [stopIdx, setStopIdx] = useState(5)
+  const reduceMotion = useReducedMotion() ?? false
   useEffect(() => {
     fetch('/api/packages', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
         const cm: Record<string, number | null> = {}
         const pm: Record<string, number | null> = {}
-        for (const p of ((d?.packages ?? []) as { code: string; credits: number | null; price: number | null }[])) {
+        const dm: Record<string, { kind: DiscountKind; value: number; ends_at: string | null } | null> = {}
+        for (const p of ((d?.packages ?? []) as { code: string; credits: number | null; price: number | null; discount?: { kind: DiscountKind; value: number; ends_at: string | null } | null }[])) {
           cm[p.code] = p.credits
           pm[p.code] = p.price
+          dm[p.code] = p.discount ?? null
         }
         setCredits(cm)
         setPrices(pm)
+        setDiscounts(dm)
       })
       .catch(() => {})
   }, [])
   if (!block) return null
 
-  const discount = (p: number) => Math.round(p * 0.8)
   const locale = lang === 'ru' ? 'ru-RU' : 'en-US'
-  const fmt = (n: number) => n.toLocaleString(locale)
+  const fmt = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 })
+  const until = (iso: string | null) => {
+    if (!iso) return ''
+    const d = new Date(iso)
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
+  }
+  const promoPercent = Math.max(0, ...Object.values(discounts).filter(Boolean).map((d) => (d!.kind === 'percent' ? d!.value : 0)))
+  const yearlySave = '−' + Math.round(20 + promoPercent) + '%'
   const topups = block.topups
   // Докупка: «было/стало», курс за 100 кредитов (или 1 000 сообщений) и ползунок объёма — как в референсе.
   const isMessages = (topups?.unit ?? 'credits') === 'messages'
@@ -181,7 +199,7 @@ export default function Pricing({ service }: { service: Service }) {
               >
                 {t.yearly}
                 <span className="rounded-full px-1.5 py-0.5 text-[11px] font-semibold" style={lime}>
-                  {t.save}
+                  {yearlySave}
                 </span>
               </button>
             </div>
@@ -189,102 +207,199 @@ export default function Pricing({ service }: { service: Service }) {
           </div>
         </div>
 
-        <StaggerGroup className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {block.plans.map((plan) => {
+        <StaggerGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {block.plans.map((plan, i) => {
             // Цена — из crm.packages (единый источник: админка «Поддержка» → «Пакеты»);
             // фолбэк на значение из services.ts — только если в базе цены ещё нет.
             const dbPrice = prices[dbCode(plan.key)] ?? null
             const base = dbPrice != null ? dbPrice : plan.price
-            const price = yearly ? discount(base) : base
+            const planDiscount = discounts[dbCode(plan.key)] ?? null
+            const price = monthlyPrice(base, yearly, planDiscount)
+            const hasDisc = base > 0 && price < base
+            const discPct = hasDisc ? Math.round((1 - price / base) * 100) : 0
             const featured = Boolean(plan.featured)
             const c = credits[dbCode(plan.key)]
-            const vis = PLAN_VISUALS[plan.key]
-            const vivid = Boolean(vis)
-            const fg = vivid ? 'text-white' : 'text-paper'
-            const fgDim = vivid ? 'text-white/65' : 'text-paper-dim'
-            const fgSoft = vivid ? 'text-white/50' : 'text-paper-dim'
-            const line = vivid ? 'border-white/15' : 'border-ink-line'
+            // Объём — из crm.packages (единый источник), фолбэк на значения services.ts.
+            const volume = (c != null && c > 0 ? c : null) ?? plan.units ?? null
+            // Шапка карточки: два радиальных пятна от акцента услуги, сила и угол
+            // зависят от индекса плана — у каждой карточки свой оттенок при одной палитре.
+            const band = `radial-gradient(115% 95% at 12% 0%, color-mix(in oklab, ${accent.from} ${40 + ((i % 3) * 5)}%, transparent) 0%, transparent 62%), radial-gradient(70% 60% at 100% 0%, color-mix(in oklab, ${accent.to} ${12 + ((i % 2) * 4)}%, transparent) 0%, transparent 55%)`
             return (
-              <StaggerItem key={plan.key}>
-                <article
-                  className={clsx(
-                    'relative flex h-full flex-col overflow-hidden rounded-3xl border p-6',
-                    vivid ? 'border-white/10' : 'border-ink-line bg-ink-soft',
-                  )}
-                  style={vivid ? { background: vis.bg } : undefined}
-                >
-                  {vivid && (
-                    <span
-                      className="pointer-events-none absolute -top-24 -right-24 h-56 w-56 rounded-full opacity-30 glow-soft"
-                      style={{ background: vis.glow }}
-                    />
-                  )}
-                  <div className="relative">
-                    <h3 className={clsx('font-display text-base font-bold leading-tight break-words', fg)}>{plan.name}</h3>
-                    <p className={clsx('mt-2 min-h-10 text-sm', fgDim)}>{plan.tagline}</p>
+              <StaggerItem key={plan.key} className="h-full">
+                <article className="relative flex h-full flex-col overflow-hidden rounded-3xl border border-ink-line bg-ink-soft p-5 transition-colors duration-300 hover:border-paper-dim/40 sm:p-6 lg:p-7">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-72"
+                    style={{ background: band }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-24 -right-20 h-64 w-64 opacity-20 glow-soft"
+                    style={{ background: accent.from }}
+                  />
 
-                    <div className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                      {base === 0 ? (
-                        <span className={clsx('font-display text-4xl font-bold tracking-tight', fg)}>{t.free}</span>
-                      ) : (
-                        <>
-                          {yearly && <span className={clsx('text-sm line-through', fgSoft)}>{base} {t.currency}</span>}
-                          <span className={clsx('font-display text-4xl font-bold tracking-tight', fg)}>{price}</span>
-                          <span className={clsx('text-sm', fgDim)}>{t.currency}{t.perMonth}</span>
-                        </>
-                      )}
+                  <div className="relative flex flex-1 flex-col">
+                    <div className="flex min-h-6 flex-wrap items-center gap-1.5">
                       {featured && (
-                        <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={lime}>
+                        <span
+                          className="rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap"
+                          style={lime}
+                        >
                           {t.popular}
                         </span>
                       )}
-                      {yearly && base > 0 && (
-                        <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={lime}>
-                          {t.save}
+                      {hasDisc && (
+                        <span
+                          className="rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap"
+                          style={lime}
+                        >
+                          −{discPct}%
                         </span>
                       )}
                     </div>
-                    <span className={clsx('mt-1 block text-xs', fgSoft)}>{yearly && base > 0 ? t.billedYearly : '\u00A0'}</span>
+                    <h3 className="mt-1 font-display text-lg leading-[1.15] font-bold tracking-tight break-words sm:text-xl lg:text-2xl">
+                      {plan.name}
+                    </h3>
+                    <p className="mt-2 min-h-10 text-sm leading-snug text-paper-dim">{plan.tagline}</p>
 
-                    {(() => {
-                      // Объём — из crm.packages (единый источник), фолбэк на значения services.ts.
-                      const volume = (c != null && c > 0 ? c : null) ?? plan.units ?? null
-                      if (volume == null) return null
-                      return (
-                        <div className="mt-4 flex items-center gap-2">
-                          <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: vivid ? vis.glow : accent.solid }} />
-                          <span className={clsx('text-sm font-semibold', fg)}>
-                            {fmt(volume)} {plan.unitsNote ?? unitPerMonth}
-                          </span>
-                        </div>
-                      )
-                    })()}
-                  </div>
-
-                  <ul className={clsx('relative mt-5 flex-1 space-y-2.5 border-t pt-5', line)}>
-                    {plan.features.map((f) => (
-                      <li key={f.label} className="flex items-start justify-between gap-3 text-sm">
-                        <span className={fgDim}>{f.label}</span>
-                        <span
-                          className={clsx('shrink-0 font-semibold', f.value === '—' ? fgSoft : fg)}
-                          style={f.value === '∞' ? { color: 'var(--color-acid-solid)' } : undefined}
-                        >
-                          {f.value}
+                    <div className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      {base === 0 ? (
+                        <span className="font-display text-4xl font-bold tracking-tight break-words sm:text-[2.75rem]">
+                          {t.free}
                         </span>
-                      </li>
-                    ))}
-                  </ul>
+                      ) : (
+                        <>
+                          {hasDisc && (
+                            <span className="text-lg text-paper-dim line-through decoration-paper-dim/60">
+                              {fmt(base)} {t.currency}
+                            </span>
+                          )}
+                          <span className="font-display text-[2.5rem] leading-none font-bold tracking-tight sm:text-[2.75rem]">
+                            {fmt(price)}
+                          </span>
+                          <span className="text-sm text-paper-dim">{t.currency}{t.perMonth}</span>
+                        </>
+                      )}
+                    </div>
+                    <div className="mt-2 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-paper-dim">
+                      {yearly && base > 0 && <span>{t.billedYearly}</span>}
+                      {hasDisc && planDiscount?.ends_at && (
+                        <span>{t.until} {until(planDiscount.ends_at)}</span>
+                      )}
+                    </div>
 
-                  <div className="relative mt-6">
                     <MagneticButton
                       as="a"
                       href={cartHref('package', dbCode(plan.key), yearly ? 12 : 1)}
                       onClick={goCart(cartHref('package', dbCode(plan.key), yearly ? 12 : 1))}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 font-display text-sm font-semibold text-black transition-colors hover:bg-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                      strength={10}
+                      className="mt-5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-paper py-3.5 font-display text-sm font-semibold text-ink transition-[background-color,color,scale] duration-200 ease-out hover:bg-acid-solid hover:text-on-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper active:scale-[0.98]"
                     >
                       {t.cta}
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                     </MagneticButton>
+
+                    {volume != null && (
+                      <div className="mt-5 flex items-center gap-2.5">
+                        <span
+                          className="grid h-7 w-7 shrink-0 place-items-center rounded-full"
+                          style={{ background: accent.soft, color: accent.btn }}
+                          aria-hidden="true"
+                        >
+                          {isMessages ? (
+                            <MessageCircle className="h-3.5 w-3.5" />
+                          ) : (
+                            <Coins className="h-3.5 w-3.5" />
+                          )}
+                        </span>
+                        <span className="min-w-0 text-sm leading-snug">
+                          <span className="font-semibold tabular-nums">{fmt(volume)}</span>{' '}
+                          <span className="text-paper-dim">{plan.unitsNote ?? unitPerMonth}</span>
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Эффективность: компактный список с барами, растут от пакета к пакету. */}
+                    {plan.metrics && plan.metrics.length > 0 && (
+                      <div className="mt-5 rounded-2xl border border-ink-line/70 bg-ink/40 p-3.5">
+                        <p className="text-[10px] font-semibold tracking-[0.14em] text-paper-dim uppercase">
+                          {t.metricsTitle}
+                        </p>
+                        <ul className="mt-2.5 space-y-2">
+                          {plan.metrics.map((m, mi) => {
+                            const metricLabel = t.metricLabels[m.key as keyof typeof t.metricLabels] ?? m.key
+                            return (
+                              <li key={m.key}>
+                                <div className="flex items-baseline justify-between gap-2 text-xs">
+                                  <span className="min-w-0 text-paper-dim">{metricLabel}</span>
+                                  <span className="font-semibold tabular-nums">{m.value}</span>
+                                </div>
+                                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink-line" aria-hidden="true">
+                                  {reduceMotion ? (
+                                    <span
+                                      className="block h-full rounded-full"
+                                      style={{ width: `${m.value}%`, background: `linear-gradient(90deg, ${accent.from}, ${accent.to})` }}
+                                    />
+                                  ) : (
+                                    <motion.span
+                                      className="block h-full rounded-full"
+                                      style={{
+                                        width: `${m.value}%`,
+                                        background: `linear-gradient(90deg, ${accent.from}, ${accent.to})`,
+                                        transformOrigin: 'left center',
+                                      }}
+                                      initial={{ scaleX: 0 }}
+                                      whileInView={{ scaleX: 1 }}
+                                      viewport={{ once: true, margin: '-80px' }}
+                                      transition={{ duration: 0.5, delay: 0.25 + mi * 0.05, ease: [0.16, 1, 0.3, 1] }}
+                                    />
+                                  )}
+                                </div>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    )}
+
+                    <ul className="mt-5 flex-1 space-y-2.5 border-t border-ink-line pt-5">
+                      {plan.features.map((f) => {
+                        const excluded = f.value === '—' || /^Не /.test(f.value)
+                        const accented = f.value === '∞'
+                        return (
+                          <li key={f.label} className="flex items-start gap-2.5 text-sm leading-snug">
+                            <span
+                              className={clsx(
+                                'mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full',
+                                excluded && 'border border-ink-line text-paper-dim',
+                              )}
+                              style={excluded ? undefined : { background: accent.btn, color: 'var(--color-on-solid)' }}
+                              aria-hidden="true"
+                            >
+                              {excluded ? (
+                                <Minus className="h-2.5 w-2.5" strokeWidth={3} />
+                              ) : (
+                                <Check className="h-2.5 w-2.5" strokeWidth={3.5} />
+                              )}
+                            </span>
+                            <span className="min-w-0">
+                              <span className={excluded ? 'text-paper-dim' : 'text-paper-dim'}>{f.label}</span>
+                              {f.value !== '—' && (
+                                <>
+                                  <span className="mx-1.5 text-paper-dim/40" aria-hidden="true">·</span>
+                                  <span
+                                    className={clsx('font-semibold', excluded ? 'text-paper-dim' : 'text-paper')}
+                                    style={accented ? { color: accent.btn } : undefined}
+                                  >
+                                    {f.value}
+                                  </span>
+                                </>
+                              )}
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ul>
                   </div>
                 </article>
               </StaggerItem>

@@ -10,6 +10,7 @@ import SettingsPage from './pages/SettingsPage'
 import SupportPage from './pages/support/SupportPage'
 import AnalyticsPage from './pages/AnalyticsPage'
 import CatalogPage from './pages/CatalogPage'
+import MarketingPage from './pages/MarketingPage'
 import PaymentPage from './pages/PaymentPage'
 import StaffPage from './pages/StaffPage'
 import CrmPage from './pages/CrmPage'
@@ -81,6 +82,7 @@ function Shell() {
         {item('/sale-agent', 'star', 'Sale AI-агент')}
         {item('/funnels', 'funnels', 'Воронки')}
         {item('/broadcasts', 'send', 'Рассылки и письма')}
+        {item('/marketing', 'marketing', 'Маркетинг')}
         {item('/catalog', 'catalog', 'Каталог')}
         {item('/support', 'support', 'Поддержка')}
         {item('/agent', 'agent', 'Агент')}
@@ -117,6 +119,7 @@ function Shell() {
             <Route path="/broadcasts" element={<MessagingPage />} />
             <Route path="/broadcasts/:id" element={<BroadcastPage />} />
             <Route path="/emails" element={<Navigate to="/broadcasts?tab=emails" replace />} />
+            <Route path="/marketing" element={<MarketingPage />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/support" element={<SupportPage />} />
             <Route path="/agent" element={<AgentPage />} />

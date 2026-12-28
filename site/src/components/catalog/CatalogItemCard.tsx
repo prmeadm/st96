@@ -30,11 +30,19 @@ export default function CatalogItemCard({ item, copy, lang, inCart, onOpen, onAd
             {pkg ? (
               <>
                 <span className="mr-1 text-sm font-normal text-paper-dim">{copy.priceFrom}</span>
+                {pkg.old_price != null && pkg.old_price > pkg.price && (
+                  <span className="mr-2 text-sm font-normal text-paper-dim line-through">{formatPrice(pkg.old_price, pkg.currency, lang)}</span>
+                )}
                 {formatPrice(pkg.price, pkg.currency, lang)}
                 <span className="text-sm font-normal text-paper-dim">{copy.perMonth}</span>
               </>
             ) : item.price != null ? (
-              <>{formatPrice(item.price, item.currency, lang)}</>
+              <>
+                {item.old_price != null && item.old_price > item.price && (
+                  <span className="mr-2 text-sm font-normal text-paper-dim line-through">{formatPrice(item.old_price, item.currency, lang)}</span>
+                )}
+                {formatPrice(item.price, item.currency, lang)}
+              </>
             ) : (
               <span className="text-sm font-normal text-paper-dim">{copy.onRequest}</span>
             )}

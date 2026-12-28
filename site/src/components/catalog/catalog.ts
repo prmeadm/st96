@@ -12,6 +12,8 @@ export type CatalogPackage = {
   description: string | null
   description_en: string | null
   price: number
+  /** Базовая цена до скидки; null — скидки нет. */
+  old_price?: number | null
   currency: string
   period: string | null
   /** Месячный объём кредитов пакета поддержки; null/0 — пакет без кредитов. */
@@ -29,6 +31,8 @@ export type CatalogItem = {
   description: string | null
   details: string | null
   price: number | null
+  /** Базовая цена до скидки; null — скидки нет. */
+  old_price?: number | null
   currency: string
   buttons: CatalogButton[]
   media_type: 'photo' | 'video' | null

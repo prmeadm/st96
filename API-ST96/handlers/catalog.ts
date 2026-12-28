@@ -1,6 +1,8 @@
 /// <reference types="node" />
 import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
+import { loadDiscounts } from '../../crm/server/discounts.js'
+import { discountedAmount, pickDiscount, type DiscountRow } from '../../crm/shared/discounts.js'
 
 export const config = { runtime: 'edge' }
 
@@ -22,6 +24,8 @@ export type CatalogPackage = {
   credits: number | null
   limits: Record<string, string | number>
   limits_en: Record<string, string | number> | null
+  /** Базовая цена до скидки; null — скидки нет. */
+  old_price: number | null
 }
 export type CatalogItem = {
   id: string
@@ -31,6 +35,8 @@ export type CatalogItem = {
   description: string | null
   details: string | null
   price: number | null
+  /** Базовая цена до скидки; null — скидки нет. */
+  old_price: number | null
   currency: string
   buttons: CatalogButton[]
   media_type: 'photo' | 'video' | null
@@ -78,8 +84,10 @@ export default async function handler(req: Request) {
     const db = createClient(url, key, { db: { schema: dbSchema() }, auth: { persistSession: false, autoRefreshToken: false } })
     const data = await fetchRows(db, RICH_EN, page, kind, search)
     const raw = (data ?? []) as Record<string, unknown>[]
-    await attachPackages(db, raw)
-    const rows = raw.map((r) => normalize(r))
+    const discounts = await loadDiscounts(db)
+    const now = Date.now()
+    await attachPackages(db, raw, discounts, now)
+    const rows = raw.map((r) => normalize(r, discounts, now))
     return json({ items: rows }, 200)
   } catch {
     return json({ items: [] }, 200)
@@ -117,7 +125,7 @@ async function fetchRows(db: any, select: string, page: string, kind: string, se
 }
 
 /** Подтягивает тарифы (crm.packages) для карточек, у которых заданы коды пакетов. */
-async function attachPackages(db: any, rows: Record<string, unknown>[]) {
+async function attachPackages(db: any, rows: Record<string, unknown>[], discounts: DiscountRow[], now: number) {
   const codes = new Set<string>()
   for (const r of rows) {
     if (!Array.isArray(r.packages)) continue
@@ -125,8 +133,8 @@ async function attachPackages(db: any, rows: Record<string, unknown>[]) {
   }
   if (!codes.size) return
   const codesList = Array.from(codes)
-  const EN = 'code, title, title_en, description, description_en, price, currency, period, credits, limits, limits_en'
-  const RU = 'code, title, description, price, currency, period, credits, limits'
+  const EN = 'id, code, title, title_en, description, description_en, price, currency, period, credits, limits, limits_en'
+  const RU = 'id, code, title, description, price, currency, period, credits, limits'
   const rich = await db.from('packages').select(EN).in('code', codesList).eq('is_active', true)
   // 0042 ещё не применена — берём русские поля.
   const data = rich.error ? (await db.from('packages').select(RU).in('code', codesList).eq('is_active', true)).data : rich.data
@@ -134,13 +142,17 @@ async function attachPackages(db: any, rows: Record<string, unknown>[]) {
   for (const p of ((data ?? []) as Record<string, unknown>[])) {
     const code = String(p.code ?? '')
     if (!code) continue
+    const base = Number(p.price ?? 0)
+    const d = pickDiscount(discounts, { kind: 'package', packageId: String(p.id ?? '') }, base, 1, now)
+    const price = discountedAmount(base, 1, d)
     byCode.set(code, {
       code,
       title: String(p.title ?? ''),
       title_en: typeof p.title_en === 'string' ? p.title_en : null,
       description: typeof p.description === 'string' ? p.description : null,
       description_en: typeof p.description_en === 'string' ? p.description_en : null,
-      price: Number(p.price ?? 0),
+      price,
+      old_price: d && price < base ? base : null,
       currency: typeof p.currency === 'string' && p.currency ? p.currency : 'BYN',
       period: typeof p.period === 'string' ? p.period : null,
       credits: p.credits == null ? null : Number(p.credits),
@@ -186,7 +198,7 @@ function objArray<T extends { title?: unknown; text?: unknown; step?: unknown }>
   return out
 }
 
-function normalize(r: Record<string, unknown>): CatalogItem {
+function normalize(r: Record<string, unknown>, discounts: DiscountRow[] = [], now: number = Date.now()): CatalogItem {
   let buttons: CatalogButton[] = []
   if (Array.isArray(r.buttons)) {
     buttons = r.buttons
@@ -199,14 +211,19 @@ function normalize(r: Record<string, unknown>): CatalogItem {
       })
       .filter((b) => b.label)
   }
+  const id = String(r.id ?? '')
+  const basePrice = r.price == null ? null : Number(r.price)
+  const itemDiscount = basePrice == null ? null : pickDiscount(discounts, { kind: 'catalog', catalogItemId: id }, basePrice, 1, now)
+  const price = basePrice == null ? null : discountedAmount(basePrice, 1, itemDiscount)
   return {
-    id: String(r.id ?? ''),
+    id,
     kind: r.kind === 'product' ? 'product' : 'service',
     slug: String(r.slug ?? ''),
     title: String(r.title ?? ''),
     description: typeof r.description === 'string' ? r.description : null,
     details: typeof r.details === 'string' ? r.details : null,
-    price: r.price == null ? null : Number(r.price),
+    price,
+    old_price: basePrice != null && price != null && price < basePrice ? basePrice : null,
     currency: typeof r.currency === 'string' && r.currency ? r.currency : 'BYN',
     buttons,
     media_type: r.media_type === 'photo' || r.media_type === 'video' ? r.media_type : null,

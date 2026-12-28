@@ -8,6 +8,7 @@ const ADMIN: L[] = [
   { href: '/admin/leads', label: 'Заявки', icon: 'leads' },
   { href: '/admin/funnels', label: 'Воронки', icon: 'funnels' },
   { href: '/admin/broadcasts', label: 'Рассылки', icon: 'send' },
+  { href: '/admin/marketing', label: 'Маркетинг', icon: 'marketing' },
   { href: '/admin/booking', label: 'Запись', icon: 'calendar' },
   { href: '/admin/templates', label: 'Шаблоны', icon: 'templates' },
   { href: '/admin/agent', label: 'Агент', icon: 'agent' },

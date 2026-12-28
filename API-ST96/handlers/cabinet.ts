@@ -12,6 +12,8 @@ import { buildModules } from '../../crm/server/cabinet/modules.js'
 import { resolveOrderLines, lineDisplayTitle } from '../../crm/server/cabinet/orderLines.js'
 import { renderDocumentText, type DocFacts, type DocKind } from '../../crm/shared/cabinet/docText'
 import { OFFER_VERSION } from '../../crm/shared/offer.js'
+import { loadDiscounts } from '../../crm/server/discounts.js'
+import { discountedAmount, pickDiscount, type ActiveDiscount } from '../../crm/shared/discounts.js'
 import {
   CabinetError,
   listProductsResponse,
@@ -630,18 +632,26 @@ async function cartView(db: Db, clientId: string): Promise<CartView> {
 async function syncCartPrices(db: Db, clientId: string): Promise<CartView> {
   const view = await cartView(db, clientId)
   const rate = await topupRate(db)
+  const discounts = await loadDiscounts(db)
+  const now = Date.now()
   for (const item of view.items) {
     let expected = item.unit_price
     if (item.kind === 'package' && item.package_id) {
       const { data: pkg } = await db.from('packages').select('price').eq('id', item.package_id).maybeSingle()
       const price = Number((pkg as { price?: number | null } | null)?.price)
-      if (Number.isFinite(price)) expected = packageAmount(price, item.months)
+      if (Number.isFinite(price)) {
+        const d = pickDiscount(discounts, { kind: 'package', packageId: item.package_id }, price, item.months, now)
+        expected = packageAmount(price, item.months, d)
+      }
     } else if (item.kind === 'topup' && item.credits) {
       expected = Math.round(Number(item.credits) * rate * 100) / 100
     } else if (item.kind === 'service' && item.catalog_item_id) {
       const { data: cat } = await db.from('catalog_items').select('price').eq('id', item.catalog_item_id).maybeSingle()
       const price = Number((cat as { price?: number | null } | null)?.price)
-      if (Number.isFinite(price)) expected = price
+      if (Number.isFinite(price)) {
+        const d = pickDiscount(discounts, { kind: 'catalog', catalogItemId: item.catalog_item_id }, price, 1, now)
+        expected = serviceAmount(price, d)
+      }
     }
     if (expected !== item.unit_price) {
       await db.from('cart_items').update({ unit_price: expected }).eq('id', item.id)
@@ -650,9 +660,14 @@ async function syncCartPrices(db: Db, clientId: string): Promise<CartView> {
   return cartView(db, clientId)
 }
 
-/** Цена пакета за период: месяц — как в crm.packages, год — 12 месяцев со скидкой 20%. */
-function packageAmount(monthly: number, months: number): number {
-  return Math.round(monthly * months * (months === 12 ? 0.8 : 1) * 100) / 100
+/** Цена пакета за период: месяц — как в crm.packages, год — 12 месяцев со скидкой 20%; скидки применяются сверху. */
+function packageAmount(monthly: number, months: number, discount: ActiveDiscount | null = null): number {
+  return discountedAmount(monthly, months, discount)
+}
+
+/** Цена услуги/товара каталога с учётом скидки. */
+function serviceAmount(price: number, discount: ActiveDiscount | null = null): number {
+  return discountedAmount(price, 1, discount)
 }
 
 async function topupRate(db: Db): Promise<number> {
@@ -1265,7 +1280,9 @@ export default async function handler(req: Request) {
           ? await pkgBase.eq('project_id', projectId).maybeSingle()
           : await pkgBase.is('project_id', null).maybeSingle()
         const pkgTitle = months === 12 ? p.title + ' · год' : p.title
-        const pkgPrice = packageAmount(Number(p.price), months)
+        const basePrice = Number(p.price)
+        const pkgDiscount = pickDiscount(await loadDiscounts(db), { kind: 'package', packageId: p.id }, basePrice, months, Date.now())
+        const pkgPrice = packageAmount(basePrice, months, pkgDiscount)
         if (existingPkg) {
           await db.from('cart_items').update({ title: pkgTitle, unit_price: pkgPrice }).eq('id', (existingPkg as { id: string }).id)
           return json(await cartView(db, clientId))
@@ -1303,6 +1320,8 @@ export default async function handler(req: Request) {
             catalogItemId = c.id
             title = c.title || fallbackTitle
             price = c.price == null ? 0 : Number(c.price)
+            const catDiscount = pickDiscount(await loadDiscounts(db), { kind: 'catalog', catalogItemId: c.id }, price, 1, Date.now())
+            price = serviceAmount(price, catDiscount)
           }
         }
         if (!title) return json({ error: { code: 'bad_request', message: 'slug or title is required' } }, 400)
@@ -1405,13 +1424,16 @@ export default async function handler(req: Request) {
 
       // Пересчёт по актуальным ценам: старые цены в корзине не оплачиваем.
       const priceChanges: { title: string; old_price: number; new_price: number }[] = []
+      const discounts = await loadDiscounts(db)
+      const nowMs = Date.now()
       for (const item of cart.items) {
         let expected = item.unit_price
         if (item.kind === 'package' && item.package_id) {
           const { data: pkg } = await db.from('packages').select('price').eq('id', item.package_id).maybeSingle()
           const price = Number((pkg as { price?: number | null } | null)?.price)
           if (Number.isFinite(price)) {
-            const next = packageAmount(price, item.months)
+            const d = pickDiscount(discounts, { kind: 'package', packageId: item.package_id }, price, item.months, nowMs)
+            const next = packageAmount(price, item.months, d)
             if (next !== item.unit_price) expected = next
           }
         } else if (item.kind === 'topup' && item.credits) {
@@ -1419,7 +1441,10 @@ export default async function handler(req: Request) {
         } else if (item.kind === 'service' && item.catalog_item_id) {
           const { data: cat } = await db.from('catalog_items').select('price').eq('id', item.catalog_item_id).maybeSingle()
           const price = Number((cat as { price?: number | null } | null)?.price)
-          if (Number.isFinite(price) && price !== item.unit_price) expected = price
+          if (Number.isFinite(price)) {
+            const d = pickDiscount(discounts, { kind: 'catalog', catalogItemId: item.catalog_item_id }, price, 1, nowMs)
+            expected = serviceAmount(price, d)
+          }
         }
         if (expected !== item.unit_price) {
           priceChanges.push({ title: item.title, old_price: item.unit_price, new_price: expected })

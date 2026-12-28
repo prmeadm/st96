@@ -10,6 +10,8 @@ import { CabinetError, productResponse, productSaveResponse } from '../../crm/se
 import { agentAnalytics } from '../../crm/server/saleAgent/analytics.js'
 import { getBalance } from '../../crm/server/saleAgent/balance.js'
 import { normalizeLimits } from '../../crm/server/saleAgent/settings.js'
+import { loadDiscounts } from '../../crm/server/discounts.js'
+import { discountedAmount, pickDiscount } from '../../crm/shared/discounts.js'
 
 export const config = { runtime: 'edge' }
 
@@ -284,7 +286,9 @@ export default async function handler(req: Request) {
     if (!pkg) return json({ error: 'package_not_found' }, 422)
     // order_items.months допускает только 1 или 12 (CHECK 0049_annual_packages)
     const months = pkg.period === 'year' ? 12 : 1
-    const amount = Number(pkg.price ?? 0)
+    const basePrice = Number(pkg.price ?? 0)
+    const pkgDiscount = pickDiscount(await loadDiscounts(db), { kind: 'package', packageId: pkg.id }, basePrice, months, Date.now())
+    const amount = discountedAmount(basePrice, months, pkgDiscount)
     const currency = (pkg.currency as string | null) ?? 'BYN'
     const { data: inv, error: invErr } = await db.from('invoices').insert({
       client_id: agent.client_id, project_id: projectId, kind: 'period',

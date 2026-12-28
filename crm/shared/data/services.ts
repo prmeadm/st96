@@ -63,6 +63,8 @@ export type PricingPlan = {
   units?: number
   /** подпись периода объёма вместо «/мес»: у триала Sale AI-агента — «кредитов на 7 дней» */
   unitsNote?: string
+  /** Мини-график «Эффективность» в карточке тарифа (Sale AI-агент): ключ критерия + индекс 0–100, растёт от младших пакетов к старшим */
+  metrics?: { key: string; value: number }[]
   features: PricingFeature[]
 }
 
@@ -699,11 +701,19 @@ export const services: Service[] = [
           price: 0,
           units: 100,
           unitsNote: 'кредитов на 7 дней',
+          metrics: [
+            { key: 'speed', value: 35 },
+            { key: 'accuracy', value: 40 },
+            { key: 'power', value: 20 },
+          ],
           features: [
             { label: 'Сайты', value: '1' },
             { label: 'Сценарии', value: 'Подбор + FAQ' },
             { label: 'Интеграции', value: 'Парсинг сайта' },
-            { label: 'Дополнительно', value: '—' },
+            { label: 'Выбор AI-модели', value: 'Не включён' },
+            { label: 'Поддержка', value: 'Не включена' },
+            { label: 'Индивидуальная настройка', value: 'Не включена' },
+            { label: 'Управление голосом', value: 'Не включено' },
           ],
         },
         {
@@ -712,11 +722,20 @@ export const services: Service[] = [
           tagline: 'Для небольшого магазина',
           price: 250,
           units: 1000,
+          metrics: [
+            { key: 'speed', value: 55 },
+            { key: 'accuracy', value: 58 },
+            { key: 'power', value: 40 },
+          ],
           features: [
             { label: 'Сайты', value: '1' },
             { label: 'Сценарии', value: '+ квиз, лидоген' },
             { label: 'Интеграции', value: 'Парсинг + фиды' },
-            { label: 'Дополнительно', value: '—' },
+            { label: 'Выбор AI-модели', value: 'Не включён' },
+            { label: 'Поддержка', value: 'Базовая, тикет' },
+            { label: 'Индивидуальная настройка', value: 'Не включена' },
+            { label: 'Распознавание изображений', value: 'Не включено' },
+            { label: 'Управление голосом', value: 'Не включено' },
           ],
         },
         {
@@ -726,10 +745,19 @@ export const services: Service[] = [
           price: 690,
           featured: true,
           units: 3000,
+          metrics: [
+            { key: 'speed', value: 75 },
+            { key: 'accuracy', value: 78 },
+            { key: 'power', value: 70 },
+          ],
           features: [
             { label: 'Сайты', value: '3' },
             { label: 'Сценарии', value: 'Все + upsell, корзина' },
             { label: 'Интеграции', value: '+ API/БД' },
+            { label: 'Выбор AI-модели', value: 'Включён — модели уровня Claude Sonnet 5.5 и аналогичные' },
+            { label: 'Поддержка', value: 'Выделенная линия' },
+            { label: 'Индивидуальная настройка', value: 'Включена' },
+            { label: 'Управление голосом', value: 'Включено' },
             { label: 'Дополнительно', value: 'A/B, приоритет' },
           ],
         },
@@ -739,10 +767,19 @@ export const services: Service[] = [
           tagline: 'Для сетей сайтов и white-label',
           price: 1290,
           units: 6000,
+          metrics: [
+            { key: 'speed', value: 90 },
+            { key: 'accuracy', value: 92 },
+            { key: 'power', value: 95 },
+          ],
           features: [
             { label: 'Сайты', value: '10' },
             { label: 'Сценарии', value: 'Все + кастомные' },
             { label: 'Интеграции', value: '+ плагин, CRM' },
+            { label: 'Выбор AI-модели', value: 'Включён — модели уровня Claude Sonnet 5.5 / Opus 5.5 и аналогичные' },
+            { label: 'Поддержка', value: 'Выделенная линия' },
+            { label: 'Индивидуальная настройка', value: 'Включена' },
+            { label: 'Управление голосом', value: 'Включено' },
             { label: 'Дополнительно', value: 'White-label, свой бренд' },
           ],
         },

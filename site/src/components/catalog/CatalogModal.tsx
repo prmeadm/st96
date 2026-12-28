@@ -136,6 +136,9 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
             {pkg ? (
               pkg.price > 0 ? (
                 <p className="mt-3 font-display text-2xl font-bold text-acid">
+                  {pkg.old_price != null && pkg.old_price > pkg.price && (
+                    <span className="mr-2 text-base font-normal text-paper-dim line-through">{formatPrice(pkg.old_price, pkg.currency, lang)}</span>
+                  )}
                   {formatPrice(pkg.price, pkg.currency, lang)}
                   <span className="text-sm font-normal text-paper-dim">{copy.perMonth}</span>
                 </p>
@@ -143,7 +146,12 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
                 <p className="mt-3 font-display text-2xl font-bold text-acid">{copy.free}</p>
               )
             ) : item.price != null ? (
-              <p className="mt-3 font-display text-2xl font-bold text-acid">{formatPrice(item.price, item.currency, lang)}</p>
+              <p className="mt-3 font-display text-2xl font-bold text-acid">
+                {item.old_price != null && item.old_price > item.price && (
+                  <span className="mr-2 text-base font-normal text-paper-dim line-through">{formatPrice(item.old_price, item.currency, lang)}</span>
+                )}
+                {formatPrice(item.price, item.currency, lang)}
+              </p>
             ) : (
               <p className="mt-3 text-sm text-paper-dim">{copy.onRequest}</p>
             )}
@@ -163,6 +171,9 @@ export default function CatalogModal({ item, copy, cartIds, onClose, onAdd, onDi
                           <span className="mt-0.5 block text-xs text-paper-dim">{packageCredits(p, lang) ?? packageShort(p, lang)}</span>
                         </span>
                         <span className="shrink-0 text-right">
+                          {p.old_price != null && p.old_price > p.price && (
+                            <span className="mr-1.5 text-[11px] text-paper-dim line-through">{formatPrice(p.old_price, p.currency, lang)}</span>
+                          )}
                           <span className="block font-display text-sm font-bold text-acid">{p.price > 0 ? formatPrice(p.price, p.currency, lang) : copy.free}</span>
                           <span className="block text-[11px] text-paper-dim">{p.price > 0 ? copy.perMonth : (lang === 'en' && p.description_en ? p.description_en : p.description) || ''}</span>
                         </span>
