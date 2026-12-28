@@ -2,6 +2,8 @@
 // лимитов, сниппет и вычисление статуса продукта. Единый источник для API кабинета,
 // публичного рантайма и админки.
 
+import { AUTO_MODEL, CUSTOM_PREFIX, CUSTOM_SETTING, isKnownModel, parseCustom } from '../../../st96_leads_bot/Consalt-agent/models'
+
 type Db = any
 
 /** Платформа, на которую клиент ставит скрипт: влияет только на инструкцию установки. */
@@ -202,6 +204,8 @@ export type WidgetConfig = {
   forbidden: string[]
   /** Свой промпт (для methodology = custom / strict_script). */
   custom_prompt: string | null
+  /** Модель ИИ этого виджета: auto (глобальная настройка) | id каталога Google | custom:<id>. */
+  llm_model: string
   /** Источник каталога и его настройки. */
   catalog: CatalogConfig
   /** Разрешённые интерактивные действия на сайте клиента. */
@@ -234,6 +238,7 @@ export const DEFAULT_CONFIG: WidgetConfig = {
   depth: 'balanced',
   forbidden: [],
   custom_prompt: null,
+  llm_model: 'auto',
   catalog: { mode: 'off', site: { max_pages: 30, include_services: true }, feed: { url: null, format: 'yml' } },
   interactivity: { navigate: true, scroll: true, highlight: true, lead: true, product: true, cart: true },
 }
@@ -375,6 +380,13 @@ export function normalizeConfig(raw: unknown, prev?: unknown, options: Appearanc
     cart: bool(ri.cart, pi.cart),
   }
 
+  // Модель ИИ: 'auto' (глобальная настройка), id каталога Google или custom:<id> (проверка
+  // существования своей модели — в productSaveResponse, там есть доступ к app_settings).
+  const rawLlm = r.llm_model !== undefined ? r.llm_model : base.llm_model
+  const llmModel = typeof rawLlm === 'string' && rawLlm.trim() && (isKnownModel(rawLlm.trim()) || rawLlm.trim().startsWith(CUSTOM_PREFIX))
+    ? rawLlm.trim()
+    : AUTO_MODEL
+
   return {
     name: r.name !== undefined ? str(r.name, 80) || DEFAULT_CONFIG.name : base.name,
     greeting: r.greeting !== undefined ? str(r.greeting, 500) || DEFAULT_CONFIG.greeting : base.greeting,
@@ -390,6 +402,7 @@ export function normalizeConfig(raw: unknown, prev?: unknown, options: Appearanc
     persistence,
     depth: oneOf(r.depth, DEPTHS, base.depth),
     forbidden: r.forbidden !== undefined ? normalizeForbidden(r.forbidden, base.forbidden) : base.forbidden,
+    llm_model: llmModel,
     custom_prompt: r.custom_prompt !== undefined
       ? (typeof r.custom_prompt === 'string' && r.custom_prompt.trim() ? str(r.custom_prompt, 2000) : null)
       : base.custom_prompt ?? null,
@@ -405,6 +418,28 @@ export async function loadProductSettings(db: Db): Promise<ProductSettings> {
     return normalizeProductSettings((data as { value?: unknown } | null)?.value)
   } catch {
     return DEFAULT_PRODUCT_SETTINGS
+  }
+}
+
+/** Глобально выбранная модель ИИ (Настройки → Модель); null — не выбрана ('auto' поведение). */
+export async function loadModelSetting(db: Db): Promise<string | null> {
+  try {
+    const { data } = await db.from('app_settings').select('value').eq('key', 'llm_model').maybeSingle()
+    const v = (data as { value?: unknown } | null)?.value
+    return typeof v === 'string' && v.trim() ? v.trim() : null
+  } catch {
+    return null
+  }
+}
+
+/** Свои модели (OpenAI-совместимые сервисы) из app_settings; ошибка/пусто → []. */
+export async function loadCustomModels(db: Db) {
+  try {
+    const { data } = await db.from('app_settings').select('value').eq('key', CUSTOM_SETTING).maybeSingle()
+    const v = (data as { value?: unknown } | null)?.value
+    return parseCustom(typeof v === 'string' ? v : null)
+  } catch {
+    return []
   }
 }
 

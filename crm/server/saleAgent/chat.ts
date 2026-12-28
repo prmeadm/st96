@@ -1,7 +1,8 @@
 // Публичный рантайм Sale AI-агента: конфиг виджета, диалог, заявка, событие.
 // Всё привязано к одному агенту по публичному ключу; кредиты списываются за сообщение.
 
-import { openAiCompatible, parseJson, LlmError } from '../../../st96_leads_bot/Consalt-agent/llm'
+import { openAiCompatible, parseJson, LlmError, type Llm, type UsageRow } from '../../../st96_leads_bot/Consalt-agent/llm'
+import { AUTO_MODEL, CUSTOM_PREFIX, modelChain } from '../../../st96_leads_bot/Consalt-agent/models'
 import { env } from '../env'
 import { chargeCredits, getBalance } from './balance'
 import { deliverLead } from './delivery'
@@ -12,6 +13,8 @@ import type { KnowledgeRow } from './knowledge'
 import {
   activeAgentPeriod,
   DEFAULT_CONFIG,
+  loadCustomModels,
+  loadModelSetting,
   loadProductSettings,
   normalizeConfig,
   normalizeDelivery,
@@ -370,6 +373,50 @@ export type ChatReply = {
   actions: WidgetAction[]
 }
 
+const LLM_DEADLINE_MS = 20_000
+
+/**
+ * Модель для виджета: свой выбор админа/кабинета (config.llm_model) → глобальная
+ * (app_settings.llm_model, «Настройки → Модель») → переменная окружения LLM_MODEL →
+ * весь каталог Google по порядку. Свои модели (custom:…) работают строго сами по себе;
+ * если выбранная своя модель недоступна — честный фолбэк на Google с записью в журнал.
+ */
+export async function resolveChatLlm(
+  db: Db,
+  agentModel: string | null | undefined,
+  onUsage: (u: UsageRow) => void,
+): Promise<{ llm: Llm; note?: string } | { error: string }> {
+  const apiKey = env('LLM_API_KEY')
+  const selected = agentModel && agentModel !== AUTO_MODEL
+    ? agentModel
+    : (await loadModelSetting(db)) || env('LLM_MODEL') || AUTO_MODEL
+  const googleChain = (): Llm => {
+    if (!apiKey) return null as never
+    return openAiCompatible({
+      apiKey,
+      ...(env('LLM_BASE_URL') ? { baseUrl: env('LLM_BASE_URL') as string } : {}),
+      models: modelChain(selected.startsWith(CUSTOM_PREFIX) ? AUTO_MODEL : selected, env('LLM_MODEL')),
+      deadlineMs: LLM_DEADLINE_MS,
+      onUsage,
+    })
+  }
+  if (selected.startsWith(CUSTOM_PREFIX)) {
+    const custom = (await loadCustomModels(db)).find((m) => m.id === selected)
+    if (!custom) {
+      if (!apiKey) return { error: 'LLM_API_KEY не задан' }
+      return { llm: googleChain(), note: 'Выбранная своя модель удалена — используется модель Google' }
+    }
+    const key = env(custom.keyEnv)
+    if (!key) {
+      if (!apiKey) return { error: `Не задан ключ ${custom.keyEnv} в настройках Vercel` }
+      return { llm: googleChain(), note: `Не задан ключ ${custom.keyEnv} — используется модель Google` }
+    }
+    return { llm: openAiCompatible({ apiKey: key, baseUrl: custom.baseUrl, model: custom.model, deadlineMs: LLM_DEADLINE_MS, onUsage }) }
+  }
+  if (!apiKey) return { error: 'LLM_API_KEY не задан' }
+  return { llm: googleChain() }
+}
+
 /** Диалог: проверка ключа/статуса/кредитов и лимита → LLM → сохранение → списание кредита. */
 export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promise<ChatReply | ApiError> {
   if (agent.status === 'paused') return err('agent_paused', 403, 'Агент приостановлен')
@@ -402,12 +449,6 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
     return err('insufficient_credits', 402, 'Закончились кредиты')
   }
 
-  const apiKey = env('LLM_API_KEY')
-  if (!apiKey) {
-    await logTechError(db, { level: 'error', scope: 'runtime', code: 'llm_not_configured', message: 'LLM_API_KEY не задан', client_id: agent.client_id, agent_id: agent.id })
-    return err('llm_error', 503, 'Агент временно недоступен')
-  }
-
   await saveMessage(db, conv.id, 'user', lastUser.content)
   const product = await loadProductSettings(db)
   const cfg = normalizeConfig(agent.config, null, product.appearance, product.defaults, product.features)
@@ -433,23 +474,31 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
     'chips — до 8 готовых вариантов выбора для клиента (чем больше, тем лучше): при уточнении параметров товара перечисляй в chips возможные значения каждого параметра. lead_prompt — true, если уместно предложить оставить контакт.'
   const user = buildTranscript(msgs)
 
+  const usage: { tokens: number; model: string } = { tokens: 0, model: '' }
+  const resolved = await resolveChatLlm(db, cfg.llm_model, (u) => { usage.tokens = u.total_tokens; usage.model = u.model })
+  if ('error' in resolved) {
+    await logTechError(db, { level: 'error', scope: 'runtime', code: 'llm_not_configured', message: resolved.error, client_id: agent.client_id, agent_id: agent.id })
+    return err('llm_error', 503, 'Агент временно недоступен')
+  }
+  if (resolved.note) {
+    await logTechError(db, { level: 'warning', scope: 'runtime', code: 'llm_fallback', message: resolved.note, client_id: agent.client_id, agent_id: agent.id })
+  }
+
   let raw = ''
-  let tokens = 0
-  let model = ''
   try {
-    const llm = openAiCompatible({
-      apiKey,
-      ...(env('LLM_BASE_URL') ? { baseUrl: env('LLM_BASE_URL') as string } : {}),
-      ...(env('LLM_MODEL') ? { model: env('LLM_MODEL') as string } : {}),
-      deadlineMs: 20_000,
-      onUsage: (u) => { tokens = u.total_tokens; model = u.model },
-    })
-    raw = await llm({ system, user, feature: 'sale_agent' })
+    raw = await resolved.llm({ system, user, feature: 'sale_agent' })
   } catch (e) {
     const message = e instanceof LlmError || e instanceof Error ? e.message : 'llm failed'
-    await logTechError(db, { level: 'error', scope: 'runtime', code: 'llm_error', message, client_id: agent.client_id, agent_id: agent.id, meta: { conversation_id: conv.id } })
+    const attempts = e instanceof LlmError && Array.isArray(e.attempts) ? e.attempts.slice(0, 10) : undefined
+    await logTechError(db, {
+      level: 'error', scope: 'runtime', code: 'llm_error', message,
+      client_id: agent.client_id, agent_id: agent.id,
+      meta: { conversation_id: conv.id, ...(attempts ? { attempts } : {}) },
+    })
     return err('llm_error', 502, 'Агент временно недоступен')
   }
+  const tokens = usage.tokens
+  const model = usage.model
 
   let reply = ''
   let chips: string[] = []

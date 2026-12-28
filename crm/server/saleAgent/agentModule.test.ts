@@ -325,3 +325,56 @@ test('chargeCredits: ошибка RPC не бросает исключение',
   assert.equal(res.ok, false)
   assert.equal(res.ok === false ? res.error : '', 'rpc_failed')
 })
+
+test('normalizeConfig: llm_model — auto/каталог Google/custom сохраняются, неизвестные → auto', () => {
+  assert.equal(normalizeConfig({}).llm_model, 'auto')
+  assert.equal(normalizeConfig({ llm_model: 'auto' }).llm_model, 'auto')
+  assert.equal(normalizeConfig({ llm_model: 'gemini-3.6-flash' }).llm_model, 'gemini-3.6-flash')
+  assert.equal(normalizeConfig({ llm_model: 'custom:abc123' }).llm_model, 'custom:abc123')
+  assert.equal(normalizeConfig({ llm_model: 'hack-model' }).llm_model, 'auto')
+  assert.equal(normalizeConfig({ llm_model: '' }).llm_model, 'auto')
+  // пустое значение не стирает прежний выбор при сохранении других полей
+  assert.equal(normalizeConfig({ tone: 'sales' }, normalizeConfig({ llm_model: 'gemini-3.8-flash' })).llm_model, 'gemini-3.8-flash')
+  assert.equal(normalizeConfig({ llm_model: undefined }, normalizeConfig({ llm_model: 'gemini-3.8-flash' })).llm_model, 'gemini-3.8-flash')
+})
+
+/** db-заглушка: только чтение app_settings по ключу. */
+const dbSettings = (rows: Record<string, unknown>) => ({
+  from: (table: string) => ({
+    select: () => ({
+      eq: (_col: string, key: string) => ({
+        maybeSingle: async () => ({ data: table === 'app_settings' && key in rows ? { value: rows[key] } : null }),
+      }),
+    }),
+  }),
+}) as never
+
+test('resolveChatLlm: без LLM_API_KEY — ошибка; свой выбор (custom) строго сам по себе; удалённая своя модель → фолбэк на Google', async () => {
+  const { resolveChatLlm } = await import('./chat.js')
+  const realKey = process.env.LLM_API_KEY
+  const realX = process.env.LLM_KEY_TESTX
+  delete process.env.LLM_API_KEY
+  delete process.env.LLM_KEY_TESTX
+  try {
+    const noKey = await resolveChatLlm(dbSettings({}), 'auto', () => {})
+    assert.ok('error' in noKey)
+
+    // custom выбран и есть в списке, но ключ не задан → фолбэк с пояснением (ключ Google есть)
+    process.env.LLM_API_KEY = 'k'
+    const noCustomKey = await resolveChatLlm(dbSettings({ llm_custom_models: JSON.stringify([{ id: 'custom:x1', name: 'X', baseUrl: 'https://x.api/v1', model: 'm', keyEnv: 'LLM_KEY_TESTX' }]) }), 'custom:x1', () => {})
+    assert.ok('note' in noCustomKey && !!noCustomKey.note)
+    assert.ok('llm' in noCustomKey)
+
+    // custom выбран, но удалён из списка → фолбэк с пояснением
+    const removed = await resolveChatLlm(dbSettings({}), 'custom:gone', () => {})
+    assert.ok('note' in removed && /удалена/.test(removed.note!))
+
+    // custom выбран, ключ задан → строгая модель без фолбэка
+    process.env.LLM_KEY_TESTX = 'k2'
+    const strict = await resolveChatLlm(dbSettings({ llm_custom_models: JSON.stringify([{ id: 'custom:x1', name: 'X', baseUrl: 'https://x.api/v1', model: 'm', keyEnv: 'LLM_KEY_TESTX' }]) }), 'custom:x1', () => {})
+    assert.ok('llm' in strict && !('note' in strict))
+  } finally {
+    if (realKey === undefined) delete process.env.LLM_API_KEY; else process.env.LLM_API_KEY = realKey
+    if (realX === undefined) delete process.env.LLM_KEY_TESTX; else process.env.LLM_KEY_TESTX = realX
+  }
+})

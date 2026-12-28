@@ -143,6 +143,8 @@ export type AgentWidgetConfig = {
   depth: DialogDepth
   forbidden: string[]
   custom_prompt: string | null
+  /** Модель ИИ виджета: auto (глобальная настройка) | id каталога Google | custom:<id>. */
+  llm_model: string
   catalog: CatalogConfig
   interactivity: InteractivityConfig
 }
