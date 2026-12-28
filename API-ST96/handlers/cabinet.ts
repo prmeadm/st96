@@ -1008,7 +1008,8 @@ export default async function handler(req: Request) {
       const packageIds = Array.from(new Set([...projects.map((p) => p.package_id), ...periodRows.map((p) => p.package_id)].filter((id): id is string => !!id)))
       const { data: pkgs } = packageIds.length ? await db.from('packages').select('id, code, title, title_en').in('id', packageIds) : { data: [] as { id: string; code: string; title: string; title_en: string | null }[] }
       const pkgMap = new Map(((pkgs ?? []) as { id: string; code: string; title: string; title_en: string | null }[]).map((p) => [p.id, p]))
-      const periodMap = new Map(periodRows.map((p) => [p.project_id, p]))
+      const periodMap = new Map<string, { project_id: string; period_end: string; credits_limit: number | null; credits_used: number | null; status: string; package_id: string | null }>()
+      for (const p of periodRows) if (!periodMap.has(p.project_id)) periodMap.set(p.project_id, p)
       return json({
         items: projects.map((p) => {
           const period = periodMap.get(p.id)
