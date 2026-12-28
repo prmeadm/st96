@@ -98,9 +98,9 @@
     "semantic_hash": "0101a70d94d8b58b50ca6d8ec5df5422"
   },
   "HANDOFF.md": {
-    "mtime": 1798495269.838461,
-    "seen": 1798497963.4842498,
-    "ast_hash": "3e4a7f9755ef1bb755fc5374883f62bc",
+    "mtime": 1798498814.7181227,
+    "seen": 1798498923.1940432,
+    "ast_hash": "7eedabf87f60eaf35205c7ef63f28b0a",
     "semantic_hash": ""
   },
   "docs/PLATFORM.md": {
@@ -1568,9 +1568,9 @@
     "semantic_hash": "de9268128d645f26717f2e0b6a475a8a"
   },
   "crm/shared/data/content.en.ts": {
-    "mtime": 1798497286.4063156,
-    "seen": 1798497963.4831564,
-    "ast_hash": "d2a11b693c889705971ebc6351b95091",
+    "mtime": 1798498778.7474966,
+    "seen": 1798498923.1928089,
+    "ast_hash": "458950053b1a571c9dc86c42e08721fa",
     "semantic_hash": ""
   },
   "crm/shared/data/privacy.ts": {
@@ -1586,9 +1586,9 @@
     "semantic_hash": "4e29c23cdf52a6f72cf142f8c92ae01e"
   },
   "crm/shared/data/services.ts": {
-    "mtime": 1798497711.6567874,
-    "seen": 1798497963.483169,
-    "ast_hash": "3eaf6abb7fb8e27a7fef6c3f078a69d0",
+    "mtime": 1798498778.6764953,
+    "seen": 1798498923.192821,
+    "ast_hash": "501f51613b510423b72fdb836cbb62ff",
     "semantic_hash": ""
   },
   "crm/shared/ui/PhoneField.tsx": {
@@ -2624,9 +2624,9 @@
     "semantic_hash": "ed2d4cb47df586e67538951e52ff0030"
   },
   "crm/shared/data/saleAgentKnowledge.ts": {
-    "mtime": 1798497298.335512,
-    "seen": 1798497963.4831629,
-    "ast_hash": "39d00a63cab138852afd4203b5fa576f",
+    "mtime": 1798498778.7904973,
+    "seen": 1798498923.1928148,
+    "ast_hash": "770b86c0580b50ae39d84718aa8df009",
     "semantic_hash": ""
   },
   "crm/supabase/migrations/0031_security_lockdown.sql": {
@@ -2894,9 +2894,9 @@
     "semantic_hash": "946479875253514f5cc9aaff041f794e"
   },
   "crm/server/cabinet/modules.test.ts": {
-    "mtime": 1798365316.0698385,
-    "seen": 1798365487.1241744,
-    "ast_hash": "abb8ad864a8fb52fe2611732ae00f0fa",
+    "mtime": 1798498245.5412145,
+    "seen": 1798498923.1925356,
+    "ast_hash": "58637c2d1fe7e43820eec2bb8fa23514",
     "semantic_hash": ""
   },
   "crm/server/cabinet/modules.ts": {
@@ -3236,9 +3236,9 @@
     "semantic_hash": "4fc347ab00d86666be20160d1272627b"
   },
   "scripts/e2e-sale-agent.ts": {
-    "mtime": 1798497711.6514173,
-    "seen": 1798497963.4835806,
-    "ast_hash": "b9aec7ea33cb2debd70484d323c67935",
+    "mtime": 1798498245.5042138,
+    "seen": 1798498923.1935232,
+    "ast_hash": "c377127e6ef327aee947a1a7032311d3",
     "semantic_hash": ""
   },
   "site/public/embed/sale-agent.js": {
@@ -3332,9 +3332,9 @@
     "semantic_hash": "fbff8d822a47b19c1f8abbd50e11692c"
   },
   "api/knowledge.txt": {
-    "mtime": 1798497698.0410907,
-    "seen": 1798497963.4842567,
-    "ast_hash": "18608c3ab608dc106be25d1cd3ed9ff9",
+    "mtime": 1798498882.9363103,
+    "seen": 1798498923.1940491,
+    "ast_hash": "611e1354019d77f539034c2b543d27c4",
     "semantic_hash": ""
   },
   "docs/CABINET-V2-MODULES.md": {
@@ -3710,9 +3710,9 @@
     "semantic_hash": ""
   },
   "docs/SALE-AGENT-SPEC.md": {
-    "mtime": 1796488226.2153509,
-    "seen": 1796974049.94565,
-    "ast_hash": "2ac41ad155b26d578de63eafafe93aba",
+    "mtime": 1798498779.110503,
+    "seen": 1798498923.1941962,
+    "ast_hash": "062dfc2fc1e4483152ff7cfcd40ac6d3",
     "semantic_hash": ""
   },
   "docs/hosting-migration.md": {
@@ -4148,9 +4148,9 @@
     "semantic_hash": ""
   },
   "crm/shared/discounts.ts": {
-    "mtime": 1798497270.768058,
-    "seen": 1798497963.483172,
-    "ast_hash": "8ea5ed3cf5d548b0ce18b972326a5ec2",
+    "mtime": 1798498778.604494,
+    "seen": 1798498923.1928241,
+    "ast_hash": "f6fe909fc78f99ec8da2ec7833d7feb5",
     "semantic_hash": ""
   },
   "crm/supabase/migrations/0071_discounts.sql": {
@@ -4160,21 +4160,33 @@
     "semantic_hash": ""
   },
   "crm/server/packagePricing.test.ts": {
-    "mtime": 1798497873.0469713,
-    "seen": 1798497963.4830096,
-    "ast_hash": "d893ea707675d98d907ccb16a440899e",
+    "mtime": 1798498779.0785024,
+    "seen": 1798498923.1926632,
+    "ast_hash": "3398c554e49d1550b65abcd9112429fe",
     "semantic_hash": ""
   },
   "crm/server/packagePricing.ts": {
-    "mtime": 1798497380.1628587,
-    "seen": 1798497963.4830127,
-    "ast_hash": "19b8f6aaa44e03bdc6cb4520546aed74",
+    "mtime": 1798498778.826498,
+    "seen": 1798498923.1926663,
+    "ast_hash": "19e56ac4a9a0437b69a45677e4e49698",
     "semantic_hash": ""
   },
   "crm/supabase/migrations/0072_sale_agent_prices_credits_second_site.sql": {
     "mtime": 1798497605.4735672,
     "seen": 1798497963.4834175,
     "ast_hash": "3ae6da6b5e93f93de8e4fd337adb2b4e",
+    "semantic_hash": ""
+  },
+  "crm/supabase/migrations/0073_fix_agent_business_professional_prices.sql": {
+    "mtime": 1798498074.984295,
+    "seen": 1798498923.1932638,
+    "ast_hash": "38ac9c726547c4557556ae19db7b614c",
+    "semantic_hash": ""
+  },
+  "crm/supabase/migrations/0074_swap_second_site_discounts.sql": {
+    "mtime": 1798498794.061763,
+    "seen": 1798498923.193267,
+    "ast_hash": "137c910763bc0d1d87f0ca844418f6be",
     "semantic_hash": ""
   },
   "package-lock.json": {

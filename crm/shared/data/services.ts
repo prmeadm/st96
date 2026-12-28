@@ -751,7 +751,7 @@ export const services: Service[] = [
           ],
           features: [
             { label: 'Сайты', value: '1' },
-            { label: 'Второй сайт', value: '−35%' },
+            { label: 'Второй сайт', value: '−25%' },
             { label: 'Сценарии', value: 'Все + upsell, корзина' },
             { label: 'Интеграции', value: '+ API/БД' },
             { label: 'Выбор AI-модели', value: 'Включён — модели уровня Claude Sonnet 5.5 и аналогичные' },
@@ -774,7 +774,7 @@ export const services: Service[] = [
           ],
           features: [
             { label: 'Сайты', value: '1' },
-            { label: 'Второй сайт', value: '−25%' },
+            { label: 'Второй сайт', value: '−35%' },
             { label: 'Сценарии', value: 'Все + кастомные' },
             { label: 'Интеграции', value: '+ плагин, CRM' },
             { label: 'Выбор AI-модели', value: 'Включён — модели уровня Claude Sonnet 5.5 / Opus 5.5 и аналогичные' },

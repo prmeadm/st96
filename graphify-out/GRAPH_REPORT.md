@@ -1,17 +1,17 @@
 # Graph Report - CRM-ST96  (2026-12-28)
 
 ## Corpus Check
-- 569 files · ~480,673 words
+- 571 files · ~481,533 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 44 file(s) not represented in the graph (top: .css 18, (none) 6, .jsonl 5)
 
 ## Summary
-- 5641 nodes · 12761 edges · 337 communities (211 shown, 126 thin omitted)
+- 5644 nodes · 12768 edges · 332 communities (206 shown, 126 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 455 edges (avg confidence: 0.82)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7497f975`
+- Built from commit: `bbce57cd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -25,7 +25,7 @@
 - react
 - SolutionScene.tsx
 - BookPage.tsx
-- material.ts
+- crm.client_accounts
 - handlers/cabinet.ts
 - Cabinet.tsx
 - handlers/sa.ts
@@ -59,8 +59,8 @@
 - cabinet-rs/src/utf16.rs
 - 0024_cabinet.sql
 - Cabinet V2 Modules — техническое задание
-- ref_node_assert
-- scripts/prerender.ts
+- realFunnel.test.ts
+- docText.ts
 - CLAUDE.md
 - react-router-dom
 - Аудит ST96 и связанных проектов — 2026-10-31
@@ -113,7 +113,7 @@
 - 0007_settings.sql
 - CRM booking page (crm/book/index.html)
 - Evidence
-- delivery.ts
+- summary.ts
 - AI Assistants Video Poster
 - 0012_site_consent.sql
 - Google/Gemini API (LLM агента, переводы, ретушь)
@@ -126,14 +126,14 @@
 - Funnels Runtime Migration
 - handlers/catalog.ts
 - worker.ts
-- link.ts
+- ref_node_assert
 - verify.py
 - draw_document
 - Личный кабинет клиента ST96 — дизайн и ТЗ
 - handlers/auth.ts
 - wire.rs
 - dbSchema
-- admin/pages/CatalogPage.tsx
+- Icon.tsx
 - cabinet-rs/src/lib.rs
 - design-is-2026-10-20/02-scorecard.md
 - pdf-rs/src/js.rs
@@ -164,9 +164,9 @@
 - CABINET-SPEC.md
 - booking.test.ts
 - Schema
-- saveWorkspaceFolderIndex
+- delivery.ts
 - handlers/mail.ts
-- crm.order_items
+- crm.payments
 - music.ts
 - handlers/geo.ts
 - ffmpeg — видео для hero и сжатие роликов
@@ -193,6 +193,7 @@
 - st96-agent-core
 - 0015_crm_schema.sql
 - ProductScreen.tsx
+- Config
 - Video thumbnail: AI Websites service (English)
 - ref_node_assert
 - Оплата и закрывающие документы
@@ -280,45 +281,39 @@
 - Poster image for the support page hero video
 - bot.ts
 - broadcasts.ts
-- balance.ts
+- Icon
 - Canvas
 - pdf-rs/src/lib.rs
 - crmAutomation.ts
 - Внедрение усиления безопасности — порядок и откат
 - cabinetActions.ts
-- reply.ts
+- auth.md
 - render_pdf
 - Kind
-- BookingRow
+- handlers/jobs.ts
 - load-cabinet.js
 - break_text_into_lines
 - parse_date_ms
-- music.ts
+- handlers/cabinet-pdf.ts
 - renderPdf
 - ST96 — сайт креативной студии
 - CabinetProductDetail
-- crm.payments (миграция 0035)
-- render-original.mts
+- pdf-rs/src/utf16.rs
+- SALE-AGENT-SPEC.md
 - encode
 - cabinet-rs
 - monitor-prod.sh
-- paymentSummary.ts
+- .write_escaped
 - offer_labels.rs
-- render-port.mjs
+- .write_escaped
 - cabinet-rs
 - pdf-rs
-- CabinetModule (полиморфный модуль)
-- LoginError
-- cabinet_confirm_payment
 - 0067_crm_kanban.sql
-- cabinet-pdf.ts / pdf.ts (рендерер PDF)
 - crm.offer_acceptances
 - Вход через Google на st96.by (OAuth на своём домене)
-- crm/server/acquiring.ts — клиент REST банка
 - products/types.ts
 - CRM ST96 — визуальный гид
-- rust_anything_wire_init
-- handlers/pay.ts
+- publicOrigin
 
 ## God Nodes (most connected - your core abstractions)
 1. `Repo` - 126 edges
@@ -335,14 +330,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `4. Переменные окружения базы` --references--> `dbSchema()`  [INFERRED]
   docs/DATABASE.md → crm/server/env.ts
-- `Безопасность (что сделано)` --references--> `safeRedirect()`  [INFERRED]
-  docs/auth-google.md → crm/server/googleOAuth.ts
 - `Как это работает` --references--> `parseLead()`  [INFERRED]
   docs/PLATFORM.md → crm/server/leads/parse.ts
-- `Стек и адреса` --references--> `main()`  [INFERRED]
-  docs/PLATFORM.md → scripts/graph-sections.py
 - `4. Где разместить ссылки и согласия` --references--> `LeadCapture()`  [INFERRED]
   docs/cabinet/legal-texts.md → site/src/components/sections/LeadCapture.tsx
+- `14. Маркетплейс-страница на st96.by` --references--> `ServiceView()`  [INFERRED]
+  docs/SALE-AGENT-SPEC.md → site/src/pages/ServicePage.tsx
+- `Статус` --references--> `TallText()`  [INFERRED]
+  docs/PLATFORM.md → crm/admin/builder/Editor.tsx
 
 ## Import Cycles
 - 1-file cycle: `panel/src/model.rs -> panel/src/model.rs`
@@ -434,23 +429,23 @@
 - **Panel screens (dashboard, agent card, settings, login)** — panel_readme_dashboard_screen, panel_readme_agent_card_screen, panel_readme_settings_screen, panel_readme_login [INFERRED 0.85]
 - **Бекенд модуля Sale AI-агента** — handoff_sale_ai_agent, handoff_api_sa, crm_supabase_migrations_0051_sale_agent_module, crm_server_saleagent_settings, handoff_crm_server_saleagent_knowledge_ts, crm_server_saleagent_delivery, handoff_crm_sale_agent_charge [INFERRED 0.85]
 
-## Communities (337 total, 126 thin omitted)
+## Communities (332 total, 126 thin omitted)
 
 ### Community 0 - "Editor.tsx"
 Cohesion: 0.04
-Nodes (29): BookingInsert, AudienceClient, JobRow, RunRow, ClientCreditsOverview, ClientRow, CreditModule, LeadInsert (+21 more)
+Nodes (30): BookingInsert, AudienceClient, JobRow, ClientCreditsOverview, ClientRow, CreditModule, LeadInsert, MessageInsert (+22 more)
 
 ### Community 1 - "BroadcastPage.tsx"
-Cohesion: 0.06
-Nodes (55): blankGraph, demoGraph, advance(), Btn, CondCtx, DOW, evalRule(), fill() (+47 more)
+Cohesion: 0.07
+Nodes (54): blankGraph, demoGraph, advance(), Btn, CondCtx, DOW, evalRule(), FORMAT_BY_LABEL (+46 more)
 
 ### Community 2 - "authSession.ts"
-Cohesion: 0.06
-Nodes (64): ACCESSORIES, ACCESSORY_COLORS, accessory_label(), accessory_palette(), agent_config_view(), AgentConfigView, allowed_list(), appearance_outside_allowed_falls_back() (+56 more)
+Cohesion: 0.07
+Nodes (50): ACCESSORIES, ACCESSORY_COLORS, accessory_label(), accessory_palette(), agent_config_view(), AgentConfigView, allowed_list(), appearance_outside_allowed_falls_back() (+42 more)
 
 ### Community 3 - "googleOAuth.ts"
 Cohesion: 0.09
-Nodes (35): config, config, handler(), cookieHeader(), isSecure(), b64url(), buildGoogleAuthUrl(), CallbackDeps (+27 more)
+Nodes (33): config, config, handler(), b64url(), buildGoogleAuthUrl(), CallbackDeps, constantTimeEqual(), decodeJwtPayload() (+25 more)
 
 ### Community 4 - "manual.ts"
 Cohesion: 0.07
@@ -469,12 +464,12 @@ Cohesion: 0.07
 Nodes (41): accents, crm/shared/data/services.ts (8 направлений producing-*), CatalogScene(), AiServices(), AgentScene(), AgentSceneCard(), COPY, Dst (+33 more)
 
 ### Community 8 - "BookPage.tsx"
-Cohesion: 0.09
-Nodes (18): BookPage(), Cfg, Lang, qs, Slot, T, BOOKING_GOALS, cleanTopics() (+10 more)
+Cohesion: 0.11
+Nodes (15): BookPage(), Cfg, Lang, qs, Slot, T, BOOKING_GOALS, detectCountry() (+7 more)
 
-### Community 9 - "material.ts"
-Cohesion: 0.36
-Nodes (7): attachmentsSummary(), effectiveRequestText(), materialAskText(), MIME_EXT, needsMaterial(), photo, SupportAttachment
+### Community 9 - "crm.client_accounts"
+Cohesion: 0.17
+Nodes (24): Миграция 0024_cabinet.sql, crm.app_settings, auth.users (Supabase Auth), crm.billing_documents, crm.cart_items, crm.client_accounts, crm.client_credit_topups, crm.client_link_tokens (+16 more)
 
 ### Community 10 - "handlers/cabinet.ts"
 Cohesion: 0.11
@@ -494,15 +489,15 @@ Nodes (65): civil_days(), date_from_days(), digits(), doc_date(), doc_date_of(),
 
 ### Community 14 - "LeadCapture.tsx"
 Cohesion: 0.08
-Nodes (42): ActionFlags, actionsPrompt(), ApiError, bumpUsage(), chat(), ChatInput, ChatReply, clip() (+34 more)
+Nodes (44): ActionFlags, actionsPrompt(), ApiError, bumpUsage(), chat(), ChatInput, ChatReply, clip() (+36 more)
 
 ### Community 15 - "handlers/telegram.ts"
-Cohesion: 0.07
-Nodes (45): config, accountContext(), accountDocuments(), Act, actionsRule(), agentCore(), AgentDoc, ALLOWED_PATHS (+37 more)
+Cohesion: 0.10
+Nodes (28): config, accountContext(), accountDocuments(), Act, actionsRule(), agentCore(), AgentDoc, ALLOWED_PATHS (+20 more)
 
 ### Community 16 - "Agent"
-Cohesion: 0.08
-Nodes (29): Agent, ModelAgg, Renewal, Days, Expired, NoPeriod, UsageAgg, credits_line() (+21 more)
+Cohesion: 0.06
+Nodes (46): AgentDetail, Agent, ModelAgg, Renewal, Days, Expired, NoPeriod, UsageAgg (+38 more)
 
 ### Community 17 - "handlers/admin-payments.ts"
 Cohesion: 0.15
@@ -510,15 +505,15 @@ Nodes (20): config, adminEmail(), config, Db, handler(), Mode, MODES, Row (+12 m
 
 ### Community 18 - "SupportPage.tsx"
 Cohesion: 0.07
-Nodes (54): CardLead, ClientsPage(), DEFAULTS, flatOf(), KNOWN, money(), Row, tone() (+46 more)
+Nodes (51): FieldRow(), FilterBar(), FilterModal(), Preset, DEFAULTS, flat(), KNOWN, LeadsPage() (+43 more)
 
 ### Community 19 - "service.ts"
-Cohesion: 0.14
-Nodes (23): minskNow(), Schedule, SERVICE_KEYS, slotAvailable(), toInstant(), toLocal(), BookingInput, byDate() (+15 more)
+Cohesion: 0.08
+Nodes (34): BOOK_ORIGIN, FORMAT_KEYS, isDate(), isTime(), SERVICE_KEYS, slotAvailable(), toInstant(), BookingInput (+26 more)
 
 ### Community 20 - "dialog.ts"
 Cohesion: 0.06
-Nodes (34): crm.admins, AuthUser, cfg(), clear_cookie(), cookie_attrs(), cookie_is_http_only_and_scoped_to_base(), COOKIE_NAME, csrf_check() (+26 more)
+Nodes (32): crm.admins, AuthUser, cfg(), clear_cookie(), cookie_is_http_only_and_scoped_to_base(), COOKIE_NAME, csrf_check(), csrf_ok() (+24 more)
 
 ### Community 21 - "Письма ST96: шаблоны в админке"
 Cohesion: 0.18
@@ -538,15 +533,15 @@ Nodes (26): lit(), as_price(), as_text(), clear(), client_pool(), ClientPool, My
 
 ### Community 25 - "CABINET-SPEC.md"
 Cohesion: 0.07
-Nodes (42): Миграция 0024_cabinet.sql, API-ST96/handlers/cabinet.ts — клиентские эндпоинты кабинета, API-ST96/handlers/cabinet-admin.ts — админские эндпоинты кабинета, cabinet/auth.md — вход и регистрация, cabinet/data-api.md — модель данных, миграция 0024, API и RLS, cabinet/legal-texts.md — план юридических текстов, cabinet/prototype.html — кликабельный прототип кабинета, cabinet/screens-flows.md — экраны, сценарии и состояния (+34 more)
+Nodes (43): Миграция 0024_cabinet.sql, Legal Text TODO, API-ST96/handlers/cabinet.ts — клиентские эндпоинты кабинета, API-ST96/handlers/cabinet-admin.ts — админские эндпоинты кабинета, cabinet/auth.md — вход и регистрация, cabinet/data-api.md — модель данных, миграция 0024, API и RLS, cabinet/legal-texts.md — план юридических текстов, cabinet/prototype.html — кликабельный прототип кабинета (+35 more)
 
 ### Community 26 - "bot.ts"
 Cohesion: 0.07
-Nodes (28): Client Card Merging, client_link_tokens table, Telegram Linking Flow, clientFor(), stripAt(), upsertClientFromLeadEx(), beginStart(), createBot() (+20 more)
+Nodes (27): Client Card Merging, client_link_tokens table, Telegram Linking Flow, clientFor(), fill(), RunRow, beginStart(), createBot() (+19 more)
 
 ### Community 27 - "booking.test.ts"
 Cohesion: 0.11
-Nodes (37): fmtDate(), INVOICE_KINDS, INVOICE_STATUSES, JOB_STATUSES, limitLabel(), money(), num(), PERIOD_STATUSES (+29 more)
+Nodes (38): fmtDate(), INVOICE_KINDS, INVOICE_STATUSES, JOB_STATUSES, limitLabel(), money(), num(), PERIOD_STATUSES (+30 more)
 
 ### Community 28 - "App.tsx"
 Cohesion: 0.05
@@ -557,7 +552,7 @@ Cohesion: 0.07
 Nodes (33): config, homeEn, servicesEn, ServiceText, Advantage, AiBlock, AiBlockPoint, ModelId (+25 more)
 
 ### Community 30 - "telegramOut.ts"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (28): RetryLaterError, canonicalVideoUrl(), CAPTION_LIMIT, embedCache, errorText(), firstVideoUrl(), isVideoPageUrl(), mp4Info() (+20 more)
 
 ### Community 31 - "pdf-rs/src/port.rs"
@@ -577,8 +572,8 @@ Cohesion: 0.09
 Nodes (34): POLICY_PATH, POLICY_VERSION, Act, Msg, SaleWidget(), askAgent(), chatBody(), chipsRow() (+26 more)
 
 ### Community 35 - "emailTemplates.ts"
-Cohesion: 0.18
-Nodes (16): draftFor(), Override, auth(), button(), byKey(), defaultTemplate(), EMAIL_GROUP_TITLES, EMAIL_TEMPLATES (+8 more)
+Cohesion: 0.13
+Nodes (21): draftFor(), Override, auth(), button(), byKey(), defaultTemplate(), EMAIL_GROUP_TITLES, EMAIL_TEMPLATES (+13 more)
 
 ### Community 36 - "handlers/pay.ts"
 Cohesion: 0.17
@@ -594,27 +589,27 @@ Nodes (14): admin, anon, Any, auth, cabinet(), check(), created, failures (+6 mo
 
 ### Community 39 - "json"
 Cohesion: 0.08
-Nodes (34): config, config, config, config, config, config, handler(), config (+26 more)
+Nodes (34): config, config, config, config, config, config, handler(), callerId() (+26 more)
 
 ### Community 40 - "cabinet-rs/src/utf16.rs"
-Cohesion: 0.13
-Nodes (8): matches_js_indexing(), slice(), slice_units(), units(), matches_js_indexing(), slice(), slice_units(), units()
+Cohesion: 0.24
+Nodes (4): matches_js_indexing(), slice(), slice_units(), units()
 
 ### Community 41 - "0024_cabinet.sql"
-Cohesion: 0.09
-Nodes (35): billing_documents_client_idx, billing_documents_order_idx, billing_documents_order_kind_uidx, cart_items_package_uidx, cart_items_topup_uidx, cart_items_updated, client_accounts_client_uidx, client_accounts_email_idx (+27 more)
+Cohesion: 0.07
+Nodes (43): billing_documents_client_idx, billing_documents_order_idx, billing_documents_order_kind_uidx, cart_items_package_uidx, cart_items_topup_uidx, cart_items_updated, client_accounts_client_uidx, client_accounts_email_idx (+35 more)
 
 ### Community 42 - "Cabinet V2 Modules — техническое задание"
-Cohesion: 0.16
-Nodes (14): crm/admin/pages/, order_items_project_idx, Cabinet V2 Modules — техническое задание, docs/cabinet/offer-universal.md, buildModules, catalog_items (справочник продукт ↔ product_type ↔ panel), payments.md, Модуль продукта и услуги (полиморфная модель) (+6 more)
+Cohesion: 0.06
+Nodes (45): crm/admin/pages/, crm/server/cabinet/confirm.ts, crm/server/cabinet/orderStatus.ts, crm/server/cabinet/signature.png (факсимиле), order_items_project_idx, Cabinet V2 Modules — техническое задание, docs/cabinet/offer-universal.md, billing_documents (очередь документов) (+37 more)
 
-### Community 43 - "ref_node_assert"
-Cohesion: 0.07
-Nodes (19): seed(), client, Env, fakeTelegram(), graph, Sent, setup(), GroupMessage (+11 more)
+### Community 43 - "realFunnel.test.ts"
+Cohesion: 0.09
+Nodes (15): seed(), Env, groupParts(), setup(), fakeTelegram(), graph, Sent, setup() (+7 more)
 
-### Community 44 - "scripts/prerender.ts"
-Cohesion: 0.25
-Nodes (9): distDir, escapeHtml(), escapeRegExp(), Lang, localized(), patchHead(), PrerenderRoute, rootDir (+1 more)
+### Community 44 - "docText.ts"
+Cohesion: 0.19
+Nodes (17): act, invoice, raw, docDate(), DocFacts, docText(), documentsBlock(), KIND_RU (+9 more)
 
 ### Community 45 - "CLAUDE.md"
 Cohesion: 0.10
@@ -629,16 +624,16 @@ Cohesion: 0.15
 Nodes (35): attr(), catalogImportResponse(), CatalogItem, catalogSyncResponse(), clip(), collectSitemap(), connectorFor(), crawlSite() (+27 more)
 
 ### Community 48 - "supabase.ts"
-Cohesion: 0.07
-Nodes (32): AuthCtx, AuthGate(), Ctx, Login(), SessionUser, State, blankForm(), CatalogOption (+24 more)
+Cohesion: 0.16
+Nodes (11): GROUP_LINK_ID, listeners, Res, Rpc, camVideo(), fmt(), mp4Mime(), recordSquare() (+3 more)
 
 ### Community 49 - "build.mjs"
-Cohesion: 0.06
-Nodes (56): Миграция 0024_cabinet.sql, crm.app_settings, auth.users (Supabase Auth), crm.billing_documents, crm.cart_items, crm.client_accounts, crm.client_credit_topups, crm.client_link_tokens (+48 more)
+Cohesion: 0.10
+Nodes (32): Вход через Google (Supabase Auth), ST96 Cabinet Prototype, Prototype Auto-Renew Toggle, Prototype Cart Screen, Cart screen, Prototype Checkout Screen, Checkout and order screen, Prototype Credit Top-Up Widget (+24 more)
 
 ### Community 50 - "schedule.ts"
-Cohesion: 0.09
-Nodes (35): BookingPage(), CHIP, hhmm(), LinkTab(), SVC_COLORS, Tab, Block, BOOK_ORIGIN (+27 more)
+Cohesion: 0.08
+Nodes (39): BookingPage(), CHIP, hhmm(), LinkTab(), SVC_COLORS, Tab, Block, clampInt() (+31 more)
 
 ### Community 51 - "dependencies"
 Cohesion: 0.11
@@ -649,28 +644,28 @@ Cohesion: 0.08
 Nodes (37): classes, constructor(), copyBack(), effects, enc(), fromUnits(), guards, INNER (+29 more)
 
 ### Community 53 - "AnalyticsPage.tsx"
-Cohesion: 0.14
-Nodes (24): AnalyticsPage(), fromDay(), LlmRow, nf, num(), Period, PERIODS, toDay() (+16 more)
+Cohesion: 0.09
+Nodes (37): AnalyticsPage(), fromDay(), LlmRow, nf, num(), Period, PERIODS, toDay() (+29 more)
 
 ### Community 54 - "tools.ts"
-Cohesion: 0.08
-Nodes (30): UNKNOWN_SERVICE, emptyStats(), ExportMsg, flattenText(), IMPORT_TAG, ImportPlan, importSlice(), ImportStats (+22 more)
+Cohesion: 0.10
+Nodes (28): SITE_SERVICES, clientKey(), TPL_GENERAL, TPL_GOALS, TPL_SERVICES, TPL_TASKS, emptyStats(), ExportMsg (+20 more)
 
 ### Community 55 - "API-ST96/handlers/pay.ts — /api/pay (start, status, return, list)"
-Cohesion: 0.15
-Nodes (13): API-ST96/handlers/admin-payments.ts + api/admin-payments.ts — админка доступов, api/pay.ts — тонкая обёртка для Vercel, site/src/pages/Cabinet.tsx — кнопка «Оплатить» и баннер статуса, currencyCode, isBankHost (проверка formUrl), API-ST96/handlers/pay.ts — /api/pay (start, status, return, list), crm.payment_settings (миграция 0034), crm/admin/pages/PaymentPage.tsx + payments.css — вкладка «Оплата» (+5 more)
+Cohesion: 0.07
+Nodes (30): crm/server/acquiring.test.ts — 4 теста, crm/server/acquiring.ts — клиент REST банка, API-ST96/handlers/admin-payments.ts + api/admin-payments.ts — админка доступов, Альфа-Банк (RBS/bePaid), тестовый контур abby.rbsuat.com, api/pay-callback.ts — тонкая обёртка для Vercel, api/pay.ts — тонкая обёртка для Vercel, crm.cabinet_confirm_payment(order_id), cabinet.ts — orderExtras (order_items.title, billing_documents.kind='receipt') (+22 more)
 
 ### Community 56 - "0015_crm_schema.sql"
-Cohesion: 0.11
-Nodes (19): AdminCheck, AgentDetail, AgentErrorRow, AGENTS_SQL, connect(), DailyUsage, find_admin(), find_agent() (+11 more)
+Cohesion: 0.12
+Nodes (16): AdminCheck, AgentErrorRow, AGENTS_SQL, connect(), DailyUsage, find_admin(), find_agent(), json_col() (+8 more)
 
 ### Community 57 - "LeadsPage.tsx"
-Cohesion: 0.07
-Nodes (43): Action, ACTION_LABEL, ACTION_TYPES, blank(), Cond, condText(), CrmAutomation(), LogRow (+35 more)
+Cohesion: 0.10
+Nodes (24): Action, ACTION_LABEL, ACTION_TYPES, blank(), Cond, condText(), CrmAutomation(), LogRow (+16 more)
 
 ### Community 59 - "products.ts"
 Cohesion: 0.10
-Nodes (35): db0, listProductsResponse(), publicConfig(), buildChips(), AgentRow, buildProduct(), creditsFor(), Ctx (+27 more)
+Nodes (30): db0, listProductsResponse(), publicConfig(), AgentRow, buildProduct(), creditsFor(), Ctx, Db (+22 more)
 
 ### Community 60 - "Перенос публичной части ST96 на Hoster.by + регистрация в РБ"
 Cohesion: 0.11
@@ -678,11 +673,11 @@ Nodes (18): 0. Цель, 1. Исходное состояние (что уже �
 
 ### Community 61 - "Аудит ST96 и связанных проектов — 2026-10-31"
 Cohesion: 0.14
-Nodes (30): agent_audit_client_idx, agent_audit_project_idx, agent_scenarios_project_idx, agent_scenarios_updated, client_projects_client_idx, client_projects_updated, crm.agent_audit_log, crm.agent_scenarios (+22 more)
+Nodes (29): agent_audit_client_idx, agent_audit_project_idx, agent_scenarios_project_idx, agent_scenarios_updated, client_projects_client_idx, client_projects_updated, crm.agent_audit_log, crm.agent_scenarios (+21 more)
 
 ### Community 62 - "BroadcastPage.tsx"
-Cohesion: 0.07
-Nodes (42): BroadcastPage(), Draft, fromRow(), SAMPLE, toLocalInput(), STATUS_CHIP, blank(), Draft (+34 more)
+Cohesion: 0.12
+Nodes (20): LIVE, RISK_CHIP, STATE_ICON, STATUS_CHIP, BroadcastPage(), Draft, fromRow(), SAMPLE (+12 more)
 
 ### Community 63 - "handlers/lead.ts"
 Cohesion: 0.15
@@ -701,8 +696,8 @@ Cohesion: 0.12
 Nodes (21): Scope — визитки ST96 90×50, Scope — ST96 business cards, Copy & honesty, Evidence, Known gaps, Print production («states»), Structural, Visual (+13 more)
 
 ### Community 67 - "AdminApp.tsx"
-Cohesion: 0.07
-Nodes (44): AdminApp(), readMin(), Shell(), useNewVersion(), useAuth(), AgentPage(), LIVE, RISK_CHIP (+36 more)
+Cohesion: 0.06
+Nodes (48): AdminApp(), readMin(), Shell(), useNewVersion(), AuthCtx, AuthGate(), Ctx, Login() (+40 more)
 
 ### Community 68 - "util.ts"
 Cohesion: 0.25
@@ -729,24 +724,24 @@ Cohesion: 0.24
 Nodes (24): Api, call(), getSession(), google(), listeners, msg(), notifyTabs(), refreshSession() (+16 more)
 
 ### Community 74 - "handlers/cabinet-pdf.ts"
-Cohesion: 0.13
-Nodes (22): config, config, handler(), NodeReq, NodeRes, send(), Db, lineDisplayTitle() (+14 more)
+Cohesion: 0.21
+Nodes (15): Db, lineDisplayTitle(), OrderLine, resolveOrderLines(), ClientFacts, clientLabel(), Db, esc() (+7 more)
 
 ### Community 75 - "paymentConfirm.ts"
-Cohesion: 0.20
-Nodes (8): Db, OrderGuard, RpcResult, sleep(), Row, ensureAgentForOrder, ensureModuleForOrder, sale_agent_provision
+Cohesion: 0.22
+Nodes (12): confirmOrderPaid(), Db, OrderGuard, RpcResult, sleep(), Db, ensureAgentForProject(), ensureAgentsForClient() (+4 more)
 
 ### Community 76 - "handlers/pay-callback.ts"
-Cohesion: 0.15
-Nodes (22): config, config, Db, handler(), ok(), handler(), AcquiringConfig, bankPaymentMatches() (+14 more)
+Cohesion: 0.08
+Nodes (42): migration 0035_payments.sql, config, config, config, Db, handler(), ok(), config (+34 more)
 
 ### Community 77 - "react"
 Cohesion: 0.13
 Nodes (19): crm/admin/index.html — точка входа админки, Accent, clsx, framer-motion, react, react-dom, ServiceHero(), Props (+11 more)
 
 ### Community 78 - "Support-agent/agent.ts"
-Cohesion: 0.21
-Nodes (15): AgentInput, AuditEntry, buildPrompt(), Classification, Classify, decide(), Decision, isGratitude() (+7 more)
+Cohesion: 0.22
+Nodes (14): AgentInput, AuditEntry, buildPrompt(), Classification, Classify, decide(), Decision, isGratitude() (+6 more)
 
 ### Community 79 - "crm.sale_agents"
 Cohesion: 0.08
@@ -761,12 +756,12 @@ Cohesion: 0.08
 Nodes (24): 10. Что меняется на сайте и в админке, 11. Данные и API (кратко), 12. Безопасность и приватность, 13. Состояния и ошибки (обязательные), 14. Фазы и критерии приёмки, 15. Ответы владельца и что осталось уточнить, 16. Прототип, 1. Задача (+16 more)
 
 ### Community 82 - "package.json"
-Cohesion: 0.11
-Nodes (25): devDependencies, oxlint@^1.81.0, tailwindcss@^4.3.3, tsx@^4.23.15, @types/node@^24.13.3, @types/nodemailer@^8.0.2, @types/pg@^8.23.1, @types/react@^19.2.18 (+17 more)
+Cohesion: 0.12
+Nodes (23): devDependencies, oxlint@^1.81.0, tailwindcss@^4.3.3, tsx@^4.23.15, @types/node@^24.13.3, @types/nodemailer@^8.0.2, @types/pg@^8.23.1, @types/react@^19.2.18 (+15 more)
 
 ### Community 83 - "period.ts"
-Cohesion: 0.13
-Nodes (22): client_credit_topups table, Non-Expiring Top-up Credits, activatePeriod, spendCredits, startPeriod, activatePeriod(), activateQueuedPeriod, confirmInvoice() (+14 more)
+Cohesion: 0.15
+Nodes (20): client_credit_topups table, Non-Expiring Top-up Credits, activatePeriod, spendCredits, startPeriod, activatePeriod(), activateQueuedPeriod, confirmInvoice() (+12 more)
 
 ### Community 84 - "Передача проекта ST96 в новую сессию"
 Cohesion: 0.11
@@ -777,20 +772,20 @@ Cohesion: 0.11
 Nodes (22): Безопасность платформы ST96 — архитектура и план усиления, crm/admin/api.ts (прямой PostgREST из админки), crm/admin/supabase.ts (Supabase-клиент админки), Миграция 0001_core.sql (admins, crm.is_admin), Миграция 0015_crm_schema.sql (grant all to anon/authenticated), Миграция 0031_security_lockdown.sql (revoke anon/authenticated, сброс default privileges), Риск 2.1: анонимам и authenticated выданы права на все таблицы схемы crm, Аудит и алерты: audit_log / agent_audit_log, алерты владельцу, incident response (+14 more)
 
 ### Community 86 - "0013_filter_presets.sql"
-Cohesion: 0.10
-Nodes (20): config, api/render-docs.ts, Checkout Transaction, Email Outbox via mail.ru, Automatic PDF Documents, crm/server/docs/render.ts, crm/server/docs/templates.ts, crm/server/leads/notify.ts (+12 more)
+Cohesion: 0.16
+Nodes (16): config, api/render-docs.ts, Checkout Transaction, Email Outbox via mail.ru, Automatic PDF Documents, crm/server/docs/render.ts, crm/server/docs/templates.ts, crm/server/leads/notify.ts (+8 more)
 
 ### Community 87 - "tsx / node --test — 117 серверных тестов"
 Cohesion: 0.09
 Nodes (29): Модули = покупки (вкладка «Мои покупки», группировка проектов по package_id / catalog_item_id), Ограничение PDF: не более 10 позиций в заказе, Покупки без Telegram (gate telegram_required снят, onboarding всегда complete), crm.client_auth_tokens (таблица токенов входа, статусы pending|confirmed|used), cabinet.ts (API кабинета), cabinet-admin.ts (админ-вкладка «Заказы»), cabinet-pdf.ts (выдача PDF по документу), mail.ts (очередь писем + mail.ru SMTP воркер) (+21 more)
 
 ### Community 88 - "Риск: .env с живыми ключами в исходниках деплоя retouch-studio"
-Cohesion: 0.17
-Nodes (10): Как запустить и проверить, Не в репозитории (специально), Передача проекта ST96 в новую сессию, Правила владельца, Секреты (только в Vercel, в код и чат не попадают), Что готово и выложено (всё проверено на проде), Что дальше (по приоритету, по согласованию с владельцем), Что это (+2 more)
+Cohesion: 0.12
+Nodes (11): Стек и адреса, Как запустить и проверить, Не в репозитории (специально), Передача проекта ST96 в новую сессию, Правила владельца, Секреты (только в Vercel, в код и чат не попадают), Что готово и выложено (всё проверено на проде), Что дальше (по приоритету, по согласованию с владельцем) (+3 more)
 
 ### Community 89 - "ClientPage.tsx"
-Cohesion: 0.10
-Nodes (30): deleteClient(), esc(), Highlight(), ClientPage(), SA_DELIVERY_CHIP, SA_DELIVERY_LABEL, SA_LEAD_STATUS, SaAgentRow (+22 more)
+Cohesion: 0.07
+Nodes (50): deleteClient(), esc(), Highlight(), ClientPage(), SA_DELIVERY_CHIP, SA_DELIVERY_LABEL, SA_LEAD_STATUS, SaAgentRow (+42 more)
 
 ### Community 90 - "vercel.json"
 Cohesion: 0.13
@@ -805,8 +800,8 @@ Cohesion: 0.12
 Nodes (16): ACC, ACC_COLOR, BLUSH, BODY, Expr, EXPR, Eyes(), FACE (+8 more)
 
 ### Community 93 - "handlers/agent-model.ts"
-Cohesion: 0.13
-Nodes (27): config, AgentLlm, config, handler(), opencodeKey(), readAgentLlm(), resolveChatLlm(), readLlmKey() (+19 more)
+Cohesion: 0.12
+Nodes (29): config, AgentLlm, config, handler(), opencodeKey(), readAgentLlm(), resolveChatLlm(), readLlmKey() (+21 more)
 
 ### Community 94 - "0007_settings.sql"
 Cohesion: 0.10
@@ -820,9 +815,9 @@ Nodes (14): crm/admin/index.html — admin entry HTML (noindex, Unbounded + Inte
 Cohesion: 0.11
 Nodes (21): Evidence, Бренд (сверка админки с сайтом), Вес, Визуал, Структура, Тексты, Scorecard админки — 16/30, Verdict админки — REDESIGN визуального слоя (+13 more)
 
-### Community 97 - "delivery.ts"
-Cohesion: 0.10
-Nodes (38): env(), getBalance(), AgentRow, agentSecret(), clean(), Db, deliverLead(), DeliveryChannel (+30 more)
+### Community 97 - "summary.ts"
+Cohesion: 0.12
+Nodes (27): AgentBalance, chargeCredits(), ChargeResult, Db, getBalance(), normalize(), toInt(), clean() (+19 more)
 
 ### Community 98 - "AI Assistants Video Poster"
 Cohesion: 0.11
@@ -837,8 +832,8 @@ Cohesion: 0.32
 Nodes (6): config, config, Риск: .env с живыми ключами в исходниках деплоя retouch-studio, Google/Gemini API (LLM агента, переводы, ретушь), Vercel CLI (деплой, проекты, env), retouch-studio/src/api/_lib/gemini.ts
 
 ### Community 101 - "parseJson"
-Cohesion: 0.15
-Nodes (20): servicesBrief(), count(), MAX_TRANSLATE_CHARS, missingTokens(), tokens(), translateToEnglish(), WORKING_HOURS_LABEL, DEFAULT_BASE_URL (+12 more)
+Cohesion: 0.12
+Nodes (27): bookingUrl(), servicesBrief(), count(), MAX_TRANSLATE_CHARS, missingTokens(), tokens(), translateToEnglish(), DEFAULT_BASE_URL (+19 more)
 
 ### Community 102 - "Кабинет: статус реализации"
 Cohesion: 0.13
@@ -854,23 +849,27 @@ Nodes (18): INTER_TTF_GZ_B64, ACID, DIM, EXECUTOR, ExecutorFull, FAINT, INK, Pdf
 
 ### Community 105 - "Consalt-agent/engine.ts"
 Cohesion: 0.12
-Nodes (32): config, handler(), 7. Приложение A — инвентаризация `/api/*` (Фаза 0), exportJson(), input, leadText(), mockLlm(), setup() (+24 more)
+Nodes (33): config, handler(), 7. Приложение A — инвентаризация `/api/*` (Фаза 0), exportJson(), input, leadText(), mockLlm(), setup() (+25 more)
 
 ### Community 106 - "ST96 «нейросотрудник»: состояние проекта"
-Cohesion: 0.20
-Nodes (11): tracedRepo(), ST96 «нейросотрудник»: состояние проекта, Дальше (в порядке приоритета), Как это работает, Проверки, Секреты и доступы, Стек и адреса, Структура кода (+3 more)
+Cohesion: 0.15
+Nodes (14): config, handler(), json(), config, tracedRepo(), ST96 «нейросотрудник»: состояние проекта, Дальше (в порядке приоритета), Как это работает (+6 more)
 
 ### Community 107 - "Funnels Runtime Migration"
 Cohesion: 0.11
 Nodes (17): compilerOptions, allowImportingTsExtensions, erasableSyntaxOnly, lib, module, moduleDetection, moduleResolution, noEmit (+9 more)
 
 ### Community 108 - "handlers/catalog.ts"
-Cohesion: 0.07
-Nodes (45): config, config, Advantage, attachPackages(), CatalogButton, CatalogItem, CatalogPackage, config (+37 more)
+Cohesion: 0.13
+Nodes (24): pct, agentPackagePrice(), Db, packageAmount(), packageExtraPercent(), active(), iso(), now (+16 more)
 
 ### Community 109 - "worker.ts"
-Cohesion: 0.11
-Nodes (28): agent_audit_log, agent_scenarios, isConfirmation(), isRejection(), CREATOR_ANSWER, isCreatorQuestion(), attachmentFileName(), isProjectsQuestion() (+20 more)
+Cohesion: 0.08
+Nodes (39): agent_audit_log, agent_scenarios, isConfirmation(), isRejection(), CREATOR_ANSWER, isCreatorQuestion(), attachmentFileName(), attachmentsSummary() (+31 more)
+
+### Community 110 - "ref_node_assert"
+Cohesion: 0.12
+Nodes (8): client, Row, summary, buildSaleKnowledge(), SALE_AGENT_EXTRA, SALE_AGENT_PLANS, extractUrl(), resultLink()
 
 ### Community 111 - "verify.py"
 Cohesion: 0.12
@@ -889,15 +888,15 @@ Cohesion: 0.23
 Nodes (18): float_value(), js_number(), js_string(), marker(), mismatch(), MISMATCH, read_dyn(), read_dyn_f32() (+10 more)
 
 ### Community 116 - "dbSchema"
-Cohesion: 0.09
-Nodes (25): config, config, config, config, Body, config, METHODS, callerId() (+17 more)
+Cohesion: 0.07
+Nodes (33): config, config, config, config, Body, config, METHODS, Advantage (+25 more)
 
-### Community 117 - "admin/pages/CatalogPage.tsx"
-Cohesion: 0.18
-Nodes (13): Advantage, blank(), CatalogButton, CatalogPage(), CatalogRow, Draft, Editor(), HowStep (+5 more)
+### Community 117 - "Icon.tsx"
+Cohesion: 0.08
+Nodes (29): Advantage, blank(), CatalogButton, CatalogPage(), CatalogRow, Draft, Editor(), HowStep (+21 more)
 
 ### Community 118 - "cabinet-rs/src/lib.rs"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (23): doc_date(), doc_date_wire(), doc_text(), doc_text_wire(), documents_block(), documents_block_wire(), panic_message(), pick_relevant_documents() (+15 more)
 
 ### Community 119 - "design-is-2026-10-20/02-scorecard.md"
@@ -905,8 +904,8 @@ Cohesion: 0.17
 Nodes (15): Builder — конструктор воронок в прототипе, buildReport — отчёт о выполнении задания, dayInfo — расчёт свободных слотов, demo() — демо-воронка «Запись на консультацию», downloadIcs — генерация файла .ics, Editor — панель настройки блока, makePlan — подбор шагов плана агента по ключевым словам, MonthGrid — сетка месяца (+7 more)
 
 ### Community 120 - "pdf-rs/src/js.rs"
-Cohesion: 0.11
-Nodes (21): as_number(), escape_json_markers(), from_json(), from_plain_json(), is_marker_object(), is_undefined(), JsonMarkerEscaper, JsonMarkerEscaper<'a> (+13 more)
+Cohesion: 0.13
+Nodes (20): as_number(), escape_json_markers(), from_json(), from_plain_json(), is_marker_object(), is_undefined(), JsonMarkerEscaper, MARKER_KEYS (+12 more)
 
 ### Community 121 - "handlers/cabinet-pdf.ts"
 Cohesion: 0.14
@@ -921,8 +920,8 @@ Cohesion: 0.06
 Nodes (45): die(), PATH, read_env(), install.sh script, SSHPASS, Screenshot: agent card screen (/agents/{id}), Screenshot: product dashboard (/), Screenshot: dashboard on mobile viewport (+37 more)
 
 ### Community 124 - "cabinet-rs/src/js.rs"
-Cohesion: 0.12
-Nodes (20): as_number(), escape_json_markers(), from_json(), from_plain_json(), is_marker_object(), is_undefined(), JsonMarkerEscaper, JsonMarkerEscaper<'a> (+12 more)
+Cohesion: 0.13
+Nodes (20): as_number(), escape_json_markers(), from_json(), from_plain_json(), is_marker_object(), is_undefined(), JsonMarkerEscaper, MARKER_KEYS (+12 more)
 
 ### Community 125 - "pdf-rs/index.cjs"
 Cohesion: 0.13
@@ -941,8 +940,8 @@ Cohesion: 0.17
 Nodes (12): Аудит ST96 и связанных проектов — 2026-10-31, st96-booth-guide (памятка стенда), Двойной супервизор бота, Шрифты главной с Google Fonts, site/index.html, Конверсия формы заявки, Project→repo связь только у st96, Секреты в исходниках деплоя retouch-studio (+4 more)
 
 ### Community 129 - "AI shops service video poster (EN)"
-Cohesion: 0.09
-Nodes (30): client_auth_tokens_created_idx, client_auth_tokens_tg_idx, crm.client_auth_tokens, /api/cabinet, /api/mail, Edge-функция /api/telegram (бот), Страница /auth (EN /en/auth), client_accounts (+22 more)
+Cohesion: 0.15
+Nodes (16): client_auth_tokens_created_idx, client_auth_tokens_tg_idx, crm.client_auth_tokens, /api/cabinet, Edge-функция /api/telegram (бот), client_accounts, crm.client_auth_tokens, @st96_leads_bot (+8 more)
 
 ### Community 130 - "Rgb"
 Cohesion: 0.17
@@ -977,12 +976,12 @@ Cohesion: 0.17
 Nodes (12): 2.10 `/cabinet/documents` — «Документы», 2.11 `/cabinet/profile` — «Профиль», 2.1 `/support` — публичная страница «Поддержка» (изменения), 2.2 `/auth` — вход и регистрация (страница), 2.3 `/cabinet/onboarding` — анкета и привязка Telegram (опционально), 2.4 `/cabinet` — дашборд, 2.5 `/cabinet/tasks` — «Мои задачи», 2.6 `/cabinet/projects` — «Мои проекты» (+4 more)
 
 ### Community 139 - "vite.config.ts"
-Cohesion: 0.20
-Nodes (6): @tailwindcss/vite@^4.3.3, vite@^8.3.0, @tailwindcss/vite, vite, hasFiles(), pages
+Cohesion: 0.17
+Nodes (8): @tailwindcss/vite@^4.3.3, vite@^8.3.0, @vitejs/plugin-react@^6.1.1, @tailwindcss/vite, vite, @vitejs/plugin-react, hasFiles(), pages
 
 ### Community 140 - "bench.mjs"
-Cohesion: 0.15
-Nodes (10): buyer, client, crate, entry, here, inputs, N, port (+2 more)
+Cohesion: 0.05
+Nodes (34): buyer, client, crate, entry, here, inputs, N, port (+26 more)
 
 ### Community 141 - "Поддержка клиентов (ИИ-агент): ТЗ"
 Cohesion: 0.30
@@ -990,7 +989,7 @@ Nodes (10): HERE, run(), STT_SCRIPT, synthesizeVoice(), synthesizeVoicePiper(), 
 
 ### Community 142 - "authSession.ts"
 Cohesion: 0.11
-Nodes (31): config, authClient(), clearSessionCookie(), config, Db, handler(), json(), originOf() (+23 more)
+Nodes (33): config, authClient(), clearSessionCookie(), config, Db, handler(), json(), originOf() (+25 more)
 
 ### Community 143 - "saleAgent.ts"
 Cohesion: 0.09
@@ -1010,19 +1009,19 @@ Nodes (23): Requests(), input, NOW, S, S30, buildIcs(), esc(), utc() (+15 more)
 
 ### Community 147 - "Schema"
 Cohesion: 0.11
-Nodes (17): S_PICK_RELEVANT_DOCUMENTS_2, Schema, Bool, Dyn, F64, I64, List, Map (+9 more)
+Nodes (17): S_PICK_RELEVANT_DOCUMENTS_2, S_PICK_RELEVANT_DOCUMENTS_OUT, Schema, Bool, Dyn, F64, I64, List (+9 more)
 
-### Community 148 - "saveWorkspaceFolderIndex"
+### Community 148 - "delivery.ts"
 Cohesion: 0.20
-Nodes (11): /admin/support, crm.app_settings, client_projects (workspace_path), HIDDEN_WORKSPACE_FOLDER_NAMES, Worker поддержки (Фаза 3) README, saveWorkspaceFolderIndex(), scanWorkspaceFolders(), SUPPORT_WORKSPACE_ROOTS (+3 more)
+Nodes (18): env(), AgentRow, agentSecret(), clean(), Db, deliverLead(), DeliveryChannel, DeliveryStatus (+10 more)
 
 ### Community 149 - "handlers/mail.ts"
-Cohesion: 0.13
-Nodes (19): config, handler(), NodeReq, NodeRes, OutboxRow, send(), subjectFor(), textFor() (+11 more)
+Cohesion: 0.19
+Nodes (14): config, handler(), NodeReq, NodeRes, OutboxRow, send(), subjectFor(), textFor() (+6 more)
 
-### Community 150 - "crm.order_items"
-Cohesion: 0.20
-Nodes (10): crm.order_items, order_items_order_idx, crm.payments, payments_client_idx, payments_idem_idx, payments_md_order_idx, crm.cabinet_confirm_payment(), crm.cabinet_void_order() (+2 more)
+### Community 150 - "crm.payments"
+Cohesion: 0.70
+Nodes (4): crm.payments, payments_client_idx, payments_idem_idx, payments_md_order_idx
 
 ### Community 151 - "music.ts"
 Cohesion: 0.32
@@ -1053,20 +1052,20 @@ Cohesion: 0.33
 Nodes (7): api/client-log.ts (диагностика загрузки кружка, до 4 КБ), crm/admin/builder/Editor.tsx (TallText), Медиа в блоках воронки (фото/видео/аудио/файл), MediaField (загрузка файлов и камера, папка funnels), crm/server/media.ts (mp4Info), ui/VideoNoteField.tsx (запись/обрезка кружка, смена камеры), Кружки Telegram (видеозаметки, часть «Кружок»)
 
 ### Community 158 - "ScheduleTab"
-Cohesion: 0.19
-Nodes (16): active(), ScheduleTab(), svcColor(), TimeRange(), CellInfo, DOWS, MonthGrid(), MONTHS (+8 more)
+Cohesion: 0.18
+Nodes (17): active(), ScheduleTab(), svcColor(), TimeRange(), CellInfo, DOWS, MonthGrid(), MONTHS (+9 more)
 
 ### Community 159 - "grammy"
 Cohesion: 0.13
-Nodes (16): config, config, config, handler(), config, handler(), config, handler() (+8 more)
+Nodes (18): config, config, config, config, handler(), config, handler(), config (+10 more)
 
 ### Community 160 - "smoke-test.mjs"
 Cohesion: 0.23
 Nodes (14): BASE, canonical(), check(), cleanup(), client, csrfFrom(), defaults, defaultsForm() (+6 more)
 
 ### Community 161 - "SaleAgentModal.tsx"
-Cohesion: 0.06
-Nodes (47): callApi(), Check, ModelPicker(), agentName(), ERR, getJson(), PackageOption, ProductLite (+39 more)
+Cohesion: 0.07
+Nodes (44): callApi(), Check, ModelPicker(), agentName(), ERR, getJson(), PackageOption, ProductLite (+36 more)
 
 ### Community 162 - "pinned.rs"
 Cohesion: 0.23
@@ -1077,8 +1076,8 @@ Cohesion: 0.33
 Nodes (5): plugins, rules, react/only-export-components, react/rules-of-hooks, $schema
 
 ### Community 164 - "Support-agent/types.ts"
-Cohesion: 0.12
-Nodes (19): dbUrl(), CREDIT_PRICE_LABELS, CREDIT_PRICES_KEY, CreditPrices, HIDDEN_WORKSPACE_FOLDER_NAMES, WORKSPACE_FOLDERS_KEY, WorkspaceFolder, WorkspaceFolderIndex (+11 more)
+Cohesion: 0.08
+Nodes (30): dbUrl(), /admin/support, crm.app_settings, client_projects (workspace_path), HIDDEN_WORKSPACE_FOLDER_NAMES, Worker поддержки (Фаза 3) README, saveWorkspaceFolderIndex(), scanWorkspaceFolders() (+22 more)
 
 ### Community 165 - "0071_discounts.sql"
 Cohesion: 0.33
@@ -1116,21 +1115,25 @@ Nodes (8): crm.analytics_llm(), crm.analytics_templates(), crm.claim_broadcast_r
 Cohesion: 0.21
 Nodes (12): products/i18n.ts (RU/EN подписи), products/types.ts (ProductSubTab, CabinetTab), Analytics, AnalyticsTab(), num(), AppearanceTab(), IntegrationTab(), ProductScreen() (+4 more)
 
+### Community 177 - "Config"
+Cohesion: 0.20
+Nodes (7): cookie_attrs(), Config, not_found(), page(), error_page(), page(), render()
+
 ### Community 178 - "Video thumbnail: AI Websites service (English)"
 Cohesion: 0.67
 Nodes (4): Video thumbnail: AI Websites service (English), Video thumbnail: AI Websites service (Russian), Video thumbnail: Automation service (English), Video thumbnail: Automation service (Russian)
 
 ### Community 179 - "ref_node_assert"
 Cohesion: 0.06
-Nodes (50): config, config, config, handler(), json(), config, handler(), CATALOG (+42 more)
+Nodes (56): config, config, config, handler(), json(), config, handler(), Attribution (+48 more)
 
 ### Community 180 - "Оплата и закрывающие документы"
 Cohesion: 0.67
 Nodes (3): ООО «КИНГСГАРДЕН» (УНП 193999293), /offer — оферта, Оплата и закрывающие документы
 
 ### Community 181 - "handlers/cabinet-admin.ts"
-Cohesion: 0.15
-Nodes (17): config, config, Db, findOpenRenewal(), handler(), OrderRow, RenewalOrder, Auto-Renewal (+9 more)
+Cohesion: 0.14
+Nodes (17): config, config, Db, findOpenRenewal(), handler(), OrderRow, RenewalOrder, Db (+9 more)
 
 ### Community 182 - "DESIGN-IS (дизайн-аудит по шаблону 00-scope…05-plan)"
 Cohesion: 0.67
@@ -1141,16 +1144,16 @@ Cohesion: 0.67
 Nodes (3): crm/supabase/ (миграции 0001–0011), docs/PLATFORM.md, Supabase SQL-редактор (миграции, данные, RLS)
 
 ### Community 294 - "bot.ts"
-Cohesion: 0.09
-Nodes (27): Attribution, clip(), config, handler(), json(), LeadPayload, sendAdEvents(), sha256() (+19 more)
+Cohesion: 0.13
+Nodes (17): SITE_START_LOCK_MS, BAL_ENT, IN_HOURS, priv, staff, START_ENT, user, b64url() (+9 more)
 
 ### Community 295 - "broadcasts.ts"
-Cohesion: 0.09
-Nodes (24): FIELDS, Opt, Props, Rows(), valueControl(), BroadcastRow, BroadcastStatus, canReceive() (+16 more)
+Cohesion: 0.08
+Nodes (28): FIELDS, Opt, Props, Rows(), SegmentBuilder(), valueControl(), BROADCAST_STATUS, BroadcastRow (+20 more)
 
-### Community 296 - "balance.ts"
-Cohesion: 0.43
-Nodes (6): AgentBalance, chargeCredits(), ChargeResult, Db, normalize(), toInt()
+### Community 296 - "Icon"
+Cohesion: 0.23
+Nodes (11): BroadcastsPage(), EmailsPage(), Tab, TABS, FunnelsPage(), Row, MessagingPage(), Tab (+3 more)
 
 ### Community 297 - "Canvas"
 Cohesion: 0.25
@@ -1169,12 +1172,12 @@ Cohesion: 0.29
 Nodes (6): Внедрение усиления безопасности — порядок и откат, Откат Фазы 1, Порядок деплоя Фазы 1 (владелец), Порядок Фазы 2 (следующая итерация, отдельная сессия), Что осталось (Фаза 2 и далее) — НЕ в этой итерации, Что уже сделано в коде (Фаза 1 — скрыть Supabase от публичного сайта)
 
 ### Community 301 - "cabinetActions.ts"
-Cohesion: 0.16
-Nodes (23): AgentRow, CabinetError, clip(), Db, deliveryIntentError(), loadAgent(), productKeyRotateResponse(), productResponse() (+15 more)
+Cohesion: 0.17
+Nodes (21): AgentRow, CabinetError, clip(), Db, deliveryIntentError(), loadAgent(), productKeyRotateResponse(), productResponse() (+13 more)
 
-### Community 302 - "reply.ts"
-Cohesion: 0.26
-Nodes (10): bookingUrl(), buildSupportSystem(), Lang, replySupport(), situation(), SupportReplyInput, SupportReplyStatus, base (+2 more)
+### Community 302 - "auth.md"
+Cohesion: 0.17
+Nodes (14): /api/mail, Страница /auth (EN /en/auth), Провайдер Google, MAILRU_SMTP_PASSWORD, supabase.auth.signInWithPassword, supabase.auth.signUp, Страница /succes (подтверждение email), Supabase Auth (+6 more)
 
 ### Community 303 - "render_pdf"
 Cohesion: 0.25
@@ -1184,9 +1187,9 @@ Nodes (5): embedded_font(), kind_of(), PdfBytes, render_pdf(), text_undefined_er
 Cohesion: 0.25
 Nodes (7): Kind, Act, Invoice, Receipt, S_EN, S_RU, Strings
 
-### Community 305 - "BookingRow"
-Cohesion: 0.21
-Nodes (6): decideBooking(), isHttps(), loadMeetDefault(), setMeetUrl(), BookingRow, Кредиты ST: новые колонки (миграция `0022`)
+### Community 305 - "handlers/jobs.ts"
+Cohesion: 0.23
+Nodes (9): config, config, runTick(), triggerMailWorker(), Auto-Renewal, Payment Confirmation (Admin), resumeRun(), reconcileIndividualPaidOrders() (+1 more)
 
 ### Community 307 - "break_text_into_lines"
 Cohesion: 0.38
@@ -1196,13 +1199,13 @@ Nodes (7): break_text_into_lines(), Chunk, Newline, Word, chunks(), clean_text()
 Cohesion: 0.33
 Nodes (7): date_marker_ms(), date_of(), days_from_civil(), digits_at(), expires_at(), formats_dates_like_to_locale_date_string(), parse_date_ms()
 
-### Community 309 - "music.ts"
-Cohesion: 0.60
-Nodes (4): DANCE_PHRASES, hasAudioAttachment(), MUSIC_REPLY, musicReplyText()
+### Community 309 - "handlers/cabinet-pdf.ts"
+Cohesion: 0.24
+Nodes (8): config, config, handler(), NodeReq, NodeRes, send(), readSessionFromHeaders(), PdfKind
 
 ### Community 310 - "renderPdf"
-Cohesion: 0.14
-Nodes (13): renderPdf(), buyer, client, N, one(), t0, ADR-001: размер порта `crm/shared/cabinet/` выше 3x, ADR-002: порт `renderPdf` без байтового паритета — визуальная эквивалентность (+5 more)
+Cohesion: 0.13
+Nodes (14): renderPdf(), buyer, client, N, one(), t0, ADR-001: размер порта `crm/shared/cabinet/` выше 3x, ADR-002: порт `renderPdf` без байтового паритета — визуальная эквивалентность (+6 more)
 
 ### Community 311 - "ST96 — сайт креативной студии"
 Cohesion: 0.33
@@ -1212,13 +1215,13 @@ Nodes (6): ST96 — сайт креативной студии, Запуск, З
 Cohesion: 0.25
 Nodes (9): AgentDelivery, CabinetProductDetail, Props, Channel, LeadsTab(), Props, TestResult, fmtDateTime() (+1 more)
 
-### Community 313 - "crm.payments (миграция 0035)"
-Cohesion: 0.17
-Nodes (12): api/pay-callback.ts — тонкая обёртка для Vercel, crm.cabinet_confirm_payment(order_id), cabinet.ts — orderExtras (order_items.title, billing_documents.kind='receipt'), ensureAgentForOrder, getOrderStatusExtended.do (API банка), mapBankStatus, API-ST96/handlers/pay-callback.ts — колбэк банка, crm/server/paymentConfirm.ts — post-paid подтверждение заказа (+4 more)
+### Community 313 - "pdf-rs/src/utf16.rs"
+Cohesion: 0.28
+Nodes (4): matches_js_indexing(), slice(), slice_units(), units()
 
-### Community 314 - "render-original.mts"
-Cohesion: 0.18
-Nodes (8): crate, entriesRevived(), here, lines, PINNED_MS, PinnedDate, repo, revive()
+### Community 314 - "SALE-AGENT-SPEC.md"
+Cohesion: 0.29
+Nodes (3): Prepared migrations (not applied), Подготовленные миграции (не применены), SALE-AGENT-MODULE.md
 
 ### Community 315 - "encode"
 Cohesion: 0.51
@@ -1228,45 +1231,17 @@ Nodes (11): decode(), docDate(), docText(), documentsBlock(), encode(), illForme
 Cohesion: 0.50
 Nodes (3): cabinet-rs, Functions, Loop
 
-### Community 318 - "paymentSummary.ts"
-Cohesion: 0.18
-Nodes (11): Db, PaymentSummary, cart_items_package_uidx (уникальный индекс корзины по пакету), cart_items_topup_uidx (уникальный индекс корзины по объёму докупки), 0052_cabinet_modules.sql (migration), crm.order_items.project_id (проект на уровне позиции заказа), orderDisplayStatus(order, payment) → ClientOrderStatus, crm.orders (статусы заказа) (+3 more)
-
-### Community 320 - "render-port.mjs"
-Cohesion: 0.22
-Nodes (7): crate, entry, here, moduleCandidates, { renderPdf }, require, revive()
-
-### Community 325 - "CabinetModule (полиморфный модуль)"
-Cohesion: 0.29
-Nodes (8): CabinetModule (полиморфный модуль), crm.client_projects, API module_set_status {module_id, type, status}, ModuleProject (id, title, auto_renew, period_end, credits_left, status), API project_add (package_id?, title?), API project_auto_renew, API project_rename, API project_save {project_id, title?, domain?, platform?}
-
-### Community 326 - "LoginError"
-Cohesion: 0.32
-Nodes (5): LoginError, Config, InvalidCredentials, Upstream, supabase_login()
-
-### Community 327 - "cabinet_confirm_payment"
-Cohesion: 0.29
-Nodes (7): crm/server/cabinet/confirm.ts, crm/server/cabinet/orderStatus.ts, cabinet_confirm_payment, orderDisplayStatus, /api/pay-callback (вебхук банка), paymentConfirm, Провижининг per-line (модуль по каждой позиции заказа)
-
 ### Community 328 - "0067_crm_kanban.sql"
 Cohesion: 0.39
 Nodes (5): crm_automation_log_created_idx, crm_automation_rules_trigger_idx, crm_automation_rules_updated, crm.crm_automation_log, crm.crm_automation_rules
-
-### Community 329 - "cabinet-pdf.ts / pdf.ts (рендерер PDF)"
-Cohesion: 0.29
-Nodes (7): crm/server/cabinet/signature.png (факсимиле), billing_documents (очередь документов), document_outbox + воркер документов, 0053_billing.sql (migration), num2words (сумма прописью RU/EN), cabinet-pdf.ts / pdf.ts (рендерер PDF), app_settings['support.studio_requisites_json']
 
 ### Community 330 - "crm.offer_acceptances"
 Cohesion: 0.60
 Nodes (5): crm.log_offer_acceptance(), crm.offer_acceptances, offer_acceptances_client_idx, offer_acceptances_uidx, orders_log_offer_acceptance
 
 ### Community 331 - "Вход через Google на st96.by (OAuth на своём домене)"
-Cohesion: 0.33
-Nodes (5): Безопасность (что сделано), Вход через Google на st96.by (OAuth на своём домене), Зачем, Как включить (владельцу), Не решено (вне этой задачи)
-
-### Community 332 - "crm/server/acquiring.ts — клиент REST банка"
 Cohesion: 0.40
-Nodes (5): crm/server/acquiring.test.ts — 4 теста, crm/server/acquiring.ts — клиент REST банка, Альфа-Банк (RBS/bePaid), тестовый контур abby.rbsuat.com, Платежи ST96: интернет-эквайринг (Альфа-Банк), Поток оплаты: start → страница банка → return → status → paid
+Nodes (4): Вход через Google на st96.by (OAuth на своём домене), Зачем, Как включить (владельцу), Не решено (вне этой задачи)
 
 ### Community 333 - "products/types.ts"
 Cohesion: 0.40
@@ -1276,9 +1251,9 @@ Nodes (4): Api, CabinetTab, ErrText, ProductSubTab
 Cohesion: 0.20
 Nodes (10): 1. Источник правды, 2. Админка: палитра (светлая, единственная), 3. `/book`: палитра (тёмная, как сайт), 4. Типографика и размеры, 5. Форма и ритм админки, 6. Паттерны CRM, 7. Тон и текст, 8. Доступ и индексация (+2 more)
 
-### Community 341 - "handlers/pay.ts"
-Cohesion: 0.11
-Nodes (25): migration 0035_payments.sql, config, config, Db, json(), API-ST96 handlers/admin-payments.ts, bank getOrderStatusExtended.do, bank register.do (+17 more)
+### Community 341 - "publicOrigin"
+Cohesion: 0.48
+Nodes (4): asHttpsOrigin(), publicOrigin(), publicUrl(), crm/server/publicUrl.ts (publicOrigin/publicUrl)
 
 ## Ambiguous Edges - Review These
 - `brand/README.md` → `ST96 avatar circle preview — circular crop of brand avatar`  [AMBIGUOUS]
@@ -1304,7 +1279,7 @@ Nodes (25): migration 0035_payments.sql, config, config, Db, json(), API-ST96 ha
 
 ## Knowledge Gaps
 - **388 isolated node(s):** `st96-agent-core`, `RFC-9700`, `st96-panel`, `PATH`, `SSHPASS` (+383 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1878 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1880 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **126 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Work-memory lessons
@@ -1317,16 +1292,16 @@ Nodes (25): migration 0035_payments.sql, config, config, Db, json(), API-ST96 ha
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `react` to `manual.ts`, `filter.ts`, `SolutionScene.tsx`, `BookPage.tsx`, `handlers/cabinet.ts`, `saleAgent.ts`, `SupportPage.tsx`, `booking.test.ts`, `SaleAgentModal.tsx`, `useLang`, `emailTemplates.ts`, `handlers/pay.ts`, `react-router-dom`, `supabase.ts`, `ProductScreen.tsx`, `schedule.ts`, `AnalyticsPage.tsx`, `CabinetProductDetail`, `LeadsPage.tsx`, `BroadcastPage.tsx`, `Фильтр в «Заявках» и «Клиентах» (окно в духе Битрикс24, сохранённые наборы)`, `AdminApp.tsx`, `util.ts`, `saleAgent.ts`, `Build and Dev Scripts`, `package.json`, `ClientPage.tsx`, `Mascot.tsx`, `dependencies`, `admin/pages/CatalogPage.tsx`?**
-  _High betweenness centrality (0.143) - this node is a cross-community bridge._
+- **Why does `react` connect `react` to `manual.ts`, `filter.ts`, `SolutionScene.tsx`, `BookPage.tsx`, `handlers/cabinet.ts`, `saleAgent.ts`, `SupportPage.tsx`, `booking.test.ts`, `SaleAgentModal.tsx`, `useLang`, `emailTemplates.ts`, `handlers/pay.ts`, `Icon`, `react-router-dom`, `supabase.ts`, `ProductScreen.tsx`, `schedule.ts`, `AnalyticsPage.tsx`, `CabinetProductDetail`, `LeadsPage.tsx`, `BroadcastPage.tsx`, `Фильтр в «Заявках» и «Клиентах» (окно в духе Битрикс24, сохранённые наборы)`, `AdminApp.tsx`, `util.ts`, `saleAgent.ts`, `Build and Dev Scripts`, `package.json`, `ClientPage.tsx`, `Mascot.tsx`, `dependencies`, `Icon.tsx`?**
+  _High betweenness centrality (0.163) - this node is a cross-community bridge._
 - **What connects `st96-agent-core`, `RFC-9700`, `st96-panel` to the rest of the system?**
   _388 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Editor.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.04004884004884005 - nodes in this community are weakly interconnected._
-- **Why does `Cabinet V2 Modules — техническое задание` connect `Cabinet V2 Modules — техническое задание` to `Фильтр в «Заявках» и «Клиентах» (окно в духе Битрикс24, сохранённые наборы)`, `CabinetModule (полиморфный модуль)`, `cabinet_confirm_payment`, `cabinet-pdf.ts / pdf.ts (рендерер PDF)`, `handlers/cabinet-pdf.ts`, `paymentConfirm.ts`, `0024_cabinet.sql`, `handlers/cabinet.ts`, `crm/server/acquiring.ts — клиент REST банка`, `0013_filter_presets.sql`, `CABINET-SPEC.md`, `products.ts`, `App.tsx`, `paymentSummary.ts`?**
-  _High betweenness centrality (0.095) - this node is a cross-community bridge._
+  _Cohesion score 0.0383356708742403 - nodes in this community are weakly interconnected._
+- **Why does `Cabinet V2 Modules — техническое задание` connect `Cabinet V2 Modules — техническое задание` to `Фильтр в «Заявках» и «Клиентах» (окно в духе Битрикс24, сохранённые наборы)`, `0024_cabinet.sql`, `handlers/cabinet-pdf.ts`, `paymentConfirm.ts`, `handlers/cabinet.ts`, `handlers/cabinet-admin.ts`, `API-ST96/handlers/pay.ts — /api/pay (start, status, return, list)`, `CABINET-SPEC.md`, `SALE-AGENT-SPEC.md`, `products.ts`, `App.tsx`?**
+  _High betweenness centrality (0.098) - this node is a cross-community bridge._
 - **Should `BroadcastPage.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.05777345017851347 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06506849315068493 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._

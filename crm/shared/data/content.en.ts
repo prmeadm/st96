@@ -563,7 +563,7 @@ export const servicesEn: Record<string, ServiceText> = {
           units: 1600,
           features: [
             { label: 'Websites', value: '1' },
-            { label: 'Second website', value: '−35%' },
+            { label: 'Second website', value: '−25%' },
             { label: 'Scenarios', value: 'All + upsell, cart' },
             { label: 'Integrations', value: '+ API/DB' },
             { label: 'Extras', value: 'A/B, priority' },
@@ -577,7 +577,7 @@ export const servicesEn: Record<string, ServiceText> = {
           units: 2600,
           features: [
             { label: 'Websites', value: '1' },
-            { label: 'Second website', value: '−25%' },
+            { label: 'Second website', value: '−35%' },
             { label: 'Scenarios', value: 'All + custom' },
             { label: 'Integrations', value: '+ plugin, CRM' },
             { label: 'Extras', value: 'White-label, your brand' },
