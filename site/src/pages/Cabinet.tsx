@@ -1278,7 +1278,11 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
               <p className="text-xs tracking-[0.16em] text-paper-dim uppercase">{t.packageWord}</p>
               <p className="mt-3 font-display text-2xl font-semibold">
                 {(() => {
-                  const p = summary.projects.find((x) => x.package_title)
+                  // У проекта может быть и пакет поддержки, и пакет агента (Sale AI-агент):
+                  // показываем пакет с самым поздним активным периодом, а не первый попавшийся.
+                  const p = [...summary.projects]
+                    .filter((x) => x.package_title)
+                    .sort((a, b) => Date.parse(b.period_end ?? '') - Date.parse(a.period_end ?? ''))[0]
                   const en = p && lang === 'en' ? p.package_title_en : null
                   return en || localizeTitle(p?.package_title, lang) || t.noPackage
                 })()}
