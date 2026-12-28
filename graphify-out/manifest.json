@@ -1568,9 +1568,9 @@
     "semantic_hash": "de9268128d645f26717f2e0b6a475a8a"
   },
   "crm/shared/data/content.en.ts": {
-    "mtime": 1798498778.7474966,
-    "seen": 1798498923.1928089,
-    "ast_hash": "458950053b1a571c9dc86c42e08721fa",
+    "mtime": 1798499040.1789923,
+    "seen": 1798499121.905817,
+    "ast_hash": "fd6ff4f2ecaa6ef11091e5a7073a6ec5",
     "semantic_hash": ""
   },
   "crm/shared/data/privacy.ts": {
@@ -1586,9 +1586,9 @@
     "semantic_hash": "4e29c23cdf52a6f72cf142f8c92ae01e"
   },
   "crm/shared/data/services.ts": {
-    "mtime": 1798498778.6764953,
-    "seen": 1798498923.192821,
-    "ast_hash": "501f51613b510423b72fdb836cbb62ff",
+    "mtime": 1798499040.1369917,
+    "seen": 1798499121.9058418,
+    "ast_hash": "91c195a0676ea28369a34ad30d24d707",
     "semantic_hash": ""
   },
   "crm/shared/ui/PhoneField.tsx": {
@@ -1784,9 +1784,9 @@
     "semantic_hash": "484acfac805e235d6c92090271d1b4b4"
   },
   "site/src/components/sections/Pricing.tsx": {
-    "mtime": 1798497329.4410238,
-    "seen": 1798497963.4837337,
-    "ast_hash": "9c42ba916c4593e88bb173dc66e6a4db",
+    "mtime": 1798499040.214993,
+    "seen": 1798499121.9069507,
+    "ast_hash": "4cb950e1088fa729e5325510f1b13980",
     "semantic_hash": ""
   },
   "site/src/components/ui/ModelIcon.tsx": {

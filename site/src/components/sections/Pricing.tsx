@@ -211,7 +211,7 @@ export default function Pricing({ service }: { service: Service }) {
                 </span>
               </button>
             </div>
-            <p className="max-w-sm text-paper-dim">{block.lead}</p>
+            {block.lead && <p className="max-w-sm text-paper-dim">{block.lead}</p>}
           </div>
         </div>
 

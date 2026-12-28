@@ -526,7 +526,7 @@ export const servicesEn: Record<string, ServiceText> = {
     keywords: ['AI salesperson', 'Widget', 'Catalog', 'Leads', 'Requests', '24/7', 'Automation'],
     pricing: {
       title: 'Sale AI agent plans',
-      lead: '1 message = 1 credit. Connect the agent and pay for the volume of credits. Annual billing — save 20%.',
+      lead: '',
       plans: [
         {
           key: 'agent-start',

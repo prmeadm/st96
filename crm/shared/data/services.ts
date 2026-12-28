@@ -692,7 +692,7 @@ export const services: Service[] = [
     accent: accents.promotion,
     pricing: {
       title: 'Тарифы Sale AI-агента',
-      lead: '1 сообщение = 1 кредит. Подключите агента и платите за объём кредитов. Годовая подписка — скидка 20%.',
+      lead: '',
       plans: [
         {
           key: 'agent-start',
