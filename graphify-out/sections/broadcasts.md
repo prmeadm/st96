@@ -28,11 +28,11 @@
 - `Segment` (crm/server/broadcasts.ts:L7)
 - `inAudience()` (crm/server/broadcasts.ts:L131)
 - `BroadcastsPage()` (crm/admin/pages/BroadcastsPage.tsx:L11)
-- `segmentRuleMatches()` (crm/server/broadcasts.ts:L102)
 - `validateBroadcast()` (crm/server/broadcasts.ts:L149)
 - `AudienceClient` (crm/server/broadcasts.ts:L72)
+- `segmentRuleMatches()` (crm/server/broadcasts.ts:L102)
 - `BROADCAST_STATUS` (crm/server/broadcasts.ts:L74)
-- `segmentOpLabel()` (crm/server/broadcasts.ts:L54)
+- `fromRow()` (crm/admin/pages/BroadcastPage.tsx:L17)
 
 ## От чего зависит (вызовы в другие разделы)
 

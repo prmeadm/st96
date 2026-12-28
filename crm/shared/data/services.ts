@@ -755,8 +755,7 @@ export const services: Service[] = [
             { key: 'power', value: 70 },
           ],
           features: [
-            { label: 'Сайты', included: true, hint: 'Количество сайтов: 1' },
-            { label: 'Второй сайт', included: true, hint: 'Скидка на подключение второго агента — 25%' },
+            { label: 'Сайты', included: true, hint: 'Количество сайтов: 2; скидка при подключении второго сайта — 25%' },
             { label: 'Сценарии', included: true, hint: 'Все сценарии, включая upsell и корзину' },
             { label: 'Интеграции', included: true, hint: 'API и база данных' },
             { label: 'Выбор AI-модели', included: true, hint: 'Модели уровня Claude Sonnet 5.5 и аналогичные' },
@@ -778,8 +777,7 @@ export const services: Service[] = [
             { key: 'power', value: 95 },
           ],
           features: [
-            { label: 'Сайты', included: true, hint: 'Количество сайтов: 1' },
-            { label: 'Второй сайт', included: true, hint: 'Скидка на подключение второго агента — 35%' },
+            { label: 'Сайты', included: true, hint: 'Количество сайтов: 2; скидка при подключении второго сайта — 25%' },
             { label: 'Сценарии', included: true, hint: 'Все сценарии, включая кастомные' },
             { label: 'Интеграции', included: true, hint: 'Плагин и CRM' },
             { label: 'Выбор AI-модели', included: true, hint: 'Модели уровня Claude Sonnet 5.5 / Opus 5.5 и аналогичные' },

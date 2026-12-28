@@ -238,6 +238,7 @@ export async function buildModules(db: Db, clientId: string): Promise<CabinetMod
       product_type: productTypeOf(pkg?.kind),
       product_title: pkg?.title ?? 'Пакет',
       product_title_en: pkg?.title_en ?? null,
+      package_code: pkg?.code ?? null,
       project_id: primary.id,
       project_title: primary.title,
       projects: mp,

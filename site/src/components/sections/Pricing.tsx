@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowUpRight, Check, Coins, Info, MessageCircle, Minus } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Check, Coins, Info, MessageCircle, Minus } from 'lucide-react'
 import clsx from 'clsx'
 import type { Service } from '../../../../crm/shared/data/services'
-import { monthlyPrice, secondSitePercent, type DiscountKind } from '../../../../crm/shared/discounts'
+import { monthlyPrice, type DiscountKind } from '../../../../crm/shared/discounts'
 import SectionHeading from '../ui/SectionHeading'
 import { StaggerGroup, StaggerItem } from '../ui/Reveal'
 import MagneticButton from '../ui/MagneticButton'
@@ -39,11 +39,10 @@ const copy = {
     free: 'Бесплатно',
     perMessage: 'за сообщение',
     save: 'Скидка',
-    addSecondSite: 'Добавить второй сайт',
-    secondSitePrice: 'Второй сайт',
     creditsPerYear: 'кредитов за год',
     metricsTitle: 'Эффективность',
     featureHint: 'Пояснение',
+    scrollHint: 'Листайте влево — там остальные тарифы',
     metricLabels: {
       speed: 'Скорость ответа',
       accuracy: 'Точность ответов',
@@ -78,11 +77,10 @@ const copy = {
     free: 'Free',
     perMessage: 'per message',
     save: 'Save',
-    addSecondSite: 'Add a second website',
-    secondSitePrice: 'Second website',
     creditsPerYear: 'credits / year',
     metricsTitle: 'Performance',
     featureHint: 'Details',
+    scrollHint: 'Swipe left to see the other plans',
     metricLabels: {
       speed: 'Response speed',
       accuracy: 'Answer accuracy',
@@ -217,7 +215,12 @@ export default function Pricing({ service }: { service: Service }) {
           </div>
         </div>
 
-        <StaggerGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <p className="mb-3 flex items-center gap-2 text-xs text-paper-dim lg:hidden">
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {t.scrollHint}
+        </p>
+
+        <StaggerGroup className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-0">
           {block.plans.map((plan, i) => {
             // Цена — из crm.packages (единый источник: админка «Поддержка» → «Пакеты»);
             // фолбэк на значение из services.ts — только если в базе цены ещё нет.
@@ -234,15 +237,12 @@ export default function Pricing({ service }: { service: Service }) {
             // При годовой оплате период 12 месяцев, поэтому и кредитов за период в 12 раз больше.
             const volume = monthlyVolume != null ? (yearly ? monthlyVolume * 12 : monthlyVolume) : null
             const volumeNote = yearly ? t.creditsPerYear : plan.unitsNote ?? unitPerMonth
-            const secondPct = secondSitePercent(dbCode(plan.key))
-            const secondPrice = monthlyPrice(base, yearly, planDiscount, secondPct)
-            const secondHref = cartHref('package', dbCode(plan.key), yearly ? 12 : 1, '&second=1')
             // Шапка карточки: два радиальных пятна от акцента услуги, сила и угол
             // зависят от индекса плана — у каждой карточки свой оттенок при одной палитре.
             const band = `radial-gradient(115% 95% at 12% 0%, color-mix(in oklab, ${accent.from} ${40 + ((i % 3) * 5)}%, transparent) 0%, transparent 62%), radial-gradient(70% 60% at 100% 0%, color-mix(in oklab, ${accent.to} ${12 + ((i % 2) * 4)}%, transparent) 0%, transparent 55%)`
             return (
-              <StaggerItem key={plan.key} className="h-full">
-                <article className="relative flex h-full flex-col overflow-hidden rounded-3xl border border-ink-line bg-ink-soft p-5 transition-colors duration-300 hover:border-paper-dim/40 sm:p-6 lg:p-7">
+              <StaggerItem key={plan.key} className="h-full w-[85%] shrink-0 snap-start sm:w-[62%] md:w-[48%] lg:w-auto">
+                <article className="relative flex h-full flex-col overflow-hidden rounded-3xl border border-ink-line bg-ink-soft p-5 transition-colors duration-300 hover:border-paper-dim/40 sm:p-6 xl:p-7">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-0 top-0 h-72"
@@ -319,31 +319,6 @@ export default function Pricing({ service }: { service: Service }) {
                       {t.cta}
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                     </MagneticButton>
-
-                    {secondPct > 0 && (
-                      <>
-                        <MagneticButton
-                          as="a"
-                          href={secondHref}
-                          onClick={goCart(secondHref)}
-                          strength={10}
-                          className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-paper/25 py-3 font-display text-sm font-semibold text-paper transition-colors duration-200 hover:border-acid-solid hover:text-acid-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper active:scale-[0.98]"
-                        >
-                          {t.addSecondSite}
-                          <span className="rounded-full px-1.5 py-0.5 text-[11px] font-bold" style={lime}>
-                            −{secondPct}%
-                          </span>
-                        </MagneticButton>
-                        <p className="mt-2 text-center text-xs text-paper-dim">
-                          {t.secondSitePrice}:{' '}
-                          <span className="font-semibold text-paper">
-                            {fmt(secondPrice)} {t.currency}{t.perMonth}
-                          </span>
-                          {' · '}
-                          {t.save}: −{fmt(base - secondPrice)} {t.currency}
-                        </p>
-                      </>
-                    )}
 
                     {volume != null && (
                       <div className="mt-5 flex items-center gap-2.5">

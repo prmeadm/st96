@@ -31,7 +31,7 @@ export const ANNUAL_PERCENT = 20
 /** Скидка на второго Sale AI-агента (второй сайт) по коду пакета. */
 const SECOND_SITE_PERCENT: Record<string, number> = {
   'agent-professional': 25,
-  'agent-business': 35,
+  'agent-business': 25,
 }
 export function secondSitePercent(packageCode?: string | null): number {
   return packageCode ? SECOND_SITE_PERCENT[packageCode] ?? 0 : 0

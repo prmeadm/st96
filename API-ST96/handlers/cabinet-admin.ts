@@ -113,6 +113,63 @@ export default async function handler(req: Request) {
     return json({ packages: packages ?? [], projects: projects ?? [] })
   }
 
+  // Добавить второй сайт клиенту из админки: новый проект + заказ/счёт на агентский пакет
+  // с той же скидкой второго сайта, что и в кабинете клиента (25% для Профессионального и Бизнеса).
+  if (action === 'client_add_agent_site') {
+    if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+    const clientId = typeof body.client_id === 'string' ? body.client_id : ''
+    const packageId = typeof body.package_id === 'string' ? body.package_id : ''
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 120) : ''
+    const domain = typeof body.domain === 'string' ? body.domain.trim().slice(0, 300) : ''
+    const months = Number(body.months) === 12 ? 12 : 1
+    if (!clientId || !packageId || !title) return json({ error: 'client_id, package_id and title are required' }, 400)
+    const { data: clientRow } = await db.from('clients').select('id, client_kind').eq('id', clientId).maybeSingle()
+    if (!clientRow) return json({ error: 'client_not_found' }, 404)
+    const { data: pkg } = await db.from('packages').select('id, code, title, price, currency, kind, is_active').eq('id', packageId).maybeSingle()
+    if (!pkg || !pkg.is_active || pkg.kind !== 'agent') return json({ error: 'package_not_found' }, 422)
+    if (pkg.price == null) return json({ error: 'price_missing' }, 409)
+    const { data: createdProject, error: projectErr } = await db.from('client_projects').insert({
+      client_id: clientId, title, domain: domain || null, status: 'active',
+    }).select('id, title').single()
+    if (projectErr || !createdProject) return json({ error: 'project_create_failed' }, 500)
+    const projectId = (createdProject as { id: string }).id
+    const price = await agentPackagePrice(db, clientId, { id: pkg.id, code: pkg.code, price: Number(pkg.price) }, projectId, months, await loadDiscounts(db), Date.now())
+    const currency = (pkg.currency as string | null) ?? 'BYN'
+    const { data: inv, error: invErr } = await db.from('invoices').insert({
+      client_id: clientId, project_id: projectId, kind: 'period', amount: price, currency, status: 'sent', link_or_file: 'admin:add-site',
+    }).select('id').single()
+    if (invErr || !inv) {
+      await db.from('client_projects').delete().eq('id', projectId)
+      return json({ error: 'invoice_failed' }, 500)
+    }
+    const clientKind = (clientRow as { client_kind?: string | null }).client_kind
+    const { data: order, error: orderErr } = await db.from('orders').insert({
+      client_id: clientId, project_id: projectId, kind: 'package', payer_type: clientKind === 'legal' ? 'legal' : 'individual',
+      status: 'pending_payment', amount: price, currency, invoice_id: (inv as { id: string }).id, buyer: {},
+      meta: { source: 'admin_add_site', package_code: pkg.code, months },
+    }).select('id, number, amount, currency, status').single()
+    if (orderErr || !order) {
+      await db.from('invoices').delete().eq('id', (inv as { id: string }).id)
+      await db.from('client_projects').delete().eq('id', projectId)
+      return json({ error: 'order_failed' }, 500)
+    }
+    const orderRow = order as { id: string; number: string; amount: number; currency: string; status: string }
+    const itemTitle = months === 12 ? String(pkg.title) + ' · год' : String(pkg.title)
+    const { error: itemErr } = await db.from('order_items').insert({
+      order_id: orderRow.id, kind: 'package', package_id: pkg.id, title: itemTitle,
+      unit_price: price, quantity: 1, amount: price, months, project_id: projectId,
+      meta: { project_id: projectId, months },
+    })
+    if (itemErr) {
+      await db.from('orders').delete().eq('id', orderRow.id)
+      await db.from('invoices').delete().eq('id', (inv as { id: string }).id)
+      await db.from('client_projects').delete().eq('id', projectId)
+      return json({ error: 'items_failed' }, 500)
+    }
+    return json({ ok: true, project: createdProject, order: orderRow })
+  }
+
   // ── Sale AI-агент: установленные виджеты клиентов ────────────────────────
   // Список: по строке на клиента/виджет (сайт, остаток кредитов, статус).
   if (action === 'sale_agents') {

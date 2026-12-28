@@ -46,6 +46,8 @@ type SaAgentView = SaAgentRow & {
   deliveries: SaDeliveryRow[]
 }
 
+type AdminAgentPackage = { id: string; code?: string | null; title: string; kind?: string | null; is_active?: boolean | null }
+
 const SA_LEAD_STATUS: Record<string, string> = { new: 'новая', qualified: 'квалифицирована', sent: 'отправлена', won: 'выиграна', lost: 'проиграна' }
 const SA_DELIVERY_LABEL: Record<string, string> = { pending: 'в очереди', sent: 'отправлено', failed: 'ошибка', skipped: 'пропущено' }
 const SA_DELIVERY_CHIP: Record<string, string> = { pending: 'amber', sent: 'green', failed: 'red' }
@@ -161,6 +163,13 @@ export default function ClientPage() {
   const [saved, setSaved] = useState('')
   const [noteText, setNoteText] = useState('')
   const [agents, setAgents] = useState<SaAgentView[] | null>(null)
+  const [agentPackages, setAgentPackages] = useState<AdminAgentPackage[]>([])
+  const [newSiteTitle, setNewSiteTitle] = useState('')
+  const [newSiteDomain, setNewSiteDomain] = useState('')
+  const [newSitePkg, setNewSitePkg] = useState('')
+  const [newSiteMonths, setNewSiteMonths] = useState(1)
+  const [newSiteBusy, setNewSiteBusy] = useState(false)
+  const [newSiteMsg, setNewSiteMsg] = useState('')
 
   // Экземпляры агента (по одному на проект клиента), кредиты, активность, последние заявки и доставки.
   const loadAgents = useCallback(async () => {
@@ -245,6 +254,19 @@ export default function ClientPage() {
     }))
   }, [id])
 
+  // Пакеты Sale AI-агента для добавления второго сайта из админки.
+  useEffect(() => {
+    if (!id) return
+    fetch('/api/cabinet-admin?action=client_packages&client_id=' + encodeURIComponent(id))
+      .then((r) => r.json())
+      .then((d) => {
+        const list = ((d?.packages ?? []) as AdminAgentPackage[]).filter((p) => p.kind === 'agent' && p.is_active !== false)
+        setAgentPackages(list)
+        setNewSitePkg((prev) => prev || list[0]?.id || '')
+      })
+      .catch(() => {})
+  }, [id])
+
   const load = useCallback(async () => {
     if (!id) return
     const [c, l, n, m] = await Promise.all([
@@ -309,6 +331,30 @@ export default function ClientPage() {
 
   if (error && !client) return <div className="wrap"><BackLink to="/clients">Клиенты</BackLink><div className="err">{error}</div></div>
   if (!client) return <div className="empty">Загрузка…</div>
+
+  const addAgentSite = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!id || !newSitePkg || !newSiteTitle.trim() || newSiteBusy) return
+    setNewSiteBusy(true)
+    setNewSiteMsg('')
+    try {
+      const r = await fetch('/api/cabinet-admin?action=client_add_agent_site', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: id, package_id: newSitePkg, title: newSiteTitle.trim(), domain: newSiteDomain.trim(), months: newSiteMonths }),
+      })
+      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; order?: { number?: string; amount?: number } }
+      if (!r.ok || !d.ok) { setNewSiteMsg('Не удалось: ' + (d.error || String(r.status))); return }
+      setNewSiteMsg('Заказ ' + (d.order?.number ?? '') + ' на ' + (d.order?.amount ?? '') + ' BYN создан — подтвердите оплату в разделе «Оплата»')
+      setNewSiteTitle('')
+      setNewSiteDomain('')
+      await loadAgents()
+    } catch {
+      setNewSiteMsg('Нет связи с сервером')
+    } finally {
+      setNewSiteBusy(false)
+    }
+  }
 
   const topicUrl = client.admin_topic_id && GROUP_LINK_ID ? `https://t.me/c/${GROUP_LINK_ID}/${client.admin_topic_id}` : ''
 
@@ -446,6 +492,24 @@ export default function ClientPage() {
             </div>
           )
         })}
+        <div className="note" style={{ marginTop: 12 }}>
+          <h4 style={{ margin: '0 0 4px' }}>Добавить второй сайт</h4>
+          <div className="hint">Новый проект и заказ на пакет Sale AI-агента. Скидка второго сайта (25% у Профессионального и Бизнеса) применяется автоматически.</div>
+          <form onSubmit={(e) => void addAgentSite(e)} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8, alignItems: 'center' }}>
+            <input value={newSiteTitle} onChange={(e) => setNewSiteTitle(e.target.value)} placeholder="Название сайта" style={{ minWidth: 180 }} />
+            <input value={newSiteDomain} onChange={(e) => setNewSiteDomain(e.target.value)} placeholder="Домен (необязательно)" style={{ minWidth: 160 }} />
+            <select value={newSitePkg} onChange={(e) => setNewSitePkg(e.target.value)} aria-label="Пакет Sale AI-агента">
+              <option value="">Пакет…</option>
+              {agentPackages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+            </select>
+            <select value={newSiteMonths} onChange={(e) => setNewSiteMonths(Number(e.target.value))} aria-label="Период">
+              <option value={1}>1 месяц</option>
+              <option value={12}>12 месяцев (−20%)</option>
+            </select>
+            <button className="btn primary" disabled={newSiteBusy || !newSitePkg || !newSiteTitle.trim()}>{newSiteBusy ? 'Создаю…' : 'Добавить сайт'}</button>
+          </form>
+          {newSiteMsg && <div className="hint" role="status" style={{ marginTop: 6 }}>{newSiteMsg}</div>}
+        </div>
       </div>
 
       <div className="card">

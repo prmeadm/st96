@@ -569,8 +569,7 @@ export const servicesEn: Record<string, ServiceText> = {
           featured: true,
           units: 1600,
           features: [
-            { label: 'Websites', included: true, hint: 'Number of websites: 1' },
-            { label: 'Second website', included: true, hint: 'Discount on connecting a second agent — 25%' },
+            { label: 'Websites', included: true, hint: 'Number of websites: 2; discount on connecting a second website — 25%' },
             { label: 'Scenarios', included: true, hint: 'All scenarios, including upsell and cart' },
             { label: 'Integrations', included: true, hint: 'API and database' },
             { label: 'AI model choice', included: true, hint: 'Models of Claude Sonnet 5.5 class and similar' },
@@ -587,8 +586,7 @@ export const servicesEn: Record<string, ServiceText> = {
           price: 780,
           units: 2600,
           features: [
-            { label: 'Websites', included: true, hint: 'Number of websites: 1' },
-            { label: 'Second website', included: true, hint: 'Discount on connecting a second agent — 35%' },
+            { label: 'Websites', included: true, hint: 'Number of websites: 2; discount on connecting a second website — 25%' },
             { label: 'Scenarios', included: true, hint: 'All scenarios, including custom ones' },
             { label: 'Integrations', included: true, hint: 'Plugin and CRM' },
             { label: 'AI model choice', included: true, hint: 'Models of Claude Sonnet 5.5 / Opus 5.5 class and similar' },

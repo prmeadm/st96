@@ -8,6 +8,7 @@ import ProductScreen from '../components/cabinet/products/ProductScreen'
 import { PRODUCTS_T } from '../components/cabinet/products/i18n'
 import type { ProductCtx } from '../components/cabinet/products/types'
 import type { CabinetProduct, CabinetProductDetail } from '../../../crm/shared/saleAgent'
+import { secondSitePercent } from '../../../crm/shared/discounts'
 
 type ApiError = { error?: { code?: string; message?: string } }
 type Lang = 'ru' | 'en'
@@ -148,6 +149,8 @@ const T = {
       empty: 'Пока нет оплаченных покупок.',
       rename: 'Название проекта',
       addProject: 'Добавить проект',
+      addSite: 'Добавить второй сайт',
+      addingSite: 'Добавляем сайт…',
       open: 'Открыть',
       loading: 'Загружаем покупки…',
       status: { active: 'Активен', draft: 'Ждёт активации', paused: 'Приостановлен', expired: 'Просрочен', done: 'Завершён' },
@@ -280,6 +283,8 @@ const T = {
       empty: 'No paid purchases yet.',
       rename: 'Project name',
       addProject: 'Add project',
+      addSite: 'Add a second website',
+      addingSite: 'Adding website…',
       open: 'Open',
       loading: 'Loading purchases…',
       status: { active: 'Active', draft: 'Awaiting activation', paused: 'Paused', expired: 'Expired', done: 'Done' },
@@ -534,6 +539,7 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
   const [modulesBusy, setModulesBusy] = useState(false)
   const [openProduct, setOpenProduct] = useState<CabinetProductDetail | null>(null)
   const [productBusy, setProductBusy] = useState(false)
+  const [siteBusyId, setSiteBusyId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const pollRef = useRef<number | null>(null)
   const payHandledRef = useRef(false)
@@ -824,6 +830,28 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
       await loadModules()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'project_add_failed')
+    }
+  }
+
+  const addSecondSite = async (m: CabinetModule) => {
+    if (!session || !m.package_code) return
+    setSiteBusyId(m.module_id)
+    setError(null)
+    try {
+      const created = await api<{ project: { id: string } }>('project_add', {
+        method: 'POST',
+        body: JSON.stringify({ title: (lang === 'en' ? 'Website ' : 'Сайт ') + ((summary?.projects.length ?? 0) + 1) }),
+      })
+      setCart(await api<CartView>('cart_add', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'package', package_code: m.package_code, project_id: created.project.id, months: 1 }),
+      }))
+      setSummary(await api<CabinetSummary>('summary'))
+      await openTab('overview')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'request_failed')
+    } finally {
+      setSiteBusyId(null)
     }
   }
 
@@ -1491,13 +1519,24 @@ export default function Cabinet({ lang = 'ru' }: { lang?: Lang }) {
                       ))}
                     </div>
                   )}
-                  {m.module_id.startsWith('pkg:') && (
+                  {m.module_id.startsWith('pkg:') && m.product_type !== 'sale_agent' && (
                     <button
                       type="button"
                       onClick={() => void addProjectToModule(m)}
                       className="mt-3 rounded-full border border-ink-line px-3 py-1 text-xs text-paper-dim transition hover:text-paper"
                     >
                       + {t.modulesUi.addProject}
+                    </button>
+                  )}
+                  {m.product_type === 'sale_agent' && m.package_code && (
+                    <button
+                      type="button"
+                      onClick={() => void addSecondSite(m)}
+                      disabled={siteBusyId === m.module_id}
+                      className="mt-3 rounded-full border border-acid/60 bg-acid/10 px-3.5 py-1.5 text-xs text-acid transition hover:bg-acid/20 disabled:opacity-60"
+                    >
+                      {siteBusyId === m.module_id ? t.modulesUi.addingSite : t.modulesUi.addSite}
+                      {secondSitePercent(m.package_code) > 0 && ' · −' + secondSitePercent(m.package_code) + '%'}
                     </button>
                   )}
                   {m.documents.length > 0 && (

@@ -29,10 +29,10 @@
 - `fillTemplate()` (crm/server/templates.ts:L31)
 - `CameraCapture()` (crm/admin/ui/CameraCapture.tsx:L12)
 - `TPL_KINDS` (crm/server/templates.ts:L20)
-- `preview()` (crm/admin/pages/TemplatesPage.tsx:L14)
 - `TPL_SERVICES` (crm/server/templates.ts:L25)
 - `TPL_VARS` (crm/server/templates.ts:L26)
 - `toVoiceFile()` (crm/admin/ui/MediaField.tsx:L28)
+- `preview()` (crm/admin/pages/TemplatesPage.tsx:L14)
 
 ## От чего зависит (вызовы в другие разделы)
 

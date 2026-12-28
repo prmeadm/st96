@@ -35,7 +35,7 @@ const active = (project_id: string, startDays: number): PeriodRow => ({
 test('второй сайт: считается для нового проекта при активном первом агенте', async () => {
   const db = mockDb(['p1', 'p2'], [active('p1', -10)])
   assert.equal(await packageExtraPercent(db, 'c1', 'agent-professional', 'p2'), 25)
-  assert.equal(await packageExtraPercent(db, 'c1', 'agent-business', 'p2'), 35)
+  assert.equal(await packageExtraPercent(db, 'c1', 'agent-business', 'p2'), 25)
   assert.equal(await packageExtraPercent(db, 'c1', 'agent-basic', 'p2'), 0)
 })
 

@@ -152,6 +152,8 @@ export type CabinetModule = {
   product_type: ProductType
   product_title: string
   product_title_en: string | null
+  /** Код пакета (`crm.packages.code`) — для повторной покупки/второго сайта. */
+  package_code?: string | null
   /** Первичный (первый) проект — для обратной совместимости; полный список в projects. */
   project_id: string | null
   project_title: string | null
@@ -201,4 +203,3 @@ export function orderDisplayStatus(
   }
   return 'pending_payment'
 }
-
