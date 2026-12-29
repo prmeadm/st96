@@ -4244,9 +4244,9 @@
     "semantic_hash": ""
   },
   "site/src/components/sale-agent/SaleAgentHero.tsx": {
-    "mtime": 1798503548.0379484,
-    "seen": 1798503620.7773,
-    "ast_hash": "edbcbdf84255bfda0c279ebb84c3a626",
+    "mtime": 1798504773.6863892,
+    "seen": 1798504996.1570482,
+    "ast_hash": "a7d53363cffe33809877c658530d2bbe",
     "semantic_hash": ""
   },
   "package-lock.json": {

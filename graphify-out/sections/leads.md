@@ -2,7 +2,7 @@
 
 Приём заявок (форма сайта, стенд, группа, вручную), разбор полей, клиенты, заметки сотрудников, страницы «Клиенты», «Заявки», «Заметки» в админке.
 
-Граф раздела: `graphify-out/sections/leads/graph.json` (140 узлов, 268 внутренних связей).
+Граф раздела: `graphify-out/sections/leads/graph.json` (141 узлов, 269 внутренних связей).
 
 ## С чего начать сессию
 
@@ -14,10 +14,10 @@
 ## Файлы
 
 - `crm/server/leads/filter.ts` — 32 узл.
-- `crm/admin/pages/ClientPage.tsx` — 18 узл.
+- `crm/admin/pages/ClientPage.tsx` — 19 узл.
 - `crm/server/leads/parse.ts` — 16 узл.
-- `crm/server/leads/manual.ts` — 11 узл.
 - `crm/admin/pages/ClientsPage.tsx` — 11 узл.
+- `crm/server/leads/manual.ts` — 11 узл.
 - `crm/server/leads/ingest.ts` — 10 узл.
 - `crm/admin/pages/LeadEditor.tsx` — 6 узл.
 - `crm/admin/pages/LeadsPage.tsx` — 6 узл.
@@ -26,27 +26,27 @@
 - `crm/admin/pages/NotesPage.tsx` — 4 узл.
 - `crm/admin/ui/ContactLinks.tsx` — 3 узл.
 - `crm/server/leads/ingest.test.ts` — 3 узл.
-- `api/lead.ts` — 2 узл.
 - `api/ingest.ts` — 2 узл.
-- `api/lead-admin.ts` — 2 узл.
 - `crm/admin/clientDelete.ts` — 2 узл.
+- `api/lead-admin.ts` — 2 узл.
 - `crm/server/leads/parse.test.ts` — 2 узл.
+- `api/lead.ts` — 2 узл.
 - `crm/server/leads/manual.test.ts` — 1 узл.
 
 ## Главные узлы (больше всего связей)
 
 - `parseLead()` (crm/server/leads/parse.ts:L102)
-- `ClientPage()` (crm/admin/pages/ClientPage.tsx:L148)
+- `ClientPage()` (crm/admin/pages/ClientPage.tsx:L150)
 - `ingestLead()` (crm/server/leads/ingest.ts:L61)
 - `ClientsPage()` (crm/admin/pages/ClientsPage.tsx:L64)
 - `LeadsPage()` (crm/admin/pages/LeadsPage.tsx:L54)
-- `updateManualLead()` (crm/server/leads/manual.ts:L162)
 - `ingestGroupMessage()` (crm/server/leads/ingest.ts:L93)
-- `parseManualText()` (crm/server/leads/manual.ts:L45)
+- `updateManualLead()` (crm/server/leads/manual.ts:L162)
 - `normalizePhone()` (crm/server/leads/parse.ts:L58)
-- `inferFields()` (crm/server/leads/filter.ts:L42)
+- `parseManualText()` (crm/server/leads/manual.ts:L45)
 - `createManualLead()` (crm/server/leads/manual.ts:L149)
-- `clickablePhone()` (crm/server/leads/parse.ts:L71)
+- `inferFields()` (crm/server/leads/filter.ts:L42)
+- `ContactLinks()` (crm/admin/ui/ContactLinks.tsx:L7)
 
 ## От чего зависит (вызовы в другие разделы)
 

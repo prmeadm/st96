@@ -15,8 +15,8 @@
 
 - `st96_leads_bot/Consalt-agent/engine.ts` — 22 узл.
 - `st96_leads_bot/Consalt-agent/models.ts` — 21 узл.
-- `st96_leads_bot/Consalt-agent/groupImport.ts` — 15 узл.
 - `crm/server/usage.ts` — 15 узл.
+- `st96_leads_bot/Consalt-agent/groupImport.ts` — 15 узл.
 - `st96_leads_bot/Consalt-agent/tools.ts` — 13 узл.
 - `crm/admin/pages/AnalyticsPage.tsx` — 12 узл.
 - `st96_leads_bot/Consalt-agent/llm.ts` — 10 узл.
@@ -27,30 +27,30 @@
 - `st96_leads_bot/Consalt-agent/deps.ts` — 5 узл.
 - `crm/admin/pages/SettingsPage.tsx` — 4 узл.
 - `crm/admin/pages/ModelPicker.tsx` — 3 узл.
-- `crm/admin/ui/TranslateButton.tsx` — 2 узл.
-- `crm/server/translate.test.ts` — 2 узл.
-- `api/agent-model.ts` — 2 узл.
-- `crm/server/usage.test.ts` — 2 узл.
-- `api/status.ts` — 2 узл.
 - `api/analytics-admin.ts` — 2 узл.
+- `crm/server/usage.test.ts` — 2 узл.
+- `crm/admin/ui/TranslateButton.tsx` — 2 узл.
 - `api/agent.ts` — 2 узл.
 - `api/translate.ts` — 2 узл.
+- `crm/server/translate.test.ts` — 2 узл.
+- `api/agent-model.ts` — 2 узл.
+- `api/status.ts` — 2 узл.
 - `st96_leads_bot/Consalt-agent/llm.test.ts` — 1 узл.
 
 ## Главные узлы (больше всего связей)
 
-- `parseJson()` (st96_leads_bot/Consalt-agent/llm.ts:L89)
 - `AnalyticsPage()` (crm/admin/pages/AnalyticsPage.tsx:L22)
+- `parseJson()` (st96_leads_bot/Consalt-agent/llm.ts:L89)
 - `LlmError` (st96_leads_bot/Consalt-agent/llm.ts:L11)
+- `parseCustom()` (st96_leads_bot/Consalt-agent/models.ts:L128)
 - `openAiCompatible()` (st96_leads_bot/Consalt-agent/llm.ts:L30)
 - `Llm` (st96_leads_bot/Consalt-agent/llm.ts:L4)
-- `parseCustom()` (st96_leads_bot/Consalt-agent/models.ts:L128)
 - `AgentTask` (st96_leads_bot/Consalt-agent/types.ts:L7)
 - `makePlan()` (st96_leads_bot/Consalt-agent/engine.ts:L58)
 - `resolveLlm()` (st96_leads_bot/Consalt-agent/deps.ts:L12)
 - `reload()` (st96_leads_bot/Consalt-agent/engine.ts:L15)
-- `importSlice()` (st96_leads_bot/Consalt-agent/groupImport.ts:L66)
 - `agentDeps()` (st96_leads_bot/Consalt-agent/deps.ts:L26)
+- `importSlice()` (st96_leads_bot/Consalt-agent/groupImport.ts:L66)
 
 ## От чего зависит (вызовы в другие разделы)
 
