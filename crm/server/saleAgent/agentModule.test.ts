@@ -183,9 +183,11 @@ test('normalizeDelivery: prev сохраняется, точечное обно�
 })
 
 test('normalizeLimits: в допустимых границах', () => {
-  assert.deepEqual(normalizeLimits(null), { messages_per_min: 20, credits_per_message: 1 })
-  assert.deepEqual(normalizeLimits({ messages_per_min: 0, credits_per_message: 0 }), { messages_per_min: 1, credits_per_message: 1 })
-  assert.deepEqual(normalizeLimits({ messages_per_min: 999, credits_per_message: 99 }), { messages_per_min: 120, credits_per_message: 10 })
+  assert.deepEqual(normalizeLimits(null), { messages_per_min: 20, credits_per_message: 1, ip_messages_per_min: 15, ip_messages_per_day: 200 })
+  assert.deepEqual(normalizeLimits({ messages_per_min: 0, credits_per_message: 0 }), { messages_per_min: 1, credits_per_message: 1, ip_messages_per_min: 15, ip_messages_per_day: 200 })
+  assert.deepEqual(normalizeLimits({ messages_per_min: 999, credits_per_message: 99 }), { messages_per_min: 120, credits_per_message: 10, ip_messages_per_min: 15, ip_messages_per_day: 200 })
+  assert.deepEqual(normalizeLimits({ ip_messages_per_min: 0, ip_messages_per_day: 0 }), { messages_per_min: 20, credits_per_message: 1, ip_messages_per_min: 1, ip_messages_per_day: 1 })
+  assert.deepEqual(normalizeLimits({ ip_messages_per_min: 999, ip_messages_per_day: 999999 }), { messages_per_min: 20, credits_per_message: 1, ip_messages_per_min: 120, ip_messages_per_day: 10000 })
 })
 
 test('embedSnippet и maskKey: без утечки полного ключа', () => {
@@ -518,4 +520,13 @@ test('виджет: приветствие не задваивается при 
   assert.ok(resetIdx > 0)
   const resetBlock = src.slice(resetIdx, src.indexOf('function mount()', resetIdx))
   assert.match(resetBlock, /greetingShown = false;/, 'сброс чата разрешает показать приветствие заново')
+})
+
+test('виджет: лимит по IP — пауза отправки на retry_after и понятное сообщение', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile('site/public/embed/sale-agent.js', 'utf8')
+  assert.match(src, /rateDay: 'Слишком много сообщений с вашего адреса на сегодня/, 'есть текст суточного лимита')
+  assert.match(src, /code === 'rate_limited' \|\| code === 'daily_limit'/, 'виджет обрабатывает оба кода лимита')
+  assert.match(src, /handleChatError\(code, d\.message, d\.retry_after\)/, 'retry_after передаётся в обработку ошибки')
+  assert.match(src, /sendBtn\.disabled = true;\n\s*rateWaitTimer = setTimeout/, 'кнопка отправки блокируется на время паузы')
 })

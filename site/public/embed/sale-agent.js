@@ -59,6 +59,7 @@
       noCredits: 'Агент временно недоступен. Попробуйте позже или оставьте заявку.',
       llmErr: 'Не получилось ответить. Нажмите «Повторить» — или оставьте заявку, мы свяжемся с вами.',
       rate: 'Слишком много сообщений. Подождите минуту.',
+      rateDay: 'Слишком много сообщений с вашего адреса на сегодня. Попробуйте завтра.',
       netErr: 'Нет связи. Проверьте интернет и попробуйте ещё раз.',
       retry: 'Повторить',
       greetingFallback: 'Здравствуйте! Чем могу помочь?',
@@ -102,6 +103,7 @@
       noCredits: 'The agent is temporarily unavailable. Try later or leave a request.',
       llmErr: 'Could not get a reply. Tap Retry — or leave a request and we will contact you.',
       rate: 'Too many messages. Please wait a minute.',
+      rateDay: 'Too many messages from your address today. Please try again tomorrow.',
       netErr: 'Connection problem. Check your internet and try again.',
       retry: 'Retry',
       greetingFallback: 'Hello! How can I help?',
@@ -448,6 +450,7 @@
   var leadBusy = false;
   var leadDone = false;
   var inputBlocked = false;
+  var rateWaitTimer = null;
   var userCount = 0;
   var retryText = '';
   var features = {};
@@ -1193,7 +1196,7 @@
   // ── диалог ─────────────────────────────────────────────────────────────────
   function submit() {
     var text = (input.value || '').trim();
-    if (!text || busy || inputBlocked) return;
+    if (!text || busy || inputBlocked || rateWaitTimer) return;
     input.value = '';
     autosize();
     retryText = text;
@@ -1211,7 +1214,7 @@
     var tries = 0;
     function finishChat() {
       busy = false;
-      if (!inputBlocked) sendBtn.disabled = false;
+      if (!inputBlocked && !rateWaitTimer) sendBtn.disabled = false;
       if (open) input.focus();
     }
     // Автоповтор при временном сбое ИИ (llm_error / 5xx / обрыв сети): сервер сам пробует
@@ -1254,7 +1257,7 @@
           return;
         }
         showTyping(false);
-        handleChatError(code, d.message);
+        handleChatError(code, d.message, d.retry_after);
         finishChat();
       }).catch(function () {
         if (tries < 3) {
@@ -1271,7 +1274,7 @@
     askChat();
   }
 
-  function handleChatError(code, message) {
+  function handleChatError(code, message, retryAfter) {
     setMood('surprised', 1600);
     if (code === 'insufficient_credits') {
       blockInput(true, tr('noCredits'));
@@ -1279,10 +1282,17 @@
     } else if (code === 'agent_paused') {
       blockInput(true, tr('paused'));
       addError(tr('paused'));
-    } else if (code === 'rate_limited') {
-      addError(tr('rate'));
+    } else if (code === 'rate_limited' || code === 'daily_limit') {
+      addError(code === 'daily_limit' ? tr('rateDay') : tr('rate'));
       busy = false;
-      sendBtn.disabled = false;
+      var wait = Number(retryAfter);
+      if (!(wait > 0)) wait = 60;
+      if (rateWaitTimer) clearTimeout(rateWaitTimer);
+      sendBtn.disabled = true;
+      rateWaitTimer = setTimeout(function () {
+        rateWaitTimer = null;
+        if (!busy && !inputBlocked) sendBtn.disabled = false;
+      }, Math.min(wait, 86400) * 1000);
     } else if (code === 'bad_key' || code === 'domain_not_allowed') {
       blockInput(true, tr('paused'));
       addError(tr('paused'));
@@ -1524,6 +1534,7 @@
     remove('local', historyKey());
     log.textContent = '';
     greetingShown = false;
+    if (rateWaitTimer) { clearTimeout(rateWaitTimer); rateWaitTimer = null; }
     chipsEl.textContent = '';
     leadBox.classList.add('sa-hidden');
     root.setAttribute('data-lead', '0');

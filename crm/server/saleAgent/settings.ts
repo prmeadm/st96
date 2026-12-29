@@ -225,7 +225,7 @@ export type DeliveryConfig = {
   summary: { enabled: boolean; interval: SummaryInterval }
 }
 
-export type AgentLimits = { messages_per_min: number; credits_per_message: number }
+export type AgentLimits = { messages_per_min: number; credits_per_message: number; ip_messages_per_min: number; ip_messages_per_day: number }
 
 export const DEFAULT_CONFIG: WidgetConfig = {
   name: 'AI-агент',
@@ -249,7 +249,7 @@ export const DEFAULT_CONFIG: WidgetConfig = {
   interactivity: { navigate: true, scroll: true, highlight: true, lead: true, product: true, cart: true },
 }
 
-export const DEFAULT_LIMITS: AgentLimits = { messages_per_min: 20, credits_per_message: 1 }
+export const DEFAULT_LIMITS: AgentLimits = { messages_per_min: 20, credits_per_message: 1, ip_messages_per_min: 15, ip_messages_per_day: 200 }
 
 const TONES = new Set(['friendly', 'expert', 'concise', 'sales'])
 const PLATFORMS = new Set<Platform>(['custom', 'tilda', 'wordpress', 'bitrix24'])
@@ -607,6 +607,8 @@ export function normalizeLimits(raw: unknown, prev?: unknown): AgentLimits {
   return {
     messages_per_min: num(r.messages_per_min, p.messages_per_min ?? DEFAULT_LIMITS.messages_per_min, 1, 120),
     credits_per_message: num(r.credits_per_message, p.credits_per_message ?? DEFAULT_LIMITS.credits_per_message, 1, 10),
+    ip_messages_per_min: num(r.ip_messages_per_min, p.ip_messages_per_min ?? DEFAULT_LIMITS.ip_messages_per_min, 1, 120),
+    ip_messages_per_day: num(r.ip_messages_per_day, p.ip_messages_per_day ?? DEFAULT_LIMITS.ip_messages_per_day, 1, 10000),
   }
 }
 

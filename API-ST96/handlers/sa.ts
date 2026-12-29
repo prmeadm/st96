@@ -7,6 +7,7 @@ import { dbSchema } from '../../crm/server/env.js'
 import { agentByKey, chat, createLead, publicConfig, trackEvent } from '../../crm/server/saleAgent/chat.js'
 import { logTechError } from '../../crm/server/saleAgent/errors.js'
 import { originAllowed, siteHost } from '../../crm/server/saleAgent/origin.js'
+import { clientIpFromHeaders } from '../../crm/server/saleAgent/rateLimit.js'
 
 export const config = { runtime: 'edge' }
 
@@ -19,13 +20,18 @@ const CORS: Record<string, string> = {
   'Access-Control-Max-Age': '86400',
 }
 
-const json = (d: unknown, s = 200) =>
+const json = (d: unknown, s = 200, extra?: Record<string, string>) =>
   new Response(JSON.stringify(d), {
     status: s,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS, ...(extra || {}) },
   })
 
-const fail = (code: string, status: number, message: string) => json({ ok: false, error: code, code, message }, status)
+const fail = (code: string, status: number, message: string, retryAfter?: number) =>
+  json(
+    { ok: false, error: code, code, message, ...(retryAfter ? { retry_after: retryAfter } : {}) },
+    status,
+    retryAfter ? { 'Retry-After': String(retryAfter) } : undefined,
+  )
 
 type Db = any
 const adminDb = (): Db | null => {
@@ -90,8 +96,9 @@ export default async function handler(req: Request) {
         page: str(body.page, 500) || null,
         anchors: Array.isArray(body.anchors) ? (body.anchors as unknown[]).filter((a): a is string => typeof a === 'string').slice(0, 40) : [],
         messages: Array.isArray(body.messages) ? (body.messages as { role: string; content: string }[]) : [],
+        ip: clientIpFromHeaders((name) => req.headers.get(name)),
       })
-      if ('code' in res) return fail(res.code, res.status, res.message)
+      if ('code' in res) return fail(res.code, res.status, res.message, res.retryAfter)
       return json({ ok: true, ...res })
     }
 

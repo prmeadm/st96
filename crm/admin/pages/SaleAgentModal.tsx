@@ -20,7 +20,7 @@ type Product = {
   credits: Credits
   config: any
   delivery: any
-  limits: { messages_per_min: number; credits_per_message: number }
+  limits: { messages_per_min: number; credits_per_message: number; ip_messages_per_min?: number; ip_messages_per_day?: number }
   /** Модель ИИ и наличие ключа клиента (сам ключ наружу не отдаётся — только маска). */
   llm?: { model?: string; has_client_key?: boolean; key_mask?: string | null }
   knowledge_text: string
@@ -71,7 +71,12 @@ const persistDraft = (p: Product) => ({
   knowledge_text: p.knowledge_text ?? '',
   config: JSON.parse(JSON.stringify(p.config ?? {})),
   delivery: JSON.parse(JSON.stringify(p.delivery ?? {})),
-  limits: { messages_per_min: p.limits?.messages_per_min ?? 20, credits_per_message: p.limits?.credits_per_message ?? 1 },
+  limits: {
+    messages_per_min: p.limits?.messages_per_min ?? 20,
+    credits_per_message: p.limits?.credits_per_message ?? 1,
+    ip_messages_per_min: p.limits?.ip_messages_per_min ?? 15,
+    ip_messages_per_day: p.limits?.ip_messages_per_day ?? 200,
+  },
 })
 type Draft = ReturnType<typeof persistDraft>
 
@@ -514,6 +519,12 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
                   </div>
                   <div className="fld"><label>Кредитов за сообщение</label>
                     <input type="number" min={0} max={100} value={draft.limits.credits_per_message} onChange={(e) => up({ limits: { ...draft.limits, credits_per_message: Number(e.target.value) } })} />
+                  </div>
+                  <div className="fld"><label>Сообщений в минуту с одного IP</label>
+                    <input type="number" min={1} max={120} value={draft.limits.ip_messages_per_min} onChange={(e) => up({ limits: { ...draft.limits, ip_messages_per_min: Number(e.target.value) } })} />
+                  </div>
+                  <div className="fld"><label>Сообщений в сутки с одного IP</label>
+                    <input type="number" min={1} max={10000} value={draft.limits.ip_messages_per_day} onChange={(e) => up({ limits: { ...draft.limits, ip_messages_per_day: Number(e.target.value) } })} />
                   </div>
                 </div>
               </section>

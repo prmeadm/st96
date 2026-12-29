@@ -173,7 +173,7 @@ export type CabinetProductDetail = CabinetProduct & {
   install: AgentInstall
   knowledge_text: string
   delivery: AgentDelivery
-  limits: { messages_per_min: number; credits_per_message: number }
+  limits: { messages_per_min: number; credits_per_message: number; ip_messages_per_min?: number; ip_messages_per_day?: number }
   usage: {
     messages_today: number
     messages_total: number

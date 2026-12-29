@@ -8,6 +8,7 @@ import { chargeCredits, getBalance } from './balance'
 import { deliverLead, readLlmKey } from './delivery'
 import type { DeliveryResult } from './delivery'
 import { logTechError } from './errors'
+import { checkIpRate, normalizeIp } from './rateLimit'
 import { buildChips, buildSystemPrompt, buildTranscript, loadKnowledge } from './knowledge'
 import type { KnowledgeRow } from './knowledge'
 import {
@@ -46,8 +47,9 @@ export type PublicAgent = {
 const MAX_MSG_CHARS = 2000
 const MAX_MESSAGES = 12
 
-export type ApiError = { code: string; status: number; message: string }
-export const err = (code: string, status: number, message: string): ApiError => ({ code, status, message })
+export type ApiError = { code: string; status: number; message: string; retryAfter?: number }
+export const err = (code: string, status: number, message: string, retryAfter?: number): ApiError =>
+  retryAfter ? { code, status, message, retryAfter } : { code, status, message }
 
 /** Агент по публичному ключу; null — ключ неизвестен. */
 export async function agentByKey(db: Db, key: string): Promise<PublicAgent | null> {
@@ -365,6 +367,8 @@ export type ChatInput = {
   messages: { role: string; content: string }[]
   /** id секций текущей страницы — агент может подсветить/прокрутить только их. */
   anchors?: string[]
+  /** IP клиента (из заголовков запроса) — для лимитов по IP. */
+  ip?: string | null
 }
 
 export type ChatReply = {
@@ -482,6 +486,20 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user')
   if (!lastUser) return err('bad_request', 400, 'Пустое сообщение')
 
+  const limits = normalizeLimits(agent.limits, null)
+  // Лимит по IP — до создания диалога и до вызова модели, чтобы заблокированный адрес
+  // не плодил записи и не тратил кредиты; остальные IP при этом не затронуты.
+  const ip = normalizeIp(input.ip)
+  if (ip) {
+    const ipRate = await checkIpRate(db, agent.id, ip, limits)
+    if (!ipRate.ok) {
+      const message = ipRate.code === 'daily_limit'
+        ? 'Достигнут суточный лимит сообщений с вашего адреса'
+        : 'Слишком много сообщений, подождите минуту'
+      return err(ipRate.code, 429, message, ipRate.retryAfter)
+    }
+  }
+
   let conv: { id: string; messages_count: number }
   try {
     conv = await ensureConversation(db, agent, visitorId, input.conversation_id, input.page)
@@ -490,7 +508,6 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
   }
   if (await rateLimited(db, agent, conv.id)) return err('rate_limited', 429, 'Слишком много сообщений, подождите минуту')
 
-  const limits = normalizeLimits(agent.limits, null)
   const before = await getBalance(db, agent.id).catch(() => null)
   if (!before || before.total_left < limits.credits_per_message) {
     await logTechError(db, { level: 'warning', scope: 'runtime', code: 'insufficient_credits', message: 'Закончились кредиты', client_id: agent.client_id, agent_id: agent.id })
