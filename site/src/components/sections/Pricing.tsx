@@ -452,6 +452,44 @@ export default function Pricing({ service }: { service: Service }) {
           })}
         </StaggerGroup>
 
+        {block.enterprise && (
+          <div className="mt-20 sm:mt-28">
+            <div
+              className="relative overflow-hidden rounded-3xl border border-white/10 p-8 sm:p-12"
+              style={{ background: 'linear-gradient(150deg,#16162a 0%,#0b0b14 55%,#1a1030 100%)' }}
+            >
+              <span
+                className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full opacity-25 glow-soft"
+                style={{ background: '#8b6bff' }}
+              />
+              <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+                <div className="max-w-2xl">
+                  <h3 className="font-display text-3xl font-bold text-white sm:text-4xl">{block.enterprise.title}</h3>
+                  <p className="mt-3 text-white/70">{block.enterprise.tagline}</p>
+                  <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {block.enterprise.features.map((f) => (
+                      <li key={f} className="flex items-center gap-2.5 text-sm text-white/80">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full" style={lime}>
+                          <Check className="h-3 w-3" />
+                        </span>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <MagneticButton
+                  as="a"
+                  href="#lead"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-8 py-4 font-display text-sm font-semibold text-black"
+                >
+                  {t.enterpriseCta}
+                  <ArrowUpRight className="h-4 w-4" />
+                </MagneticButton>
+              </div>
+            </div>
+          </div>
+        )}
+
         {topups && (
           <div className="mt-20 sm:mt-28">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -603,43 +641,6 @@ export default function Pricing({ service }: { service: Service }) {
           </div>
         )}
 
-        {block.enterprise && (
-          <div className="mt-20 sm:mt-28">
-            <div
-              className="relative overflow-hidden rounded-3xl border border-white/10 p-8 sm:p-12"
-              style={{ background: 'linear-gradient(150deg,#16162a 0%,#0b0b14 55%,#1a1030 100%)' }}
-            >
-              <span
-                className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full opacity-25 glow-soft"
-                style={{ background: '#8b6bff' }}
-              />
-              <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
-                <div className="max-w-2xl">
-                  <h3 className="font-display text-3xl font-bold text-white sm:text-4xl">{block.enterprise.title}</h3>
-                  <p className="mt-3 text-white/70">{block.enterprise.tagline}</p>
-                  <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {block.enterprise.features.map((f) => (
-                      <li key={f} className="flex items-center gap-2.5 text-sm text-white/80">
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full" style={lime}>
-                          <Check className="h-3 w-3" />
-                        </span>
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <MagneticButton
-                  as="a"
-                  href="#lead"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-8 py-4 font-display text-sm font-semibold text-black"
-                >
-                  {t.enterpriseCta}
-                  <ArrowUpRight className="h-4 w-4" />
-                </MagneticButton>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </section>
   )
