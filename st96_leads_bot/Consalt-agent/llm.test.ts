@@ -71,3 +71,39 @@ test('обычный content по-прежнему приоритетнее reas
     globalThis.fetch = real
   }
 })
+
+test('последней модели хватает срока: фолбэк не умирает на 1.5 секунде (29.12)', async () => {
+  const real = globalThis.fetch
+  const seen: string[] = []
+  globalThis.fetch = ((_: unknown, init?: RequestInit) => {
+    const model = String((JSON.parse(String(init?.body ?? '{}')) as { model?: string }).model ?? '')
+    seen.push(model)
+    if (model === 'c') return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    return new Promise((_res, rej) => init?.signal?.addEventListener('abort', () => rej(new Error('aborted'))))
+  }) as typeof fetch
+  try {
+    const llm = openAiCompatible({ apiKey: 'k', models: ['a', 'b', 'c'], deadlineMs: 4500 })
+    assert.equal(await llm({ system: 's', user: 'u' }), 'ok')
+    assert.deepEqual(seen, ['a', 'b', 'c'], 'доходим до последней модели')
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test('429 на одной модели не обрывает цепочку: пробуем следующую', async () => {
+  const real = globalThis.fetch
+  const seen: string[] = []
+  globalThis.fetch = ((_: unknown, init?: RequestInit) => {
+    const model = String((JSON.parse(String(init?.body ?? '{}')) as { model?: string }).model ?? '')
+    seen.push(model)
+    if (model === 'a') return Promise.resolve(new Response('{"error":{"message":"quota"}}', { status: 429, headers: { 'Content-Type': 'application/json' } }))
+    return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+  }) as typeof fetch
+  try {
+    const llm = openAiCompatible({ apiKey: 'k', models: ['a', 'b'], deadlineMs: 10_000 })
+    assert.equal(await llm({ system: 's', user: 'u' }), 'ok')
+    assert.deepEqual(seen, ['a', 'b'])
+  } finally {
+    globalThis.fetch = real
+  }
+})

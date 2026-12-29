@@ -33,11 +33,19 @@ export function openAiCompatible(cfg: { apiKey: string; baseUrl?: string; model?
   const base = (cfg.baseUrl || DEFAULT_BASE_URL).replace(/\/$/, '')
   const models = cfg.models?.length ? cfg.models : cfg.model ? [cfg.model] : DEFAULT_MODELS
   // Срок на попытку: одна зависшая модель не должна съедать весь общий лимит,
-  // иначе запасные модели не успевают попробоваться (28.12: Gemini Flash висел 20 с, остальным осталось 0).
+  // и запасным моделям нужен реальный срок на ответ. Раньше резерв был 1.5 с и
+  // последние модели гарантированно не успевали ответить (29.12: все 4 Gemini
+  // получили «aborted due to timeout», клиент увидел «Агент временно недоступен»).
+  const MIN_START_MS = 1000
+  const MIN_BUDGET_MS = 1200
+  const MAX_ATTEMPT_MS = 10_000
+  const RESERVE_MS = 4000
   const attemptBudget = (left: number, remaining: number): number => {
-    if (remaining <= 1) return Math.min(25_000, left)
-    const room = left - 1500 * (remaining - 1)
-    return Math.max(1000, Math.min(10_000, room > 0 ? room : left))
+    if (remaining <= 1) return Math.floor(Math.min(MAX_ATTEMPT_MS, left))
+    const fair = left / remaining
+    const reserve = Math.min(RESERVE_MS, fair)
+    const planned = left - reserve * (remaining - 1)
+    return Math.floor(Math.min(MAX_ATTEMPT_MS, Math.max(MIN_BUDGET_MS, planned)))
   }
   const call = (model: string, system: string, user: string, attemptMs: number) =>
     fetch(`${base}/chat/completions`, {
@@ -49,11 +57,12 @@ export function openAiCompatible(cfg: { apiKey: string; baseUrl?: string; model?
 
   return async ({ system, user, feature }) => {
     let lastErr = ''
+    let rateLimited = false
     const attempts: string[] = []
     for (let i = 0; i < models.length; i++) {
       const model = models[i]
       const left = deadline ? deadline - Date.now() : 25_000
-      if (deadline && left < 1000) {
+      if (deadline && left < MIN_START_MS) {
         lastErr = `${model}: весь лимит времени исчерпан предыдущими попытками (осталось ${Math.round(left)} мс)`
         attempts.push(lastErr)
         continue
@@ -73,13 +82,14 @@ export function openAiCompatible(cfg: { apiKey: string; baseUrl?: string; model?
         continue
       }
       if (r.status === 401 || r.status === 403) throw new LlmError('Ключ LLM_API_KEY не подходит или у него нет доступа')
-      if (r.status === 429) throw new LlmError('Достигнут лимит бесплатного тарифа модели, повторите позже')
+      rateLimited = r.status === 429
       lastErr = `${model}: ${r.status} ${(await r.text()).replace(/\s+/g, ' ').slice(0, 120)}`
       attempts.push(lastErr)
-      // 404 (модель недоступна) и 400 (модель не поддерживает запрос): пробуем следующую; прочие сбои дают одну повторную попытку ниже
-      if (r.status !== 404 && r.status !== 400 && r.status !== 0 && r.status < 500) break
+      // 429 (лимит модели), 404 (модель недоступна), 400 (модель не поддерживает запрос) и 5xx/таймаут:
+      // пробуем следующую модель — у моделей Google отдельные лимиты; прочие 4xx — окончательный отказ.
+      if (r.status !== 429 && r.status !== 404 && r.status !== 400 && r.status !== 0 && r.status < 500) break
     }
-    const e = new LlmError(`Модель недоступна: ${lastErr}`)
+    const e = new LlmError(rateLimited ? 'Достигнут лимит бесплатного тарифа модели, повторите позже' : `Модель недоступна: ${lastErr}`)
     if (attempts.length) e.attempts = attempts
     throw e
   }

@@ -411,10 +411,15 @@ export async function resolveChatLlm(
   }
   const googleChain = (): Llm => {
     if (!apiKey) return null as never
+    // Порядок фолбэков: после выбранной модели сначала быстрые Flash-Lite — они успевают
+    // ответить в оставшийся срок, когда Flash-модель зависла (29.12: все Gemini не уложились в срок).
+    const chain = modelChain(selected.startsWith(CUSTOM_PREFIX) ? AUTO_MODEL : selected, env('LLM_MODEL'))
+    const lite = chain.slice(1).filter((m) => m.includes('lite'))
+    const rest = chain.slice(1).filter((m) => !m.includes('lite'))
     return openAiCompatible({
       apiKey,
       ...(env('LLM_BASE_URL') ? { baseUrl: env('LLM_BASE_URL') as string } : {}),
-      models: modelChain(selected.startsWith(CUSTOM_PREFIX) ? AUTO_MODEL : selected, env('LLM_MODEL')),
+      models: chain.length ? [chain[0], ...lite, ...rest] : chain,
       deadlineMs: LLM_DEADLINE_MS,
       onUsage,
     })
@@ -468,7 +473,6 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
     return err('insufficient_credits', 402, 'Закончились кредиты')
   }
 
-  await saveMessage(db, conv.id, 'user', lastUser.content)
   const product = await loadProductSettings(db)
   const cfg = normalizeConfig(agent.config, null, product.appearance, product.defaults, product.features)
   const knowledge = cfg.catalog.mode === 'off' ? [] : await loadKnowledge(db, agent.id, lastUser.content)
@@ -544,6 +548,9 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
     return err('insufficient_credits', 402, 'Закончились кредиты')
   }
 
+  // Реплику гостя сохраняем только вместе с ответом: при сбое LLM виджет сам повторяет
+  // запрос, и раньше каждая попытка писала в историю дубль вопроса.
+  await saveMessage(db, conv.id, 'user', lastUser.content)
   await saveMessage(db, conv.id, 'assistant', reply, { chips, lead_prompt: leadPrompt, model: model || null, tokens })
   try {
     await db.from('sale_agent_conversations').update({

@@ -57,6 +57,7 @@
       contactErr: 'Укажите телефон, email или Telegram.',
       paused: 'Агент временно приостановлен.',
       noCredits: 'Агент временно недоступен. Попробуйте позже или оставьте заявку.',
+      llmErr: 'Не получилось ответить. Нажмите «Повторить» — или оставьте заявку, мы свяжемся с вами.',
       rate: 'Слишком много сообщений. Подождите минуту.',
       netErr: 'Нет связи. Проверьте интернет и попробуйте ещё раз.',
       retry: 'Повторить',
@@ -99,6 +100,7 @@
       contactErr: 'Please enter a phone, email or Telegram.',
       paused: 'The agent is paused.',
       noCredits: 'The agent is temporarily unavailable. Try later or leave a request.',
+      llmErr: 'Could not get a reply. Tap Retry — or leave a request and we will contact you.',
       rate: 'Too many messages. Please wait a minute.',
       netErr: 'Connection problem. Check your internet and try again.',
       retry: 'Retry',
@@ -233,7 +235,9 @@
     '@keyframes m96-talk{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}',
     '.sa-mascot-svg{overflow:visible}',
     '@media (min-width:640px){.sa-launcher{width:160px;height:160px}.sa-panel{bottom:172px}.sa-flash{bottom:186px}.sa-root[data-pos="right"]{right:20px;bottom:6px}.sa-root[data-pos="left"]{left:20px;bottom:6px}}',
-    '@media (max-width:520px){.sa-root[data-pos="right"],.sa-root[data-pos="left"]{right:0;left:0;bottom:0}.sa-panel{position:fixed;left:8px;right:8px;bottom:8px;top:auto;width:auto;height:44dvh;max-height:calc(100dvh - 1rem);border-radius:18px;border:1px solid var(--sa-line);box-shadow:0 24px 70px rgba(0,0,0,.3)}.sa-root[data-lead="1"] .sa-panel{height:76dvh}.sa-flash{right:8px;left:auto;bottom:140px}.sa-root[data-pos="left"] .sa-flash{left:8px;right:auto}.sa-root[data-pos="right"] .sa-launcher{position:fixed;right:4px;bottom:8px;width:122px;height:122px}.sa-root[data-pos="left"] .sa-launcher{position:fixed;left:4px;bottom:8px;width:122px;height:122px}}',
+    // Мобильный чат — на весь экран (отступы 8px + безопасные зоны): панель всегда целиком в видимой области,
+    // не обрезается при открытой клавиатуре и сдвиге экрана. Поля ввода 16px — iOS не зумит страницу при фокусе.
+    '@media (max-width:520px){.sa-root[data-pos="right"],.sa-root[data-pos="left"]{right:0;left:0;bottom:0}.sa-panel{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));top:calc(8px + env(safe-area-inset-top,0px));width:auto;height:auto;max-height:none;border-radius:18px;border:1px solid var(--sa-line);box-shadow:0 24px 70px rgba(0,0,0,.3)}.sa-input,.sa-field{font-size:16px}.sa-log{overscroll-behavior:contain}.sa-flash{right:8px;left:auto;bottom:140px}.sa-root[data-pos="left"] .sa-flash{left:8px;right:auto}.sa-root[data-pos="right"] .sa-launcher{position:fixed;right:4px;bottom:8px;width:122px;height:122px}.sa-root[data-pos="left"] .sa-launcher{position:fixed;left:4px;bottom:8px;width:122px;height:122px}}',
     '@media (prefers-reduced-motion:reduce){.sa-panel,.sa-launcher{transition:none}.sa-log{scroll-behavior:auto}.sa-typing i{animation:none;opacity:.6}}',
   ].join('\n');
 
@@ -1203,40 +1207,67 @@
     showTyping(true);
     track('message');
 
-    api('chat', {
-      key: KEY,
-      visitor_id: visitorId(),
-      conversation_id: conversationId,
-      page: location.href,
-      anchors: anchorsOnPage(),
-      messages: messages.slice(-12),
-    }).then(function (r) {
-      showTyping(false);
-      var d = r.data || {};
-      if (d.ok && typeof d.reply === 'string') {
-        saveConversation(d.conversation_id || null);
-        messages.push({ role: 'assistant', content: d.reply });
-        saveHistory();
-        addMessage('bot', d.reply);
-        setMood('happy', 1200);
-        speak(d.reply);
-        renderChips(d.chips);
-        runActions(d.actions);
-        if (typeof d.credits_left === 'number' && d.credits_left <= 0) blockInput(true, tr('noCredits'));
-        if (d.lead_prompt === true || userCount >= 3 || /(цен|стоим|стоит|купить|заказ|price|cost|buy|order)/i.test(text)) {
-          showLeadCta();
-        }
-      } else {
-        handleChatError(d.error || d.code, d.message);
-      }
-    }).catch(function () {
-      showTyping(false);
-      addError(tr('netErr'), true);
-    }).then(function () {
+    var tries = 0;
+    function finishChat() {
       busy = false;
       if (!inputBlocked) sendBtn.disabled = false;
       if (open) input.focus();
-    });
+    }
+    // Автоповтор при временном сбое ИИ (llm_error / 5xx / обрыв сети): сервер сам пробует
+    // несколько моделей, а если провайдер молчит — повторяем запрос ещё до 2 раз, прежде чем
+    // показать клиенту ошибку. Разовый сбой не превращается в «Агент временно недоступен».
+    function askChat() {
+      tries += 1;
+      api('chat', {
+        key: KEY,
+        visitor_id: visitorId(),
+        conversation_id: conversationId,
+        page: location.href,
+        anchors: anchorsOnPage(),
+        messages: messages.slice(-12),
+      }).then(function (r) {
+        var d = r.data || {};
+        if (d.ok && typeof d.reply === 'string') {
+          showTyping(false);
+          saveConversation(d.conversation_id || null);
+          messages.push({ role: 'assistant', content: d.reply });
+          saveHistory();
+          addMessage('bot', d.reply);
+          setMood('happy', 1200);
+          speak(d.reply);
+          renderChips(d.chips);
+          runActions(d.actions);
+          if (typeof d.credits_left === 'number' && d.credits_left <= 0) blockInput(true, tr('noCredits'));
+          if (d.lead_prompt === true || userCount >= 3 || /(цен|стоим|стоит|купить|заказ|price|cost|buy|order)/i.test(text)) {
+            showLeadCta();
+          }
+          finishChat();
+          return;
+        }
+        var code = d.error || d.code;
+        var transient = !code || code === 'llm_error' || code === 'llm_unavailable' || code === 'server_error' || r.status >= 500;
+        if (transient && tries < 3) {
+          setMood('thinking', 7000);
+          showTyping(true);
+          setTimeout(askChat, tries === 1 ? 900 : 1800);
+          return;
+        }
+        showTyping(false);
+        handleChatError(code, d.message);
+        finishChat();
+      }).catch(function () {
+        if (tries < 3) {
+          setMood('thinking', 7000);
+          showTyping(true);
+          setTimeout(askChat, tries === 1 ? 900 : 1800);
+          return;
+        }
+        showTyping(false);
+        addError(tr('netErr'), true);
+        finishChat();
+      });
+    }
+    askChat();
   }
 
   function handleChatError(code, message) {
@@ -1254,6 +1285,9 @@
     } else if (code === 'bad_key' || code === 'domain_not_allowed') {
       blockInput(true, tr('paused'));
       addError(tr('paused'));
+    } else if (code === 'llm_error' || code === 'llm_unavailable') {
+      addError(tr('llmErr'), true);
+      showLeadCta();
     } else {
       addError(message || tr('netErr'), true);
     }
