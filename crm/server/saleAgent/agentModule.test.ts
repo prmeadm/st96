@@ -508,3 +508,14 @@ test('виджет: облик маскота (очки) применяется 
   assert.ok(applyIdx >= 0, 'конфиг применяется сразу по ответу при запуске')
   assert.ok(applyIdx < boot.indexOf('mount();', applyIdx), 'applyConfig вызывается раньше mount — лаунчер появляется уже с очками')
 })
+
+test('виджет: приветствие не задваивается при повторном applyConfig и после сброса чата', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile('site/public/embed/sale-agent.js', 'utf8')
+  assert.match(src, /var greetingShown = false;/, 'есть флаг показа приветствия')
+  assert.match(src, /if \(!messages\.length && !greetingShown\) \{ addMessage\('bot', greeting\); greetingShown = true; \}/, 'приветствие показывается один раз')
+  const resetIdx = src.indexOf('function resetChat() {')
+  assert.ok(resetIdx > 0)
+  const resetBlock = src.slice(resetIdx, src.indexOf('function mount()', resetIdx))
+  assert.match(resetBlock, /greetingShown = false;/, 'сброс чата разрешает показать приветствие заново')
+})

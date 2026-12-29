@@ -440,6 +440,7 @@
   var cfg = null;
   var lang = FORCED_LANG === 'en' ? 'en' : 'ru';
   var messages = [];
+  var greetingShown = false;
   var conversationId = null;
   var open = false;
   var busy = false;
@@ -993,7 +994,7 @@
     }
     renderChips(a.chips);
     var greeting = String(a.greeting || '').trim() || tr('greetingFallback');
-    if (!messages.length) addMessage('bot', greeting);
+    if (!messages.length && !greetingShown) { addMessage('bot', greeting); greetingShown = true; }
     var paused = cfg.status === 'paused';
     var expired = cfg.status === 'expired';
     setStatus(paused);
@@ -1522,6 +1523,7 @@
     remove('session', convKey());
     remove('local', historyKey());
     log.textContent = '';
+    greetingShown = false;
     chipsEl.textContent = '';
     leadBox.classList.add('sa-hidden');
     root.setAttribute('data-lead', '0');
