@@ -22,6 +22,32 @@ import { QuickNav } from './ui/QuickNav'
 import { NotificationsBell } from './ui/NotificationsBell'
 
 const RAIL_KEY = 'st96-admin-rail'
+
+// Какие разделы показывать роли; сервер всё равно проверяет права на каждом запросе.
+const SECTION_ROLES: Record<string, string[]> = {
+  '/crm': ['owner', 'manager', 'support', 'billing'],
+  '/clients': ['owner', 'manager', 'support', 'billing'],
+  '/leads': ['owner', 'manager', 'support', 'billing'],
+  '/booking': ['owner', 'manager', 'support', 'billing'],
+  '/sale-agent': ['owner', 'manager'],
+  '/modules': ['owner', 'manager'],
+  '/errors': ['owner', 'manager'],
+  '/funnels': ['owner', 'manager'],
+  '/templates': ['owner', 'manager'],
+  '/broadcasts': ['owner', 'manager'],
+  '/emails': ['owner', 'manager'],
+  '/marketing': ['owner', 'manager'],
+  '/catalog': ['owner', 'manager', 'support', 'billing'],
+  '/support': ['owner', 'manager', 'support'],
+  '/agent': ['owner', 'manager', 'support'],
+  '/payments': ['owner'],
+  '/analytics': ['owner', 'manager', 'analyst'],
+  '/notes': ['owner', 'manager', 'support'],
+  '/settings': ['owner'],
+  '/staff': ['owner'],
+}
+
+const canSee = (role: string, section: string) => (SECTION_ROLES[section] ?? []).includes(role)
 const readMin = () => { try { return localStorage.getItem(RAIL_KEY) === 'min' } catch { return false } }
 
 const SCRIPT_RE = /\/assets\/admin-[A-Za-z0-9_-]+\.js/
@@ -49,7 +75,7 @@ function useNewVersion() {
 }
 
 function Shell() {
-  const { signOut } = useAuth()
+  const { signOut, role } = useAuth()
   const stale = useNewVersion()
   const [min, setMin] = useState(readMin)
   const toggle = () => {
@@ -69,6 +95,10 @@ function Shell() {
   const item = (to: string, icon: Parameters<typeof Icon>[0]['name'], label: string) => (
     <NavLink to={to} className={link} title={min ? label : undefined} aria-label={label}><Icon name={icon} /><span>{label}</span></NavLink>
   )
+  const can = (section: string) => canSee(role, section)
+  const section = '/' + (pathname.split('/')[1] || '')
+  const blocked = section !== '/' && !canSee(role, section)
+  const home = role === 'analyst' ? '/analytics' : '/crm?tab=leads'
   return (
     <div className="app">
       <nav ref={nav} className={`rail${min ? ' min' : ''}`} aria-label="Разделы">
@@ -78,20 +108,20 @@ function Shell() {
             <Icon name={min ? 'expand' : 'collapse'} size={18} />
           </button>
         </div>
-        {item('/crm', 'clients', 'CRM')}
-        {item('/sale-agent', 'star', 'Sale AI-агент')}
-        {item('/funnels', 'funnels', 'Воронки')}
-        {item('/broadcasts', 'send', 'Рассылки и письма')}
-        {item('/marketing', 'marketing', 'Маркетинг')}
-        {item('/catalog', 'catalog', 'Каталог')}
-        {item('/support', 'support', 'Поддержка')}
-        {item('/agent', 'agent', 'Агент')}
-        {item('/payments', 'pay', 'Оплата')}
-        {item('/analytics', 'chart', 'Аналитика')}
-        {item('/notes', 'notes', 'Заметки')}
+        {can('/crm') && item('/crm', 'clients', 'CRM')}
+        {can('/sale-agent') && item('/sale-agent', 'star', 'Sale AI-агент')}
+        {can('/funnels') && item('/funnels', 'funnels', 'Воронки')}
+        {can('/broadcasts') && item('/broadcasts', 'send', 'Рассылки и письма')}
+        {can('/marketing') && item('/marketing', 'marketing', 'Маркетинг')}
+        {can('/catalog') && item('/catalog', 'catalog', 'Каталог')}
+        {can('/support') && item('/support', 'support', 'Поддержка')}
+        {can('/agent') && item('/agent', 'agent', 'Агент')}
+        {can('/payments') && item('/payments', 'pay', 'Оплата')}
+        {can('/analytics') && item('/analytics', 'chart', 'Аналитика')}
+        {can('/notes') && item('/notes', 'notes', 'Заметки')}
         <div className="rail-gap" />
-        {item('/settings', 'settings', 'Настройки')}
-        {item('/staff', 'staff', 'Права')}
+        {can('/settings') && item('/settings', 'settings', 'Настройки')}
+        {can('/staff') && item('/staff', 'staff', 'Права')}
         <button className="out" onClick={signOut} title={min ? 'Выйти' : undefined} aria-label="Выйти"><Icon name="logout" /><span>Выйти</span></button>
       </nav>
       <main className="main">
@@ -103,8 +133,11 @@ function Shell() {
         )}
         <header className="topbar"><span className="sp" /><NotificationsBell /><QuickNav /></header>
         <div className="page">
+          {blocked ? (
+            <div className="card"><h3>Нет доступа</h3><div className="hint">Этот раздел недоступен вашей роли.</div></div>
+          ) : (
           <Routes>
-            <Route path="/" element={<Navigate to="/crm?tab=leads" replace />} />
+            <Route path="/" element={<Navigate to={home} replace />} />
             <Route path="/crm" element={<CrmPage />} />
             <Route path="/sale-agent" element={<SaleAgentPage />} />
             <Route path="/clients" element={<Navigate to="/crm?tab=clients" replace />} />
@@ -129,8 +162,9 @@ function Shell() {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/staff" element={<StaffPage />} />
             <Route path="/notes" element={<NotesPage />} />
-            <Route path="*" element={<Navigate to="/crm?tab=leads" replace />} />
+            <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>
+          )}
         </div>
       </main>
     </div>

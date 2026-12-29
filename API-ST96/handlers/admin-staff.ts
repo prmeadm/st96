@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { createClient } from '@supabase/supabase-js'
 import { dbSchema } from '../../crm/server/env.js'
-import { requireRole, json } from '../../crm/server/adminAuth.js'
+import { requireRole, json, adminUserId } from '../../crm/server/adminAuth.js'
 
 export const config = { runtime: 'edge' }
 
@@ -10,13 +10,6 @@ type Db = any
 const ROLES = ['owner', 'manager', 'support', 'analyst', 'billing']
 const ADMIN = 'https://st96.by/admin'
 
-
-const callerId = async (req: Request, db: Db) => {
-  const jwt = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
-  if (!jwt) return null
-  const { data } = await db.auth.getUser(jwt)
-  return data?.user?.id ?? null
-}
 
 export default async function handler(req: Request) {
   const url = process.env.SUPABASE_URL
@@ -34,7 +27,7 @@ export default async function handler(req: Request) {
   }
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
-  const me = await callerId(req, db)
+  const me = await adminUserId(req, url, key)
 
   if (action === 'invite') {
     const email = String(body.email || '').trim().toLowerCase()

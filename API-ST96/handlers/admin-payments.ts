@@ -42,7 +42,7 @@ export default async function handler(req: Request) {
   const url = process.env.SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return json({ error: 'Server not configured' }, 503)
-  const denied = await requireAdmin(req, url, key)
+  const denied = await requireAdmin(req, url, key, ['owner'])
   if (denied) return denied
 
   const secret = process.env.PAYMENTS_SECRET || ''

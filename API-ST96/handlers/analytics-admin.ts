@@ -11,7 +11,7 @@ export default async function handler(req: Request) {
   const url = process.env.SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return json({ error: 'Server not configured' }, 500)
-  const denied = await requireAdmin(req, url, key)
+  const denied = await requireAdmin(req, url, key, ['owner'])
   if (denied) return denied
   let b: { action?: string; prices?: Record<string, { in?: unknown; out?: unknown }> }
   try { b = (await req.json()) as typeof b } catch { return json({ error: 'Invalid JSON' }, 400) }

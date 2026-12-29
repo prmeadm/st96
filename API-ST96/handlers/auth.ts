@@ -13,6 +13,8 @@ import {
   type SessionUser,
 } from '../../crm/server/authSession.js'
 import { startGoogleOAuth } from '../../crm/server/googleOAuth.js'
+import { aalOfToken } from '../../crm/server/adminAuth.js'
+import { dbSchema } from '../../crm/server/env.js'
 
 export const config = { runtime: 'edge' }
 
@@ -55,6 +57,44 @@ function clearSessionCookie(secure: boolean): string {
   return cookieHeader(SESSION_COOKIE, '', 0, secure)
 }
 
+function svgToDataUri(svg: string): string {
+  if (svg.startsWith('data:')) return svg
+  const bytes = new TextEncoder().encode(svg)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
+  return 'data:image/svg+xml;base64,' + btoa(bin)
+}
+
+function serviceClient(): Db | null {
+  const url = process.env.SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) return null
+  return createClient(url, key, { db: { schema: dbSchema() }, auth: { persistSession: false, autoRefreshToken: false } }) as any
+}
+
+/** Статус MFA для сотрудника: обязателен для owner/billing и для тех, у кого уже есть фактор. */
+async function mfaInfo(userId: string, token: string): Promise<{ required: boolean; enrolled: boolean } | null> {
+  const db = serviceClient()
+  if (!db) return null
+  const { data: adm } = await db.from('admins').select('role').eq('user_id', userId).maybeSingle()
+  if (!adm) return null
+  const { data: au } = await db.auth.admin.getUserById(userId)
+  const factors = ((au?.user?.factors ?? []) as { status?: string }[])
+  const enrolled = factors.some((f) => f.status === 'verified')
+  const role = String((adm as { role?: unknown }).role || '')
+  const required = (role === 'owner' || role === 'billing' || enrolled) && aalOfToken(token) !== 'aal2'
+  return { required, enrolled }
+}
+
+async function clientWithSession(payload: SessionPayload): Promise<Db | null> {
+  const url = process.env.SUPABASE_URL
+  const anon = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !anon) return null
+  const c = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } }) as any
+  const { error } = await c.auth.setSession({ access_token: payload.access_token, refresh_token: payload.refresh_token })
+  return error ? null : c
+}
+
 // Публичный боевой origin: за прокси req.url может быть служебным *.vercel.app.
 function originOf(req: Request): string {
   return publicOrigin(req)
@@ -77,7 +117,8 @@ export default async function handler(req: Request) {
       res.headers.set('Set-Cookie', clearSessionCookie(secure))
       return res
     }
-    const res = json({ user: resolved.user })
+    const mfa = await mfaInfo(resolved.user.id, resolved.payload.access_token)
+    const res = json({ user: resolved.user, ...(mfa ? { mfa } : {}) })
     if (resolved.payload.access_token !== payload.access_token) {
       await setSessionCookie(res, resolved.payload, secure)
     }
@@ -126,8 +167,59 @@ export default async function handler(req: Request) {
     }
     const payload = payloadOf(data.session)
     if (!payload) return json({ error: { code: 'auth_failed', message: 'No session' } }, 500)
-    const res = json({ user: payload.user })
+    const mfa = await mfaInfo(payload.user.id, payload.access_token)
+    const res = json({ user: payload.user, ...(mfa ? { mfa } : {}) })
     await setSessionCookie(res, payload, secure)
+    return res
+  }
+
+  // --- POST /api/auth?action=mfa_enroll / mfa_verify (TOTP для сотрудников) ---
+  if (action === 'mfa_enroll' || action === 'mfa_verify') {
+    const payload = await readSession(req)
+    if (!payload) return json({ error: { code: 'unauthorized', message: 'Not signed in' } }, 401)
+    const resolved = await resolveUser(payload)
+    if (!resolved) {
+      const res = json({ error: { code: 'unauthorized', message: 'Session expired' } }, 401)
+      res.headers.set('Set-Cookie', clearSessionCookie(secure))
+      return res
+    }
+    const db = serviceClient()
+    if (!db) return json({ error: { code: 'not_configured', message: 'Auth is not configured' } }, 503)
+    const { data: adm } = await db.from('admins').select('role').eq('user_id', resolved.user.id).maybeSingle()
+    if (!adm) return json({ error: { code: 'forbidden', message: 'Not a staff account' } }, 403)
+    const auth = await clientWithSession(resolved.payload)
+    if (!auth) return json({ error: { code: 'unauthorized', message: 'Session expired' } }, 401)
+
+    if (action === 'mfa_enroll') {
+      const { data: list, error: listErr } = await auth.auth.mfa.listFactors()
+      if (listErr) return json({ error: { code: 'mfa_failed', message: listErr.message } }, 400)
+      const all = ((list?.all ?? []) as { status?: string }[])
+      if (all.some((f) => f.status === 'verified')) return json({ error: { code: 'mfa_already_enrolled', message: 'MFA is already enabled' } }, 409)
+      const { data, error } = await auth.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'ST96 admin' })
+      if (error || !data?.totp) return json({ error: { code: 'mfa_enroll_failed', message: error?.message || 'enroll_failed' } }, 400)
+      return json({ factorId: data.id, qr_code: svgToDataUri(data.totp.qr_code), secret: data.totp.secret, uri: data.totp.uri })
+    }
+
+    const code = typeof body.code === 'string' ? body.code.trim() : ''
+    if (!/^\d{6}$/.test(code)) return json({ error: { code: 'bad_code', message: 'Enter a 6-digit code' } }, 400)
+    let factorId = typeof body.factorId === 'string' ? body.factorId : ''
+    if (!factorId) {
+      const { data: list } = await auth.auth.mfa.listFactors()
+      const f = ((list?.all ?? []) as { id?: string; factor_type?: string; status?: string }[])
+        .find((x) => x.factor_type === 'totp' && x.status === 'verified')
+      factorId = f?.id ?? ''
+    }
+    if (!factorId) return json({ error: { code: 'mfa_not_enrolled', message: 'MFA is not set up' } }, 400)
+    const { data, error } = await auth.auth.mfa.challengeAndVerify({ factorId, code })
+    if (error || !data?.access_token) return json({ error: { code: 'mfa_invalid_code', message: 'Invalid code' } }, 401)
+    const newPayload: SessionPayload = {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      expires_at: Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600),
+      user: { id: data.user.id, email: data.user.email ?? null },
+    }
+    const res = json({ user: newPayload.user })
+    await setSessionCookie(res, newPayload, secure)
     return res
   }
 

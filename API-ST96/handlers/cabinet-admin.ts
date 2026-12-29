@@ -2,7 +2,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { ensureAgentForOrder } from '../../crm/server/saleAgent/provision.js'
 import { dbSchema } from '../../crm/server/env.js'
-import { requireAdmin, json, adminUserId } from '../../crm/server/adminAuth.js'
+import { currentAdmin, json, adminUserId } from '../../crm/server/adminAuth.js'
 import { paymentSummaryByOrder } from '../../crm/server/paymentSummary.js'
 import { buildModules } from '../../crm/server/cabinet/modules.js'
 import { CabinetError, productResponse, productSaveResponse } from '../../crm/server/saleAgent/cabinetActions.js'
@@ -13,6 +13,16 @@ import { loadDiscounts } from '../../crm/server/discounts.js'
 import { agentPackagePrice } from '../../crm/server/packagePricing.js'
 
 export const config = { runtime: 'edge' }
+
+// Операции кабинета: биллинг — только owner/billing, управление модулями/агентами — owner/manager.
+const BILLING_ACTIONS = new Set([
+  'orders', 'order', 'client_packages', 'attach_project', 'confirm_payment', 'void_order',
+  'renew_agent', 'sale_agent_manual_grant', 'period_extend', 'credits_grant', 'document_requeue', 'document_void',
+])
+const MANAGER_ACTIONS = new Set([
+  'modules', 'client_add_agent_site', 'sale_agents', 'sale_agent', 'project_rename',
+  'module_pause', 'module_resume', 'sale_agent_save', 'sale_agent_status',
+])
 
 type Db = any
 type RenewalOrder = { id: string; number: string; amount: number; currency: string; status: string }
@@ -51,10 +61,15 @@ export default async function handler(req: Request) {
   const url = process.env.SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return json({ error: 'Server not configured' }, 503)
-  const denied = await requireAdmin(req, url, key)
-  if (denied) return denied
+  const actor = await currentAdmin(req, url, key)
+  if (actor instanceof Response) return actor
+  const role = actor.role
   const db: Db = createClient(url, key, { db: { schema: dbSchema() }, auth: { persistSession: false, autoRefreshToken: false } })
   const action = new URL(req.url).searchParams.get('action') || 'orders'
+  if (action !== 'notifications') {
+    const ok = role === 'owner' || (role === 'billing' && BILLING_ACTIONS.has(action)) || (role === 'manager' && MANAGER_ACTIONS.has(action))
+    if (!ok) return json({ error: 'Forbidden' }, 403)
+  }
 
   if (action === 'orders') {
     if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405)
