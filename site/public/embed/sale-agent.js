@@ -60,6 +60,7 @@
       llmErr: 'Не получилось ответить. Нажмите «Повторить» — или оставьте заявку, мы свяжемся с вами.',
       rate: 'Слишком много сообщений. Подождите минуту.',
       rateDay: 'Слишком много сообщений с вашего адреса на сегодня. Попробуйте завтра.',
+      challengeErr: 'Не удалось пройти проверку. Обновите страницу и попробуйте ещё раз.',
       netErr: 'Нет связи. Проверьте интернет и попробуйте ещё раз.',
       retry: 'Повторить',
       greetingFallback: 'Здравствуйте! Чем могу помочь?',
@@ -104,6 +105,7 @@
       llmErr: 'Could not get a reply. Tap Retry — or leave a request and we will contact you.',
       rate: 'Too many messages. Please wait a minute.',
       rateDay: 'Too many messages from your address today. Please try again tomorrow.',
+      challengeErr: 'Could not complete the check. Please reload the page and try again.',
       netErr: 'Connection problem. Check your internet and try again.',
       retry: 'Retry',
       greetingFallback: 'Hello! How can I help?',
@@ -525,6 +527,7 @@
 
   var MAX_HISTORY = 40;
   function historyKey() { return 'st96_sa_hist_' + KEY; }
+  function passKey() { return 'st96_sa_pass_' + KEY; }
   function loadHistory() {
     var raw = read('local', historyKey());
     if (!raw) return [];
@@ -565,7 +568,7 @@
       });
     }
     var url = HOST + '/api/sa?action=' + encodeURIComponent(action) + '&key=' + encodeURIComponent(KEY);
-    var opts = { method: method || (body ? 'POST' : 'GET'), credentials: 'omit', headers: {} };
+    var opts = { method: method || (body ? 'POST' : 'GET'), credentials: 'include', headers: {} };
     if (body) {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(body);
@@ -1193,6 +1196,62 @@
     }
   }
 
+  // Proof-of-work: SHA-256 от salt:nonce с нужным числом ведущих нулей (hex).
+  function sha256Hex(str) {
+    function rr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var K = [
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    var b = [], i, n = str.length;
+    for (i = 0; i < n; i++) b.push(str.charCodeAt(i) & 255);
+    b.push(128);
+    while (b.length % 64 !== 56) b.push(0);
+    var bits = n * 8;
+    b.push(0, 0, 0, 0, (bits >>> 24) & 255, (bits >>> 16) & 255, (bits >>> 8) & 255, bits & 255);
+    var w = new Array(64);
+    for (var off = 0; off < b.length; off += 64) {
+      for (i = 0; i < 16; i++) w[i] = (b[off + i * 4] << 24) | (b[off + i * 4 + 1] << 16) | (b[off + i * 4 + 2] << 8) | b[off + i * 4 + 3];
+      for (i = 16; i < 64; i++) {
+        var s0 = rr(w[i - 15], 7) ^ rr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        var s1 = rr(w[i - 2], 17) ^ rr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      var a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = rr(e, 6) ^ rr(e, 11) ^ rr(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + K[i] + w[i]) | 0;
+        var S0 = rr(a, 2) ^ rr(a, 13) ^ rr(a, 22);
+        var maj = (a & bb) ^ (a & c) ^ (bb & c);
+        var t2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + bb) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    var out = '';
+    for (i = 0; i < 8; i++) out += ('00000000' + (H[i] >>> 0).toString(16)).slice(-8);
+    return out;
+  }
+
+  function solvePow(ch) {
+    var need = Math.max(1, Math.min(6, Number(ch && ch.difficulty) || 4));
+    var prefix = '';
+    for (var i = 0; i < need; i++) prefix += '0';
+    var salt = String((ch && ch.salt) || '');
+    for (var nonce = 0; nonce < 50000000; nonce++) {
+      if (sha256Hex(salt + ':' + nonce).slice(0, need) === prefix) return nonce;
+    }
+    return -1;
+  }
+
   // ── диалог ─────────────────────────────────────────────────────────────────
   function submit() {
     var text = (input.value || '').trim();
@@ -1212,6 +1271,8 @@
     track('message');
 
     var tries = 0;
+    var challengeTries = 0;
+    var powPayload = null;
     function finishChat() {
       busy = false;
       if (!inputBlocked && !rateWaitTimer) sendBtn.disabled = false;
@@ -1222,17 +1283,22 @@
     // показать клиенту ошибку. Разовый сбой не превращается в «Агент временно недоступен».
     function askChat() {
       tries += 1;
-      api('chat', {
+      var payload = {
         key: KEY,
         visitor_id: visitorId(),
         conversation_id: conversationId,
         page: location.href,
         anchors: anchorsOnPage(),
         messages: messages.slice(-12),
-      }).then(function (r) {
+      };
+      var savedPass = read('local', passKey());
+      if (savedPass) payload.pass = savedPass;
+      if (powPayload) { payload.pow = powPayload; powPayload = null; }
+      api('chat', payload).then(function (r) {
         var d = r.data || {};
         if (d.ok && typeof d.reply === 'string') {
           showTyping(false);
+          if (typeof d.pass === 'string' && d.pass) store('local', passKey(), d.pass);
           saveConversation(d.conversation_id || null);
           messages.push({ role: 'assistant', content: d.reply });
           saveHistory();
@@ -1249,6 +1315,18 @@
           return;
         }
         var code = d.error || d.code;
+        // Новый IP/visitor: решаем PoW и повторяем запрос с решением; pass затем 24 часа в localStorage.
+        if (code === 'challenge_required' && d.challenge && challengeTries < 2) {
+          challengeTries += 1;
+          setMood('thinking', 7000);
+          showTyping(true);
+          var nonce = solvePow(d.challenge);
+          if (nonce >= 0) {
+            powPayload = { token: d.challenge.token, nonce: nonce };
+            askChat();
+            return;
+          }
+        }
         var transient = !code || code === 'llm_error' || code === 'llm_unavailable' || code === 'server_error' || r.status >= 500;
         if (transient && tries < 3) {
           setMood('thinking', 7000);
@@ -1293,6 +1371,8 @@
         rateWaitTimer = null;
         if (!busy && !inputBlocked) sendBtn.disabled = false;
       }, Math.min(wait, 86400) * 1000);
+    } else if (code === 'challenge_required') {
+      addError(tr('challengeErr'), true);
     } else if (code === 'bad_key' || code === 'domain_not_allowed') {
       blockInput(true, tr('paused'));
       addError(tr('paused'));

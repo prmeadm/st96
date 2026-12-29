@@ -8,30 +8,23 @@ import { agentByKey, chat, createLead, publicConfig, trackEvent } from '../../cr
 import { logTechError } from '../../crm/server/saleAgent/errors.js'
 import { originAllowed, siteHost } from '../../crm/server/saleAgent/origin.js'
 import { clientIpFromHeaders } from '../../crm/server/saleAgent/rateLimit.js'
+import { challengeGate } from '../../crm/server/saleAgent/challenge.js'
 
 export const config = { runtime: 'edge' }
 
 const MAX_BODY = 32 * 1024
 
-const CORS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
+// Origin отражаем (а не '*') и разрешаем credentials: иначе браузер не примет
+// cookie-pass sa_pass на 24 часа. Ключ sa_… и так публичный, а Origin для chat
+// проверяется отдельно в originAllowed; токен pass привязан к агенту, visitor_id и IP.
+const corsFor = (req: Request): Record<string, string> => ({
+  'Access-Control-Allow-Origin': req.headers.get('origin') || '*',
+  'Access-Control-Allow-Credentials': 'true',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Max-Age': '86400',
-}
-
-const json = (d: unknown, s = 200, extra?: Record<string, string>) =>
-  new Response(JSON.stringify(d), {
-    status: s,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS, ...(extra || {}) },
-  })
-
-const fail = (code: string, status: number, message: string, retryAfter?: number) =>
-  json(
-    { ok: false, error: code, code, message, ...(retryAfter ? { retry_after: retryAfter } : {}) },
-    status,
-    retryAfter ? { 'Retry-After': String(retryAfter) } : undefined,
-  )
+  'Vary': 'Origin',
+})
 
 type Db = any
 const adminDb = (): Db | null => {
@@ -46,8 +39,40 @@ const adminDb = (): Db | null => {
 
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '')
 
+/** Значение cookie по имени (без сторонних библиотек). */
+const cookieValue = (cookie: string | null, name: string): string => {
+  if (!cookie) return ''
+  for (const part of cookie.split(';')) {
+    const i = part.indexOf('=')
+    if (i < 0) continue
+    if (part.slice(0, i).trim() === name) {
+      const raw = part.slice(i + 1).trim()
+      try { return decodeURIComponent(raw) } catch { return raw }
+    }
+  }
+  return ''
+}
+
+/** Тот же visitor_id, что нормализует chat(): без управляющих символов, до 80, иначе 'anon'. */
+const cleanVisitor = (v: unknown): string => {
+  const s = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) : ''
+  return s || 'anon'
+}
+
 export default async function handler(req: Request) {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+  const cors = corsFor(req)
+  const json = (d: unknown, s = 200, extra?: Record<string, string>) =>
+    new Response(JSON.stringify(d), {
+      status: s,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors, ...(extra || {}) },
+    })
+  const fail = (code: string, status: number, message: string, retryAfter?: number) =>
+    json(
+      { ok: false, error: code, code, message, ...(retryAfter ? { retry_after: retryAfter } : {}) },
+      status,
+      retryAfter ? { 'Retry-After': String(retryAfter) } : undefined,
+    )
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
 
   const url = new URL(req.url)
   const action = url.searchParams.get('action') || 'config'
@@ -90,16 +115,39 @@ export default async function handler(req: Request) {
 
     if (action === 'chat') {
       if (agent.status === 'paused') return fail('agent_paused', 403, 'Agent is paused')
+      const ip = clientIpFromHeaders((name) => req.headers.get(name))
+      const visitorId = cleanVisitor(body.visitor_id)
+      // Челлендж перед первым сообщением с нового IP/visitor_id: pass на 24 часа
+      // (cookie или тело запроса) либо решение PoW; иначе новый challenge.
+      const secret = process.env.SA_CHALLENGE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+      const pow = body.pow && typeof body.pow === 'object' ? (body.pow as { token?: unknown; nonce?: unknown }) : null
+      const gate = await challengeGate(secret, {
+        agentId: agent.id,
+        visitorId,
+        ip,
+        pass: (typeof body.pass === 'string' && body.pass) || cookieValue(req.headers.get('cookie'), 'sa_pass'),
+        pow,
+        difficulty: Number(process.env.SA_POW_DIFFICULTY) || undefined,
+      })
+      if (!gate.ok) {
+        return json(
+          { ok: false, error: 'challenge_required', code: 'challenge_required', message: 'Подтвердите, что вы не робот', challenge: gate.challenge },
+          403,
+        )
+      }
       const res = await chat(db, agent, {
-        visitor_id: str(body.visitor_id, 80),
+        visitor_id: visitorId,
         conversation_id: str(body.conversation_id, 64) || null,
         page: str(body.page, 500) || null,
         anchors: Array.isArray(body.anchors) ? (body.anchors as unknown[]).filter((a): a is string => typeof a === 'string').slice(0, 40) : [],
         messages: Array.isArray(body.messages) ? (body.messages as { role: string; content: string }[]) : [],
-        ip: clientIpFromHeaders((name) => req.headers.get(name)),
+        ip,
       })
       if ('code' in res) return fail(res.code, res.status, res.message, res.retryAfter)
-      return json({ ok: true, ...res })
+      const headers: Record<string, string> = gate.passToken
+        ? { 'Set-Cookie': `sa_pass=${gate.passToken}; Max-Age=86400; Path=/; Secure; HttpOnly; SameSite=None` }
+        : {}
+      return json({ ok: true, ...res, ...(gate.passToken ? { pass: gate.passToken } : {}) }, 200, headers)
     }
 
     if (action === 'lead') {

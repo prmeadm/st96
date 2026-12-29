@@ -530,3 +530,34 @@ test('виджет: лимит по IP — пауза отправки на retr
   assert.match(src, /handleChatError\(code, d\.message, d\.retry_after\)/, 'retry_after передаётся в обработку ошибки')
   assert.match(src, /sendBtn\.disabled = true;\n\s*rateWaitTimer = setTimeout/, 'кнопка отправки блокируется на время паузы')
 })
+
+test('виджет: PoW-челлендж — SHA-256 корректен, решение проверяется, pass сохраняется', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile('site/public/embed/sale-agent.js', 'utf8')
+  const start = src.indexOf('  function sha256Hex(str) {')
+  const solveStart = src.indexOf('  function solvePow(ch) {')
+  const solveEnd = src.indexOf('  // ── диалог', solveStart)
+  assert.ok(start > 0 && solveStart > start && solveEnd > solveStart, 'функции PoW на месте')
+  const fnSrc = src.slice(start, solveEnd)
+  const sha256Hex = new Function(fnSrc + '; return sha256Hex;')() as (s: string) => string
+  const solvePow = new Function(fnSrc + '; return solvePow;')() as (ch: { salt: string; difficulty: number }) => number
+  assert.equal(sha256Hex('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+  const salt = 'abcdef0123456789abcdef0123456789'
+  const nonce = solvePow({ salt, difficulty: 2 })
+  assert.ok(nonce >= 0)
+  assert.ok(sha256Hex(salt + ':' + nonce).startsWith('00'))
+  assert.match(src, /code === 'challenge_required' && d\.challenge/, 'виджет решает челлендж')
+  assert.match(src, /if \(savedPass\) payload\.pass = savedPass/, 'pass отправляется с запросом')
+  assert.match(src, /store\('local', passKey\(\), d\.pass\)/, 'pass сохраняется на 24 часа (сервер проверяет срок)')
+})
+
+test('API /api/sa: челлендж проверяется до chat, pass ставится cookie на 24 часа', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile('API-ST96/handlers/sa.ts', 'utf8')
+  const gateIdx = src.indexOf('challengeGate(secret')
+  const chatIdx = src.indexOf('const res = await chat(db, agent')
+  assert.ok(gateIdx > 0 && chatIdx > gateIdx, 'челлендж проверяется до вызова chat')
+  assert.match(src, /challenge_required/)
+  assert.match(src, /Max-Age=86400/)
+  assert.match(src, /clientIpFromHeaders/)
+})
