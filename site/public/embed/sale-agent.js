@@ -1296,9 +1296,9 @@
       if (powPayload) { payload.pow = powPayload; powPayload = null; }
       api('chat', payload).then(function (r) {
         var d = r.data || {};
+        if (typeof d.pass === 'string' && d.pass) store('local', passKey(), d.pass);
         if (d.ok && typeof d.reply === 'string') {
           showTyping(false);
-          if (typeof d.pass === 'string' && d.pass) store('local', passKey(), d.pass);
           saveConversation(d.conversation_id || null);
           messages.push({ role: 'assistant', content: d.reply });
           saveHistory();

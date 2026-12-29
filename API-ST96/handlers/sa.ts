@@ -135,6 +135,10 @@ export default async function handler(req: Request) {
           403,
         )
       }
+      const passHeaders: Record<string, string> = gate.passToken
+        ? { 'Set-Cookie': `sa_pass=${gate.passToken}; Max-Age=86400; Path=/; Secure; HttpOnly; SameSite=None` }
+        : {}
+      const passBody = gate.passToken ? { pass: gate.passToken } : {}
       const res = await chat(db, agent, {
         visitor_id: visitorId,
         conversation_id: str(body.conversation_id, 64) || null,
@@ -143,11 +147,14 @@ export default async function handler(req: Request) {
         messages: Array.isArray(body.messages) ? (body.messages as { role: string; content: string }[]) : [],
         ip,
       })
-      if ('code' in res) return fail(res.code, res.status, res.message, res.retryAfter)
-      const headers: Record<string, string> = gate.passToken
-        ? { 'Set-Cookie': `sa_pass=${gate.passToken}; Max-Age=86400; Path=/; Secure; HttpOnly; SameSite=None` }
-        : {}
-      return json({ ok: true, ...res, ...(gate.passToken ? { pass: gate.passToken } : {}) }, 200, headers)
+      if ('code' in res) {
+        return json(
+          { ok: false, error: res.code, code: res.code, message: res.message, ...(res.retryAfter ? { retry_after: res.retryAfter } : {}), ...passBody },
+          res.status,
+          { ...(res.retryAfter ? { 'Retry-After': String(res.retryAfter) } : {}), ...passHeaders },
+        )
+      }
+      return json({ ok: true, ...res, ...passBody }, 200, passHeaders)
     }
 
     if (action === 'lead') {
