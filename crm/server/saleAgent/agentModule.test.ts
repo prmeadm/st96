@@ -495,3 +495,16 @@ test('resolveChatLlm: по умолчанию DeepSeek V4.1 Flash (OpenCode Go, 
     }
   }
 })
+
+test('виджет: облик маскота (очки) применяется до показа лаунчера', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile('site/public/embed/sale-agent.js', 'utf8')
+  const bootIdx = src.lastIndexOf('if (demoMock()) {')
+  assert.ok(bootIdx > 0, 'блок запуска виджета на месте')
+  const histIdx = src.lastIndexOf('messages = loadHistory()')
+  assert.ok(histIdx > 0 && histIdx < bootIdx, 'история загружается до применения конфига')
+  const boot = src.slice(bootIdx)
+  const applyIdx = boot.indexOf('if (d && d.ok) applyConfig(d)')
+  assert.ok(applyIdx >= 0, 'конфиг применяется сразу по ответу при запуске')
+  assert.ok(applyIdx < boot.indexOf('mount();', applyIdx), 'applyConfig вызывается раньше mount — лаунчер появляется уже с очками')
+})

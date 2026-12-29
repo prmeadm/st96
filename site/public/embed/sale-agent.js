@@ -1534,12 +1534,15 @@
 
   function mount() {
     document.documentElement.appendChild(host);
-    conversationId = loadConversation();
-    messages = loadHistory();
-    if (messages.length) {
-      messages.forEach(function (m) { addMessage(m.role === 'user' ? 'me' : 'bot', m.content); });
-    }
     track('view');
+  }
+
+  // Историю диалога загружаем до применения конфига: иначе applyConfig() добавит приветствие
+  // в пустой лог, а mount() потом добавит ещё и историю — приветствие задвоится.
+  conversationId = loadConversation();
+  messages = loadHistory();
+  if (messages.length) {
+    messages.forEach(function (m) { addMessage(m.role === 'user' ? 'me' : 'bot', m.content); });
   }
 
   window.__st96SaleAgent = {
@@ -1569,11 +1572,15 @@
   // берём статус из публичного конфига до монтирования. Ошибка сети — виджет всё равно показываем,
   // иначе из-за разового сбоя клиент потеряет продажи.
   if (demoMock()) {
+    applyConfig(demoMock());
     mount();
   } else {
     api('config', null, 'GET').then(function (r) {
       var d = (r && r.data) || {};
       if (d && d.ok && d.status === 'paused') return;
+      // Облик маскота (очки, шарф, серьги, скин, тема чата) применяем сразу по первому ответу
+      // конфига — иначе посетитель видит лаунчер без очков до открытия чата.
+      if (d && d.ok) applyConfig(d);
       mount();
     }).catch(mount);
   }
