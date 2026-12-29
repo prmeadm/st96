@@ -4,6 +4,7 @@ import { services as allServices, type Service } from '../../../../crm/shared/da
 import Aurora from '../ui/Aurora'
 import RevealText from '../ui/RevealText'
 import KeywordOrbit from '../ui/KeywordOrbit'
+import SaleAgentHero from '../sale-agent/SaleAgentHero'
 import HeroVideo from '../ui/HeroVideo'
 import MagneticButton from '../ui/MagneticButton'
 import { useUi } from '../../lib/i18n'
@@ -87,6 +88,8 @@ export default function ServiceHero({ service }: { service: Service }) {
               portrait={video.portrait}
               audio={video.audio}
             />
+          ) : service.slug === 'sale-ai-agent' ? (
+            <SaleAgentHero accent={service.accent} />
           ) : (
             <KeywordOrbit keywords={service.keywords} accent={service.accent} />
           )}
