@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Check, MessageCircle, Sparkles } from 'lucide-react'
+import { Check, CreditCard, MessageCircle, ShoppingCart, Sparkles } from 'lucide-react'
 import type { Accent } from '../../../../crm/shared/data/services'
 import { useLang } from '../../lib/i18n'
 import Mascot, { type MascotMood } from './Mascot'
@@ -12,6 +12,8 @@ const COPY = {
     bubbles: [
       { icon: 'chat', text: 'Подберу товар из каталога' },
       { icon: 'sparkles', text: 'Отвечу на вопрос за секунды' },
+      { icon: 'cart', text: 'Соберу корзину' },
+      { icon: 'pay', text: 'Доведу до оплаты' },
       { icon: 'check', text: 'Оставлю заявку в CRM' },
     ],
   },
@@ -21,6 +23,8 @@ const COPY = {
     bubbles: [
       { icon: 'chat', text: 'Picks the right product from your catalog' },
       { icon: 'sparkles', text: 'Answers any question in seconds' },
+      { icon: 'cart', text: 'Fills the cart for you' },
+      { icon: 'pay', text: 'Guides you to checkout' },
       { icon: 'check', text: 'Files the lead in your CRM' },
     ],
   },
@@ -45,14 +49,18 @@ export default function SaleAgentHero({ accent }: { accent: Accent }) {
   }, [reduce])
 
   const positions = [
-    'top-[4%] left-0',
-    'top-[35%] right-0',
-    'bottom-[5%] left-[2%]',
+    'top-0 left-0',
+    'top-[2%] right-0',
+    'top-[38%] right-0',
+    'bottom-[4%] left-0',
+    'bottom-[2%] right-0',
   ]
   const wander = [
     { x: [0, 7, -5, 0], y: [0, -9, 5, 0], rotate: [0, -1.6, 1.2, 0], duration: 6.8, delay: 0 },
     { x: [0, -6, 5, 0], y: [0, 6, -8, 0], rotate: [0, 1.8, -1.4, 0], duration: 7.6, delay: 0.6 },
     { x: [0, 6, -6, 0], y: [0, -7, 7, 0], rotate: [0, -1.2, 1.6, 0], duration: 8.4, delay: 1.2 },
+    { x: [0, -5, 6, 0], y: [0, 7, -6, 0], rotate: [0, 1.4, -1.8, 0], duration: 7.2, delay: 1.5 },
+    { x: [0, 5, -7, 0], y: [0, -6, 8, 0], rotate: [0, -1.5, 1.3, 0], duration: 9, delay: 1.8 },
   ]
 
   return (
@@ -123,13 +131,13 @@ export default function SaleAgentHero({ accent }: { accent: Accent }) {
       {/* 3 «бродящие» анимации-подсказки, продающие агента */}
       {t.bubbles.map((b, i) => {
         const w = wander[i]
-        const Icon = b.icon === 'chat' ? MessageCircle : b.icon === 'sparkles' ? Sparkles : Check
+        const Icon = b.icon === 'chat' ? MessageCircle : b.icon === 'sparkles' ? Sparkles : b.icon === 'cart' ? ShoppingCart : b.icon === 'pay' ? CreditCard : Check
         return (
           <motion.div
             key={b.text}
             initial={{ opacity: 0, scale: 0.85 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.5 + i * 0.25, duration: 0.5 }}
+            transition={{ delay: 0.35 + i * 0.18, duration: 0.5 }}
             className={`pointer-events-none absolute z-10 ${positions[i]}`}
           >
             <motion.div
