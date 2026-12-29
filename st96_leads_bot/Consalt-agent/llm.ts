@@ -27,7 +27,7 @@ async function record(onUsage: ((u: UsageRow) => Promise<void> | void) | undefin
   } catch { /* учёт необязателен */ }
 }
 
-export function openAiCompatible(cfg: { apiKey: string; baseUrl?: string; model?: string; models?: string[]; onUsage?: (u: UsageRow) => Promise<void> | void; deadlineMs?: number }): Llm {
+export function openAiCompatible(cfg: { apiKey: string; baseUrl?: string; model?: string; models?: string[]; onUsage?: (u: UsageRow) => Promise<void> | void; deadlineMs?: number; reasoningEffort?: string; headers?: Record<string, string> }): Llm {
   // Общий срок на все обращения этого клиента: edge-функция должна ответить за 25 с, иначе платформа обрывает её без внятной ошибки
   const deadline = cfg.deadlineMs ? Date.now() + cfg.deadlineMs : null
   const base = (cfg.baseUrl || DEFAULT_BASE_URL).replace(/\/$/, '')
@@ -50,8 +50,8 @@ export function openAiCompatible(cfg: { apiKey: string; baseUrl?: string; model?
   const call = (model: string, system: string, user: string, attemptMs: number) =>
     fetch(`${base}/chat/completions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
-      body: JSON.stringify({ model, temperature: 0.3, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}`, ...(cfg.headers ?? {}) },
+      body: JSON.stringify({ model, temperature: 0.3, ...(cfg.reasoningEffort ? { reasoning_effort: cfg.reasoningEffort } : {}), response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
       signal: AbortSignal.timeout(Math.min(25_000, attemptMs)),
     }).catch((e: unknown) => ({ ok: false, status: 0, text: async () => (e instanceof Error ? e.message : String(e)) }) as Response)
 
@@ -109,7 +109,7 @@ export function parseJson<T = unknown>(raw: string): T {
 }
 
 /** Проверка одной модели строго: отвечает ли она на этот ключ. Возвращает время ответа или понятную причину. */
-export async function testModel(cfg: { apiKey: string; baseUrl?: string }, model: string): Promise<{ ok: true; ms: number } | { ok: false; error: string }> {
+export async function testModel(cfg: { apiKey: string; baseUrl?: string; reasoningEffort?: string; headers?: Record<string, string> }, model: string): Promise<{ ok: true; ms: number } | { ok: false; error: string }> {
   const t0 = Date.now()
   try {
     await openAiCompatible({ ...cfg, model })({ system: 'Верни JSON {"ok": true}', user: 'проверка связи' })

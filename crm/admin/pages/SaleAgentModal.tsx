@@ -333,7 +333,7 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
                   <div className="fld">
                     <label htmlFor="sam-llm-model">Модель ИИ этого виджета</label>
                     <select id="sam-llm-model" value={draft.config.llm_model ?? 'auto'} onChange={(e) => cfg({ llm_model: e.target.value })}>
-                      <option value="auto">Авто — глобальная настройка ({globalModel === AUTO_MODEL ? 'весь каталог Google' : MODELS.find((m) => m.id === globalModel)?.name ?? globalModel})</option>
+                      <option value="auto">Авто — глобальная настройка ({globalModel === AUTO_MODEL ? 'DeepSeek V4.1 Flash 1017 (OpenCode Go, low)' : MODELS.find((m) => m.id === globalModel)?.name ?? globalModel})</option>
                       {MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                       {opencodeModels.length > 0 && (
                         <optgroup label="OpenCode Go (подписка)">
@@ -438,7 +438,7 @@ export default function SaleAgentModal({ agentId, onClose, onChanged }: { agentI
                   </div>
                 )}
                 <div className="hint" style={{ marginTop: 6 }}>
-                  «Авто» — модель из раздела Настройки → Модель. Конкретная модель работает всегда первой,
+                  «Авто» — модель из раздела Настройки → Модель; если там не выбрано — DeepSeek V4.1 Flash 1017 (OpenCode Go, reasoning_effort=low). Конкретная модель работает всегда первой,
                   при её недоступности пробуются остальные из каталога Google. Своя модель — строго сама по себе.
                   OpenCode Go — модели вашей подписки; если задан ключ клиента, виджет работает на его аккаунте.
                   Ключ клиента хранится зашифрованным и не показывается полностью.

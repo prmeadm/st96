@@ -14,6 +14,7 @@ import {
   OPENCODE_GO_SNAPSHOT,
   OPENCODE_MODELS_URL,
   OPENCODE_PREFIX,
+  DEFAULT_OPENCODE_MODEL,
   isKnownModel,
   parseCustom,
   validateCustom,
@@ -140,7 +141,14 @@ export default async function handler(req: Request) {
     if (id.startsWith(OPENCODE_PREFIX)) {
       const apiKey = clientKey ?? opencodeKey()
       if (!apiKey) return json({ ok: false, error: 'Не задан ключ OPENCODE_API_KEY' })
-      return json(await testModel({ apiKey, baseUrl: OPENCODE_GO_BASE_URL }, id.slice(OPENCODE_PREFIX.length)))
+      const ocModel = id.slice(OPENCODE_PREFIX.length)
+      return json(await testModel({
+        apiKey,
+        baseUrl: OPENCODE_GO_BASE_URL,
+        ...(ocModel === DEFAULT_OPENCODE_MODEL ? { reasoningEffort: 'low' } : {}),
+        // OpenCode Go требует заголовок сессии: без него отвечает 400 MissingSessionID.
+        headers: { 'x-opencode-session': 'st96-model-check' },
+      }, ocModel))
     }
     if (id === CLIENT_MODEL) {
       if (!b.agentId) return json({ ok: false, error: 'Не указан агент для проверки своей модели клиента' })

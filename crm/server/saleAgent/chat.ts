@@ -2,7 +2,7 @@
 // Всё привязано к одному агенту по публичному ключу; кредиты списываются за сообщение.
 
 import { openAiCompatible, parseJson, LlmError, type Llm, type UsageRow } from '../../../st96_leads_bot/Consalt-agent/llm'
-import { AUTO_MODEL, CLIENT_MODEL, CUSTOM_PREFIX, modelChain, OPENCODE_GO_BASE_URL, OPENCODE_PREFIX } from '../../../st96_leads_bot/Consalt-agent/models'
+import { AUTO_MODEL, CLIENT_MODEL, CUSTOM_PREFIX, DEFAULT_AGENT_MODEL, DEFAULT_OPENCODE_MODEL, modelChain, OPENCODE_GO_BASE_URL, OPENCODE_PREFIX } from '../../../st96_leads_bot/Consalt-agent/models'
 import { env } from '../env'
 import { chargeCredits, getBalance } from './balance'
 import { deliverLead, readLlmKey } from './delivery'
@@ -381,8 +381,10 @@ const LLM_DEADLINE_MS = 20_000
 /**
  * Модель для виджета: свой выбор админа/кабинета (config.llm_model) → глобальная
  * (app_settings.llm_model, «Настройки → Модель») → переменная окружения LLM_MODEL →
- * весь каталог Google по порядку. Свои модели (custom:…) работают строго сами по себе;
- * если выбранная своя модель недоступна — честный фолбэк на Google с записью в журнал.
+ * модель по умолчанию DeepSeek V4.1 Flash 1017 (OpenCode Go, reasoning_effort=low).
+ * Если ключа OpenCode Go нет — фолбэк на каталог Google (при наличии LLM_API_KEY).
+ * Свои модели (custom:…) работают строго сами по себе; если выбранная своя модель
+ * недоступна — честный фолбэк на Google с записью в журнал.
  */
 export async function resolveChatLlm(
   db: Db,
@@ -390,25 +392,19 @@ export async function resolveChatLlm(
   onUsage: (u: UsageRow) => void,
   agentSecretsEnc?: Record<string, unknown> | null,
   llmClient?: LlmClient | null,
+  sessionId?: string,
 ): Promise<{ llm: Llm; note?: string } | { error: string }> {
   const apiKey = env('LLM_API_KEY')
-  const selected = agentModel && agentModel !== AUTO_MODEL
-    ? agentModel
-    : (await loadModelSetting(db)) || env('LLM_MODEL') || AUTO_MODEL
+  const explicit = agentModel && agentModel !== AUTO_MODEL ? agentModel : ''
+  const setting = explicit ? '' : (await loadModelSetting(db)) || env('LLM_MODEL') || ''
+  // Ключ подписки OpenCode Go (владельца).
+  const ownerOcKey = env('OPENCODE_API_KEY') ?? env('LLM_KEY_OPENCODE')
+  // Ничего не выбрано явно: при наличии ключа OpenCode Go — DeepSeek V4.1 Flash 1017 (low);
+  // без ключа OpenCode, но с ключом Google — прежний каталог Google; без обоих — ошибка про OpenCode.
+  const byDefault = !explicit && !setting
+  const selected = explicit || setting || (byDefault && (!apiKey || ownerOcKey) ? DEFAULT_AGENT_MODEL : AUTO_MODEL)
   // Ключ клиента (llm_api_key) хранится зашифрованным у агента; без него работают ключи владельца.
   const clientKey = await readLlmKey(agentSecretsEnc ?? null)
-  // Своя модель клиента: адрес и модель из config.llm_client, ключ строго клиента, без фолбэков.
-  if (selected === CLIENT_MODEL) {
-    if (!llmClient) return { error: 'Своя модель клиента не настроена' }
-    if (!clientKey) return { error: 'Ключ клиента не задан' }
-    return { llm: openAiCompatible({ apiKey: clientKey, baseUrl: llmClient.baseUrl, model: llmClient.model, deadlineMs: LLM_DEADLINE_MS, onUsage }) }
-  }
-  // Модели подписки OpenCode Go: ключ клиента (если задан) или ключ владельца из окружения.
-  if (selected.startsWith(OPENCODE_PREFIX)) {
-    const key = clientKey ?? env('OPENCODE_API_KEY') ?? env('LLM_KEY_OPENCODE')
-    if (!key) return { error: 'Не задан OPENCODE_API_KEY и у агента нет ключа клиента' }
-    return { llm: openAiCompatible({ apiKey: key, baseUrl: OPENCODE_GO_BASE_URL, model: selected.slice(OPENCODE_PREFIX.length), deadlineMs: LLM_DEADLINE_MS, onUsage }) }
-  }
   const googleChain = (): Llm => {
     if (!apiKey) return null as never
     // Порядок фолбэков: после выбранной модели сначала быстрые Flash-Lite — они успевают
@@ -423,6 +419,34 @@ export async function resolveChatLlm(
       deadlineMs: LLM_DEADLINE_MS,
       onUsage,
     })
+  }
+  // Своя модель клиента: адрес и модель из config.llm_client, ключ строго клиента, без фолбэков.
+  if (selected === CLIENT_MODEL) {
+    if (!llmClient) return { error: 'Своя модель клиента не настроена' }
+    if (!clientKey) return { error: 'Ключ клиента не задан' }
+    return { llm: openAiCompatible({ apiKey: clientKey, baseUrl: llmClient.baseUrl, model: llmClient.model, deadlineMs: LLM_DEADLINE_MS, onUsage }) }
+  }
+  // Модели подписки OpenCode Go: ключ клиента (если задан) или ключ владельца из окружения.
+  if (selected.startsWith(OPENCODE_PREFIX)) {
+    const key = clientKey ?? ownerOcKey
+    const ocModel = selected.slice(OPENCODE_PREFIX.length)
+    if (!key) {
+      if (byDefault && apiKey) return { llm: googleChain(), note: 'Не задан OPENCODE_API_KEY — используется модель Google' }
+      return { error: 'Не задан OPENCODE_API_KEY и у агента нет ключа клиента' }
+    }
+    return {
+      llm: openAiCompatible({
+        apiKey: key,
+        baseUrl: OPENCODE_GO_BASE_URL,
+        model: ocModel,
+        deadlineMs: LLM_DEADLINE_MS,
+        onUsage,
+        // DeepSeek V4.1 Flash 1017: по умолчанию низкий уровень размышления (reasoning_effort=low).
+        ...(ocModel === DEFAULT_OPENCODE_MODEL ? { reasoningEffort: 'low' } : {}),
+        // OpenCode Go требует заголовок сессии: без него отвечает 400 MissingSessionID.
+        headers: { 'x-opencode-session': sessionId || 'st96-sale-agent' },
+      }),
+    }
   }
   if (selected.startsWith(CUSTOM_PREFIX)) {
     const custom = (await loadCustomModels(db)).find((m) => m.id === selected)
@@ -498,7 +522,7 @@ export async function chat(db: Db, agent: PublicAgent, input: ChatInput): Promis
   const user = buildTranscript(msgs)
 
   const usage: { tokens: number; model: string } = { tokens: 0, model: '' }
-  const resolved = await resolveChatLlm(db, cfg.llm_model, (u) => { usage.tokens = u.total_tokens; usage.model = u.model }, agent.secrets_enc, cfg.llm_client)
+  const resolved = await resolveChatLlm(db, cfg.llm_model, (u) => { usage.tokens = u.total_tokens; usage.model = u.model }, agent.secrets_enc, cfg.llm_client, conv.id)
   if ('error' in resolved) {
     await logTechError(db, { level: 'error', scope: 'runtime', code: 'llm_not_configured', message: resolved.error, client_id: agent.client_id, agent_id: agent.id })
     return err('llm_error', 503, 'Агент временно недоступен')

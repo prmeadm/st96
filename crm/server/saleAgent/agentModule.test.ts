@@ -454,3 +454,44 @@ test('resolveChatLlm: OpenCode Go на ключе владельца, своя �
     }
   }
 })
+
+test('resolveChatLlm: по умолчанию DeepSeek V4.1 Flash (OpenCode Go, reasoning_effort=low, заголовок сессии)', async () => {
+  const { resolveChatLlm } = await import('./chat.js')
+  const names = ['LLM_API_KEY', 'LLM_MODEL', 'OPENCODE_API_KEY', 'LLM_KEY_OPENCODE']
+  const saved = Object.fromEntries(names.map((n) => [n, process.env[n]]))
+  const realFetch = globalThis.fetch
+  const seen: { url: string; model?: string; effort?: string; session?: string }[] = []
+  for (const n of names) delete process.env[n]
+  process.env.OPENCODE_API_KEY = 'oc-test-default'
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { model?: string; reasoning_effort?: string }
+    const h = init?.headers as Record<string, string> | undefined
+    seen.push({ url: String(url), model: body.model, effort: body.reasoning_effort, session: h?.['x-opencode-session'] })
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }) as typeof fetch
+  try {
+    for (const m of [undefined, 'auto']) {
+      const r = await resolveChatLlm(dbSettings({}), m, () => {}, null, null, 'conv-test-1')
+      assert.ok('llm' in r && !('note' in r), 'модель по умолчанию доступна')
+      assert.equal(await (r as { llm: (a: { system: string; user: string }) => Promise<string> }).llm({ system: 's', user: 'u' }), 'ok')
+    }
+    assert.equal(seen.length, 2)
+    for (const s of seen) {
+      assert.match(s.url, /opencode\.ai\/inference\/go\/openai\/v1\/chat\/completions/)
+      assert.equal(s.model, 'deepseek-v4.1-flash')
+      assert.equal(s.effort, 'low')
+      assert.equal(s.session, 'conv-test-1')
+    }
+    // без ключа OpenCode, но с ключом Google — тихий фолбэк на каталог Google
+    delete process.env.OPENCODE_API_KEY
+    process.env.LLM_API_KEY = 'g-test'
+    const g = await resolveChatLlm(dbSettings({}), 'auto', () => {})
+    assert.ok('llm' in g && !('note' in g))
+  } finally {
+    globalThis.fetch = realFetch
+    for (const n of names) {
+      if (saved[n] === undefined) delete process.env[n]
+      else process.env[n] = saved[n]
+    }
+  }
+})

@@ -59,6 +59,9 @@ export function modelChain(selected: string | null | undefined, envModel?: strin
 // Ключ владельца — только из окружения (OPENCODE_API_KEY, фолбэк LLM_KEY_OPENCODE), в БД не хранится.
 // Список моделей подписки берётся из API; снапшот ниже — фолбэк, когда ключа нет или API не ответил.
 export const OPENCODE_PREFIX = 'opencode:'
+/** Модель по умолчанию для всех клиентских виджетов (если у агента не выбран явный вариант). */
+export const DEFAULT_OPENCODE_MODEL = 'deepseek-v4.1-flash'
+export const DEFAULT_AGENT_MODEL = OPENCODE_PREFIX + DEFAULT_OPENCODE_MODEL
 export const CLIENT_MODEL = 'client'
 export const OPENCODE_GO_BASE_URL = 'https://opencode.ai/inference/go/openai/v1'
 export const OPENCODE_MODELS_URL = 'https://opencode.ai/inference/go/v1/models'
